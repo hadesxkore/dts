@@ -2,7 +2,7 @@ const express = require('express');
 const Office = require('../models/Office');
 const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
-const { authenticateToken } = require('./auth.routes');
+const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
@@ -73,7 +73,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/offices/seed-transfer-tasks - seed or populate standard transfer tasks across offices
-router.post('/seed-transfer-tasks', authenticateToken, async (req, res) => {
+router.post('/seed-transfer-tasks', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const offices = await Office.find({});
     await ensureStandardTransferTasks(offices);
@@ -86,7 +86,7 @@ router.post('/seed-transfer-tasks', authenticateToken, async (req, res) => {
 });
 
 // POST /api/offices - create office
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { name, description, head, headDesignation, type, email } = req.body || {};
 
@@ -119,7 +119,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/offices/:officeId - update office fields
-router.patch('/:officeId', authenticateToken, async (req, res) => {
+router.patch('/:officeId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const officeId = Number(req.params.officeId);
     if (!Number.isFinite(officeId)) {
@@ -175,7 +175,7 @@ router.patch('/:officeId', authenticateToken, async (req, res) => {
 });
 
 // POST /api/offices/:officeId/tasks - add task
-router.post('/:officeId/tasks', authenticateToken, async (req, res) => {
+router.post('/:officeId/tasks', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const officeId = Number(req.params.officeId);
     if (!Number.isFinite(officeId)) {
@@ -209,7 +209,7 @@ router.post('/:officeId/tasks', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/offices/:officeId/tasks/:taskId - toggle or update task
-router.patch('/:officeId/tasks/:taskId', authenticateToken, async (req, res) => {
+router.patch('/:officeId/tasks/:taskId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const officeId = Number(req.params.officeId);
     const taskId = Number(req.params.taskId);
@@ -238,7 +238,7 @@ router.patch('/:officeId/tasks/:taskId', authenticateToken, async (req, res) => 
 });
 
 // DELETE /api/offices/:officeId/tasks/:taskId - delete task
-router.delete('/:officeId/tasks/:taskId', authenticateToken, async (req, res) => {
+router.delete('/:officeId/tasks/:taskId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const officeId = Number(req.params.officeId);
     const taskId = Number(req.params.taskId);
@@ -262,7 +262,7 @@ router.delete('/:officeId/tasks/:taskId', authenticateToken, async (req, res) =>
 });
 
 // DELETE /api/offices/:officeId - permanently delete an office & cascade delete associated user accounts
-router.delete('/:officeId', authenticateToken, async (req, res) => {
+router.delete('/:officeId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const officeId = Number(req.params.officeId);
     if (!Number.isFinite(officeId)) {

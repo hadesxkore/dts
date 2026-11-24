@@ -1,6 +1,6 @@
 const express = require('express');
 const EndUser = require('../models/EndUser');
-const { authenticateToken } = require('./auth.routes');
+const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/endusers - Create new end user
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { office, firstName, middleName, lastName, username, password, type } = req.body;
 
@@ -71,7 +71,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/endusers/:id/toggle-status - Toggle user status (active/archived)
-router.patch('/:id/toggle-status', authenticateToken, async (req, res) => {
+router.patch('/:id/toggle-status', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const user = await EndUser.findById(req.params.id);
     if (!user) {
@@ -96,7 +96,7 @@ router.patch('/:id/toggle-status', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/endusers/:id/reset-password - Reset user password
-router.patch('/:id/reset-password', authenticateToken, async (req, res) => {
+router.patch('/:id/reset-password', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { newPassword } = req.body;
     const defaultPassword = newPassword || 'p@ssw0rd';
@@ -121,7 +121,7 @@ router.patch('/:id/reset-password', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/endusers/:id - Update end user details
-router.patch('/:id', authenticateToken, async (req, res) => {
+router.patch('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { office, firstName, middleName, lastName, username, type, status } = req.body;
 
@@ -189,7 +189,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
 });
 
 // DELETE /api/endusers/:id - Delete end user
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const deletedUser = await EndUser.findByIdAndDelete(req.params.id);
     if (!deletedUser) {

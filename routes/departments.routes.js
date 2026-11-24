@@ -2,7 +2,7 @@ const express = require('express');
 const Department = require('../models/Department');
 const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
-const { authenticateToken } = require('./auth.routes');
+const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
@@ -22,7 +22,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/departments - create department
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { name, description } = req.body || {};
 
@@ -59,7 +59,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/departments/:departmentId - update department fields
-router.patch('/:departmentId', authenticateToken, async (req, res) => {
+router.patch('/:departmentId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const departmentId = Number(req.params.departmentId);
     if (!Number.isFinite(departmentId)) {
@@ -98,7 +98,7 @@ router.patch('/:departmentId', authenticateToken, async (req, res) => {
 });
 
 // DELETE /api/departments/:departmentId - permanently delete a department & cascade delete associated user accounts
-router.delete('/:departmentId', authenticateToken, async (req, res) => {
+router.delete('/:departmentId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const departmentId = Number(req.params.departmentId);
     if (!Number.isFinite(departmentId)) {

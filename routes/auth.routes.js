@@ -275,6 +275,24 @@ function authenticateToken(req, res, next) {
   });
 }
 
+// Roles stored in the User (admin) collection. End users ('viewer'/'staff') and
+// 'procurement' users are not admins.
+const ADMIN_ROLES = ['superadmin', 'admin', 'user'];
+
+// Middleware factory: allow only the given roles. Use after authenticateToken.
+function requireRole(...roles) {
+  const allowed = roles.map((r) => String(r).toLowerCase());
+  return (req, res, next) => {
+    const role = String(req.user?.role || '').trim().toLowerCase();
+    if (!allowed.includes(role)) {
+      return res.status(403).json({ message: 'Forbidden: insufficient permissions' });
+    }
+    next();
+  };
+}
+
+const requireAdmin = requireRole(...ADMIN_ROLES);
+
 function getPhilippineTimeInfo() {
   const now = new Date();
   const formatter = new Intl.DateTimeFormat('en-US', {
@@ -340,4 +358,4 @@ function parseTimeToMinutes(rawStr, isEndTime = false, referenceFromMinutes = 0)
   return total;
 }
 
-module.exports = { router, authenticateToken };
+module.exports = { router, authenticateToken, requireRole, requireAdmin, ADMIN_ROLES };

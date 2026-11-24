@@ -1,6 +1,6 @@
 const express = require('express');
 const SourceOfFund = require('../models/SourceOfFund');
-const { authenticateToken } = require('./auth.routes');
+const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/source-of-funds - create source of fund
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { name } = req.body || {};
     if (!name || !String(name).trim()) {
@@ -55,7 +55,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/source-of-funds/:sourceOfFundId - update fields
-router.patch('/:sourceOfFundId', authenticateToken, async (req, res) => {
+router.patch('/:sourceOfFundId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const sourceOfFundId = Number(req.params.sourceOfFundId);
     if (!Number.isFinite(sourceOfFundId)) {
@@ -92,7 +92,7 @@ router.patch('/:sourceOfFundId', authenticateToken, async (req, res) => {
 });
 
 // DELETE /api/source-of-funds/:sourceOfFundId - delete
-router.delete('/:sourceOfFundId', authenticateToken, async (req, res) => {
+router.delete('/:sourceOfFundId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const sourceOfFundId = Number(req.params.sourceOfFundId);
     if (!Number.isFinite(sourceOfFundId)) {

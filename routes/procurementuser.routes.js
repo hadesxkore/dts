@@ -1,6 +1,6 @@
 const express = require('express');
 const ProcurementUser = require('../models/ProcurementUser');
-const { authenticateToken } = require('./auth.routes');
+const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
@@ -23,7 +23,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/procurementusers - Create new procurement user
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { office, firstName, middleName, lastName, username, password, type } = req.body;
 
@@ -90,7 +90,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/procurementusers/:id/toggle-status - Toggle user status (active/archived)
-router.patch('/:id/toggle-status', authenticateToken, async (req, res) => {
+router.patch('/:id/toggle-status', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const user = await ProcurementUser.findById(req.params.id);
     if (!user) {
@@ -115,7 +115,7 @@ router.patch('/:id/toggle-status', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/procurementusers/:id/reset-password - Reset user password
-router.patch('/:id/reset-password', authenticateToken, async (req, res) => {
+router.patch('/:id/reset-password', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { newPassword } = req.body;
     const defaultPassword = newPassword || 'p@ssw0rd';
@@ -140,7 +140,7 @@ router.patch('/:id/reset-password', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/procurementusers/:id - Update procurement user details
-router.patch('/:id', authenticateToken, async (req, res) => {
+router.patch('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { office, firstName, middleName, lastName, username, type, status } = req.body;
 
@@ -208,7 +208,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
 });
 
 // DELETE /api/procurementusers/:id - Delete procurement user
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const deletedUser = await ProcurementUser.findByIdAndDelete(req.params.id);
     if (!deletedUser) {

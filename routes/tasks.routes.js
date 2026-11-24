@@ -1,6 +1,6 @@
 const express = require('express');
 const Task = require('../models/Task');
-const { authenticateToken } = require('./auth.routes');
+const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
@@ -52,7 +52,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/tasks - create new task
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { task, duration } = req.body || {};
     if (!task || !String(task).trim()) {
@@ -88,7 +88,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PATCH /api/tasks/:taskId - update task
-router.patch('/:taskId', authenticateToken, async (req, res) => {
+router.patch('/:taskId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const taskId = Number(req.params.taskId);
     if (!Number.isFinite(taskId)) {
@@ -126,7 +126,7 @@ router.patch('/:taskId', authenticateToken, async (req, res) => {
 });
 
 // DELETE /api/tasks/:taskId - delete task
-router.delete('/:taskId', authenticateToken, async (req, res) => {
+router.delete('/:taskId', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const taskId = Number(req.params.taskId);
     if (!Number.isFinite(taskId)) {
@@ -146,7 +146,7 @@ router.delete('/:taskId', authenticateToken, async (req, res) => {
 });
 
 // POST /api/tasks/seed - restore or seed default tasks
-router.post('/seed', authenticateToken, async (req, res) => {
+router.post('/seed', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const existing = await Task.find({});
     const existingNames = new Set(existing.map((t) => String(t.task || '').toLowerCase().trim()));
