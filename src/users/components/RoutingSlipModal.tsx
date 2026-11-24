@@ -22,8 +22,20 @@ const CATEGORY_OPTIONS = [
 
 export default function RoutingSlipModal({ rsDoc, onClose }: RoutingSlipModalProps) {
   if (!rsDoc) return null
-
   const docId = String(rsDoc.id || (rsDoc as any)._id || "")
+  // Keyed by document so state resets when a different document is opened.
+  return <RoutingSlipModalContent key={docId} rsDoc={rsDoc} docId={docId} onClose={onClose} />
+}
+
+function RoutingSlipModalContent({
+  rsDoc,
+  docId,
+  onClose,
+}: {
+  rsDoc: DocumentRow
+  docId: string
+  onClose: () => void
+}) {
   const [selectedCategory, setSelectedCategory] = useState<string>(
     String(rsDoc.gsoRoutingSlip || "").trim()
   )
