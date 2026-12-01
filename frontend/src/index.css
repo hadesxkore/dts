@@ -1,0 +1,383 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * DTS design tokens
+ * Cool zinc neutrals, one saturated blue accent, tinted status colours.
+ * Pages use these tokens (bg-primary, text-muted-foreground, bg-success/10 ...)
+ * instead of raw Tailwind palette classes.
+ */
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(0.985 0.001 270);
+  --foreground: oklch(0.21 0.006 270);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 270);
+
+  --primary: oklch(0.52 0.19 262);
+  --primary-foreground: oklch(0.99 0 0);
+
+  --secondary: oklch(0.965 0.002 270);
+  --secondary-foreground: oklch(0.25 0.006 270);
+
+  --muted: oklch(0.965 0.002 270);
+  --muted-foreground: oklch(0.52 0.012 270);
+
+  --accent: oklch(0.955 0.018 262);
+  --accent-foreground: oklch(0.42 0.16 262);
+
+  --destructive: oklch(0.56 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --success: oklch(0.56 0.13 155);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.65 0.14 65);
+  --warning-foreground: oklch(0.99 0 0);
+  --info: oklch(0.56 0.12 230);
+  --info-foreground: oklch(0.99 0 0);
+
+  --border: oklch(0.92 0.004 270);
+  --input: oklch(0.9 0.005 270);
+  --ring: oklch(0.52 0.19 262);
+
+  --sidebar: oklch(0.97 0.002 270);
+  --sidebar-foreground: oklch(0.4 0.01 270);
+  --sidebar-primary: oklch(0.52 0.19 262);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.93 0.004 270);
+  --sidebar-accent-foreground: oklch(0.21 0.006 270);
+  --sidebar-border: oklch(0.92 0.004 270);
+  --sidebar-ring: oklch(0.52 0.19 262);
+}
+
+.dark {
+  --background: oklch(0.16 0.004 270);
+  --foreground: oklch(0.96 0.002 270);
+  --card: oklch(0.2 0.005 270);
+  --card-foreground: oklch(0.96 0.002 270);
+  --popover: oklch(0.2 0.005 270);
+  --popover-foreground: oklch(0.96 0.002 270);
+  --primary: oklch(0.68 0.16 262);
+  --primary-foreground: oklch(0.16 0.004 270);
+  --secondary: oklch(0.26 0.006 270);
+  --secondary-foreground: oklch(0.96 0.002 270);
+  --muted: oklch(0.26 0.006 270);
+  --muted-foreground: oklch(0.7 0.01 270);
+  --accent: oklch(0.28 0.04 262);
+  --accent-foreground: oklch(0.9 0.05 262);
+  --destructive: oklch(0.68 0.19 22);
+  --destructive-foreground: oklch(0.16 0.004 270);
+  --success: oklch(0.72 0.14 155);
+  --success-foreground: oklch(0.16 0.004 270);
+  --warning: oklch(0.78 0.14 70);
+  --warning-foreground: oklch(0.16 0.004 270);
+  --info: oklch(0.72 0.11 230);
+  --info-foreground: oklch(0.16 0.004 270);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.68 0.16 262);
+  --sidebar: oklch(0.18 0.004 270);
+  --sidebar-foreground: oklch(0.8 0.006 270);
+  --sidebar-primary: oklch(0.68 0.16 262);
+  --sidebar-primary-foreground: oklch(0.16 0.004 270);
+  --sidebar-accent: oklch(0.26 0.006 270);
+  --sidebar-accent-foreground: oklch(0.96 0.002 270);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.68 0.16 262);
+}
+
+/*
+ * Log / chip colours are stored in the database as raw palette class names
+ * (e.g. "bg-sky-500", "bg-amber-600" – written by both this app and the API).
+ * Keep that data contract, but point those shades at the theme tokens so old
+ * and new records render in the current palette.
+ */
+@theme {
+  --color-sky-500: var(--info);
+  --color-sky-600: var(--info);
+  --color-sky-700: color-mix(in oklch, var(--info) 85%, black);
+  --color-emerald-500: var(--success);
+  --color-emerald-600: var(--success);
+  --color-emerald-700: color-mix(in oklch, var(--success) 85%, black);
+  --color-amber-500: var(--warning);
+  --color-amber-600: var(--warning);
+  --color-rose-500: var(--destructive);
+  --color-rose-600: var(--destructive);
+  --color-rose-700: color-mix(in oklch, var(--destructive) 85%, black);
+  --color-red-500: var(--destructive);
+  --color-red-600: var(--destructive);
+  --color-blue-500: var(--primary);
+  --color-blue-600: var(--primary);
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "ss01", "cv11";
+    letter-spacing: -0.006em;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 20%, transparent);
+  }
+  .tabular-nums,
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Data tables: opaque rows so the pinned last column covers scrolled content.
+     In the base layer, so row colour utilities (highlighted / overdue rows) still win. */
+  .data-table tbody tr {
+    background-color: var(--card);
+  }
+  .data-table th:last-child,
+  .data-table td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background-color: inherit;
+    box-shadow: inset 1px 0 0 var(--border);
+  }
+  .data-table thead tr {
+    background-color: color-mix(in oklch, var(--muted) 60%, var(--card));
+  }
+
+  /* Printable forms (PR / PO / OBR / DV): pure black ink and Tailwind's default
+     currentColor borders – they must match the paper forms. */
+  .print-page {
+    color: #000;
+    letter-spacing: normal;
+  }
+  .print-page,
+  .print-page * {
+    border-color: currentColor;
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Hide browser default password reveal / clear buttons (e.g. MS Edge) */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+    .print-no-mt {
+      margin-top: 0 !important;
+    }
+    .print-no-p {
+      padding: 0 !important;
+    }
+    .print-no-mb {
+      margin-bottom: 0 !important;
+    }
+    .print-no-space {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+  }
+
+ .no-scrollbar {
+   -ms-overflow-style: none;
+   scrollbar-width: none;
+ }
+
+ .no-scrollbar::-webkit-scrollbar {
+   display: none;
+ }
+
+ @media print {
+  @page {
+    /* Short Bond Paper: 8.5in x 11in (Letter / US Short Bond) */
+    size: 8.5in 11in;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: static !important;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    background: white;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block;
+  }
+
+  .print-area.print-no-space {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-area .print-page {
+    width: 8.5in !important;
+    height: 11in !important;
+    max-width: 8.5in !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    page-break-after: always;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-area .print-page.hidden {
+    display: block !important;
+  }
+
+  .print-area .pr-pages-wrapper {
+    display: block !important;
+  }
+
+  .print-area .pr-pages-wrapper > .print-page {
+    display: block !important;
+  }
+
+  .print-area .print-page * {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .print-area .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-area .pr-table {
+    min-height: 0 !important;
+  }
+ }
+
+/*
+ * Data-table layout fixes (unlayered on purpose so they win over the per-page
+ * utility classes the old markup used):
+ *  - the box around a table scrolls sideways instead of clipping it
+ *  - header and cell text share one alignment
+ *  - timestamps and peso amounts don't break into stray lines
+ */
+div:has(> table.data-table) {
+  overflow-x: auto;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+}
+.data-table th {
+  white-space: nowrap;
+}
+.data-table td:first-child {
+  white-space: nowrap;
+}
