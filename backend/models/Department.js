@@ -5,6 +5,7 @@ const departmentSchema = new mongoose.Schema(
     departmentId: { type: Number, required: true, unique: true },
     name: { type: String, required: true, trim: true },
     description: { type: String, default: '', trim: true },
+    email: { type: String, default: '', trim: true, lowercase: true },
     status: { type: String, enum: ['active', 'archived'], default: 'active' },
   },
   { timestamps: true }

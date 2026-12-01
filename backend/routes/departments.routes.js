@@ -10,6 +10,26 @@ function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Returns { value } for a valid (or empty) email, { error } otherwise, or null if not provided.
+function parseEmail(email) {
+  if (typeof email !== 'string') return null;
+  const value = email.trim().toLowerCase();
+  if (value && !EMAIL_RE.test(value)) return { error: 'Invalid email address.' };
+  return { value };
+}
+
+// Keep end users' office email in sync with their department's email.
+async function syncEndUserEmails(departmentName, email) {
+  const name = String(departmentName || '').trim();
+  if (!name) return;
+  await EndUser.updateMany(
+    { office: { $regex: `^${escapeRegex(name)}$`, $options: 'i' } },
+    { $set: { officeEmail: email, updatedAt: Date.now() } }
+  );
+}
+
 // GET /api/departments - list departments
 router.get('/', authenticateToken, async (req, res) => {
   try {
@@ -24,11 +44,14 @@ router.get('/', authenticateToken, async (req, res) => {
 // POST /api/departments - create department
 router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { name, description } = req.body || {};
+    const { name, description, email } = req.body || {};
 
     if (!name || !String(name).trim()) {
       return res.status(400).json({ message: 'name is required.' });
     }
+
+    const parsedEmail = parseEmail(email);
+    if (parsedEmail?.error) return res.status(400).json({ message: parsedEmail.error });
 
     const trimmedName = String(name).trim();
     const escaped = escapeRegex(trimmedName);
@@ -44,10 +67,12 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       departmentId: nextDepartmentId,
       name: trimmedName,
       description: typeof description === 'string' ? description.trim() : '',
+      email: parsedEmail ? parsedEmail.value : '',
       status: 'active',
     });
 
     await department.save();
+    if (department.email) await syncEndUserEmails(department.name, department.email);
     res.status(201).json({ message: 'Department created successfully', department });
   } catch (error) {
     if (error && error.code === 11000) {
@@ -66,11 +91,15 @@ router.patch('/:departmentId', authenticateToken, requireAdmin, async (req, res)
       return res.status(400).json({ message: 'Invalid departmentId' });
     }
 
-    const { name, description, status } = req.body || {};
+    const { name, description, status, email } = req.body || {};
+
+    const parsedEmail = parseEmail(email);
+    if (parsedEmail?.error) return res.status(400).json({ message: parsedEmail.error });
 
     const update = {};
     if (typeof name === 'string') update.name = name.trim();
     if (typeof description === 'string') update.description = description.trim();
+    if (parsedEmail) update.email = parsedEmail.value;
     if (status === 'active' || status === 'archived') update.status = status;
 
     if (typeof update.name === 'string' && update.name) {
@@ -86,6 +115,8 @@ router.patch('/:departmentId', authenticateToken, requireAdmin, async (req, res)
 
     const department = await Department.findOneAndUpdate({ departmentId }, update, { new: true });
     if (!department) return res.status(404).json({ message: 'Department not found' });
+
+    if (parsedEmail) await syncEndUserEmails(department.name, department.email);
 
     res.json({ message: 'Department updated successfully', department });
   } catch (error) {

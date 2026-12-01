@@ -13,6 +13,7 @@ type Department = {
   id: number
   name: string
   description: string
+  email: string
   status: "active" | "archived"
   createdAt: string
 }
@@ -68,6 +69,7 @@ export default function DepartmentsList() {
         id: Number(d.departmentId || d.id),
         name: String(d.name || ""),
         description: String(d.description || ""),
+        email: String(d.email || ""),
         status: d.status === "archived" ? "archived" : "active",
         createdAt: d.createdAt ? new Date(d.createdAt).toLocaleString() : "",
       }))
@@ -151,6 +153,10 @@ export default function DepartmentsList() {
     return map
   }, [offices])
 
+  // Department's own email; falls back to a same-named office's email (legacy storage).
+  const emailFor = (d: Department) =>
+    d.email || officeEmailByDepartment.get(d.name.trim().toLowerCase()) || ""
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const base = !q
@@ -188,12 +194,10 @@ export default function DepartmentsList() {
   }
 
   function openEditModal(dept: Department) {
-    const deptKey = String(dept.name || "").trim().toLowerCase()
-    const currentEmail = officeEmailByDepartment.get(deptKey) ?? ""
     setForm({
       name: dept.name,
       description: dept.description,
-      email: currentEmail,
+      email: emailFor(dept),
     })
     setIsEditMode(true)
     setEditId(dept.id)
@@ -234,7 +238,7 @@ export default function DepartmentsList() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ name, description }),
+          body: JSON.stringify({ name, description, email: emailValue }),
         })
         if (!response.ok) {
           const msg = await response.text().catch(() => "")
@@ -247,7 +251,7 @@ export default function DepartmentsList() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ name, description }),
+          body: JSON.stringify({ name, description, email: emailValue }),
         })
         if (!response.ok) {
           const msg = await response.text().catch(() => "")
@@ -256,40 +260,6 @@ export default function DepartmentsList() {
       }
 
       await fetchDepartments()
-
-      try {
-        const officeListRes = await fetch(`${API_URL}/offices`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-
-        if (officeListRes.ok) {
-          const officeListData = (await officeListRes.json().catch(() => ({}))) as { offices?: any[] }
-          const officeMatch = Array.isArray(officeListData?.offices)
-            ? officeListData.offices.find(
-                (o: any) => String(o?.name || "").trim().toLowerCase() === name.toLowerCase()
-              )
-            : null
-
-          const officeId = Number(officeMatch?.officeId)
-          if (Number.isFinite(officeId)) {
-            const officeEmailResponse = await fetch(`${API_URL}/offices/${officeId}`, {
-              method: "PATCH",
-              headers: {
-                Authorization: `Bearer ${token}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({ email: emailValue }),
-            })
-
-            if (!officeEmailResponse.ok) {
-              const msg = await officeEmailResponse.text().catch(() => "")
-              throw new Error(msg || "Failed to update office email")
-            }
-          }
-        }
-      } finally {
-        await fetchOffices()
-      }
 
       toast.success(isEditMode ? "Department updated successfully." : "Department created successfully.")
       setIsModalOpen(false)
@@ -435,7 +405,7 @@ export default function DepartmentsList() {
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.name}</td>
                   <td className="px-4 py-3 align-middle text-center text-foreground/80">{d.description}</td>
                   <td className="px-4 py-3 align-middle text-center text-foreground/80">
-                    {officeEmailByDepartment.get(d.name.trim().toLowerCase()) ?? ""}
+                    {emailFor(d)}
                   </td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">
                     {endUsersCountByDepartment.get(d.name.trim().toLowerCase()) ?? 0}
