@@ -1,4 +1,4 @@
-import Barcode from "react-barcode"
+import TrackingQrCode from "./TrackingQrCode"
 
 import type { PrTemplateModel } from "../admin/pages/SettingsPage"
 
@@ -10,15 +10,7 @@ function HeaderBarcode({ trackingNo }: { trackingNo?: string }) {
 
   return (
     <div style={{ display: "flex", justifyContent: "flex-end" }}>
-      <Barcode
-        value={barcodeValue}
-        format="CODE128"
-        width={1.35}
-        height={32}
-        displayValue={true}
-        fontSize={10}
-        margin={0}
-      />
+      <TrackingQrCode value={barcodeValue} size={50} fontSize={9} layout="row" />
     </div>
   )
 }
@@ -53,14 +45,14 @@ function shouldShowBarcode(model: PrTemplateModel): boolean {
     })
   }
 
-  // OBR only: need BAC approval
+  // Show as soon as the document is transferable (GSO approved), matching the
+  // Transfer button on the user's Pre-validation tab. OBR-only also accepts BAC.
   if (model.hasObr && !model.hasPr) {
-    return hasApproved('bac')
+    return hasApproved('gso') || hasApproved('bac')
   }
 
-  // PR only or PR+OBR: need both GSO and BAC approval
   if (model.hasPr) {
-    return hasApproved('gso') && hasApproved('bac')
+    return hasApproved('gso')
   }
 
   // Default: show if document is approved/completed
@@ -165,7 +157,8 @@ export function PrTemplatePreview({
               <div className="absolute top-1 right-2 text-[12px] italic">Appendix 47</div>
 
               {pageIndex === 0 ? (
-                <div className="absolute top-7 right-4 z-20 bg-white origin-top-right scale-90">
+                // Sits in the top-right corner inside the border, beside the title and above the FUND line.
+                <div className="absolute top-[27px] right-[18px] z-20">
                   {shouldShowBarcode(model) ? (
                     <HeaderBarcode trackingNo={model.trackingNo} />
                   ) : null}
@@ -198,7 +191,10 @@ export function PrTemplatePreview({
                       <tbody>
                         <tr>
                           <td className="border-r border-black px-2 py-1 align-top break-words leading-tight">
-                            Department: {model.department || ""}
+                            Department:
+                            {model.department ? (
+                              <span className="block text-[10px] leading-[1.1] break-words">{model.department}</span>
+                            ) : null}
                           </td>
                           <td className="px-2 py-1 align-top">
                             <div className="flex items-center justify-between">

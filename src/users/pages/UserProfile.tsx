@@ -155,43 +155,38 @@ export default function UserProfile({ user }: UserProfileProps) {
 
   function tabClass(isActive: boolean) {
     return isActive
-      ? "inline-flex h-8 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition"
-      : "inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
+      ? "inline-flex h-8 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-sm transition"
+      : "inline-flex h-8 items-center gap-2 rounded-lg border border-border/80 bg-muted/50 px-3 text-xs font-semibold text-foreground/80 hover:bg-muted hover:text-foreground transition"
   }
 
   return (
-    <div className="w-full space-y-6 px-4 py-6 lg:px-8 font-sans">
+    <div className="w-full space-y-6">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-inset ring-blue-700/10">
-            The Bunker &bull; Bataan Capitol DTS
-          </span>
-        </div>
-        <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900">User Profile & Account</h1>
-        <p className="text-xs text-slate-500">Manage your office details, signatory information, and account security</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">User Profile & Account</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Manage your office details, signatory information, and account security</p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-border/80 bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <div className="grid size-11 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600">
+              <div className="grid size-11 place-items-center rounded-lg bg-primary/8 border border-primary/15 text-primary">
                 <User className="size-5" />
               </div>
               <div className="min-w-0">
-                <div className="truncate text-base font-bold text-slate-900">
+                <div className="truncate text-base font-semibold text-foreground">
                   {createdByName}
                 </div>
-                <div className="text-xs font-medium text-slate-500">
+                <div className="text-xs font-medium text-muted-foreground">
                   {user?.role === "staff" ? "Staff User" : user?.role === "procurement" ? "Procurement Officer" : "Office Representative"}
-                  {currentOfficeName ? ` &bull; ${currentOfficeName}` : ""}
+                  {currentOfficeName ? ` · ${currentOfficeName}` : ""}
                 </div>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">
-              <Mail className="size-3.5 text-slate-400" />
+            <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+              <Mail className="size-3.5 text-muted-foreground/75" />
               <span className="font-medium">{officeEmail || "No office email specified"}</span>
             </div>
           </div>
@@ -227,10 +222,10 @@ export default function UserProfile({ user }: UserProfileProps) {
       <div className="grid gap-6 lg:grid-cols-3">
         {status ? (
           <div
-            className={`rounded-xl border px-4 py-3 text-xs font-medium lg:col-span-3 ${
+            className={`rounded-lg border px-4 py-3 text-xs font-medium lg:col-span-3 ${
               status.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-rose-200 bg-rose-50 text-rose-800"
+                ? "border-success/25 bg-success/8 text-success"
+                : "border-destructive/25 bg-destructive/8 text-destructive"
             }`}
           >
             {status.message}
@@ -238,14 +233,14 @@ export default function UserProfile({ user }: UserProfileProps) {
         ) : null}
 
         {tab === "change_password" ? (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-3">
+          <div className="rounded-lg border border-border/80 bg-card p-6 shadow-sm lg:col-span-3">
             <div className="mb-4 flex items-center gap-2.5">
-              <div className="grid size-9 place-items-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
+              <div className="grid size-9 place-items-center rounded-lg bg-primary/8 text-primary border border-primary/15">
                 <Key className="size-4" />
               </div>
               <div>
-                <div className="text-sm font-bold text-slate-900">Change Password</div>
-                <div className="text-xs text-slate-500">Update your account password to maintain system security.</div>
+                <div className="text-sm font-semibold text-foreground">Change Password</div>
+                <div className="text-xs text-muted-foreground">Update your account password to maintain system security.</div>
               </div>
             </div>
             <form
@@ -263,7 +258,7 @@ export default function UserProfile({ user }: UserProfileProps) {
               }}
             >
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Old Password</label>
+                <label className="text-xs font-medium text-foreground/80">Old Password</label>
                 <input
                   type="password"
                   value={passwordForm.oldPassword}
@@ -271,11 +266,11 @@ export default function UserProfile({ user }: UserProfileProps) {
                   aria-label="Old Password"
                   title="Old Password"
                   placeholder="Old Password"
-                  className="h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">New Password</label>
+                <label className="text-xs font-medium text-foreground/80">New Password</label>
                 <input
                   type="password"
                   value={passwordForm.newPassword}
@@ -283,11 +278,11 @@ export default function UserProfile({ user }: UserProfileProps) {
                   aria-label="New Password"
                   title="New Password"
                   placeholder="New Password"
-                  className="h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Re-Enter New Password</label>
+                <label className="text-xs font-medium text-foreground/80">Re-Enter New Password</label>
                 <input
                   type="password"
                   value={passwordForm.confirmPassword}
@@ -295,16 +290,16 @@ export default function UserProfile({ user }: UserProfileProps) {
                   aria-label="Re-Enter New Password"
                   title="Re-Enter New Password"
                   placeholder="Re-Enter New Password"
-                  className="h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                 />
                 {passwordForm.confirmPassword && passwordForm.newPassword !== passwordForm.confirmPassword ? (
-                  <div className="text-xs text-rose-600 font-medium">Passwords do not match.</div>
+                  <div className="text-xs text-destructive font-medium">Passwords do not match.</div>
                 ) : null}
               </div>
               <div className="flex items-end">
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                 >
                   Submit Changes
                 </button>
@@ -312,14 +307,14 @@ export default function UserProfile({ user }: UserProfileProps) {
             </form>
           </div>
         ) : tab === "office_email" ? (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-3">
+          <div className="rounded-lg border border-border/80 bg-card p-6 shadow-sm lg:col-span-3">
             <div className="mb-4 flex items-center gap-2.5">
-              <div className="grid size-9 place-items-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
+              <div className="grid size-9 place-items-center rounded-lg bg-primary/8 text-primary border border-primary/15">
                 <Mail className="size-4" />
               </div>
               <div>
-                <div className="text-sm font-bold text-slate-900">Office Email Address</div>
-                <div className="text-xs text-slate-500">Set the email used for official notifications and office communications.</div>
+                <div className="text-sm font-semibold text-foreground">Office Email Address</div>
+                <div className="text-xs text-muted-foreground">Set the email used for official notifications and office communications.</div>
               </div>
             </div>
             <form
@@ -361,7 +356,7 @@ export default function UserProfile({ user }: UserProfileProps) {
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-700">Official Office Email</label>
+                  <label className="text-xs font-medium text-foreground/80">Official Office Email</label>
                   <input
                     type="email"
                     value={officeEmail}
@@ -369,14 +364,14 @@ export default function UserProfile({ user }: UserProfileProps) {
                     aria-label="Office Email"
                     title="Office Email"
                     placeholder="office@domain.com"
-                    className="h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-700">Account Username</label>
+                  <label className="text-xs font-medium text-foreground/80">Account Username</label>
                   <div className="relative">
                     <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
-                      <User className="size-3.5 text-slate-400" />
+                      <User className="size-3.5 text-muted-foreground/75" />
                     </div>
                     <input
                       type="text"
@@ -385,7 +380,7 @@ export default function UserProfile({ user }: UserProfileProps) {
                       aria-label="Created by"
                       title="Created by"
                       placeholder="-"
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-slate-100 pl-8 pr-3 text-xs text-slate-600 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-border bg-muted pl-8 pr-3 text-xs text-muted-foreground focus:outline-none"
                     />
                   </div>
                 </div>
@@ -393,7 +388,7 @@ export default function UserProfile({ user }: UserProfileProps) {
               <div className="flex items-end justify-end">
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                 >
                   Update Email
                 </button>
@@ -401,14 +396,14 @@ export default function UserProfile({ user }: UserProfileProps) {
             </form>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-3">
+          <div className="rounded-lg border border-border/80 bg-card p-6 shadow-sm lg:col-span-3">
             <div className="mb-4 flex items-center gap-2.5">
-              <div className="grid size-9 place-items-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
+              <div className="grid size-9 place-items-center rounded-lg bg-primary/8 text-primary border border-primary/15">
                 <Building2 className="size-4" />
               </div>
               <div>
-                <div className="text-sm font-bold text-slate-900">Department Head & Signatory</div>
-                <div className="text-xs text-slate-500">Maintain the signatory name and designation for PR / OBR approval forms.</div>
+                <div className="text-sm font-semibold text-foreground">Department Head & Signatory</div>
+                <div className="text-xs text-muted-foreground">Maintain the signatory name and designation for PR / OBR approval forms.</div>
               </div>
             </div>
             <form
@@ -451,7 +446,7 @@ export default function UserProfile({ user }: UserProfileProps) {
               }}
             >
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Department Head Full Name</label>
+                <label className="text-xs font-medium text-foreground/80">Department Head Full Name</label>
                 <input
                   type="text"
                   value={deptHead}
@@ -459,11 +454,11 @@ export default function UserProfile({ user }: UserProfileProps) {
                   aria-label="Department Head"
                   title="Department Head"
                   placeholder="e.g. JUAN DELA CRUZ, MD"
-                  className="h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Official Designation</label>
+                <label className="text-xs font-medium text-foreground/80">Official Designation</label>
                 <input
                   type="text"
                   value={deptHeadDesignation}
@@ -471,13 +466,13 @@ export default function UserProfile({ user }: UserProfileProps) {
                   aria-label="Department Head Designation"
                   title="Department Head Designation"
                   placeholder="e.g. Provincial Department Head"
-                  className="h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                 />
               </div>
               <div className="flex items-end md:col-span-2 justify-end">
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                 >
                   Update Department Head
                 </button>

@@ -5,9 +5,9 @@ type PlaceholderPanelProps = {
 
 export default function PlaceholderPanel({ title, description }: PlaceholderPanelProps) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="text-base font-semibold text-slate-900">{title}</div>
-      <div className="mt-1 text-sm text-slate-600">{description}</div>
+    <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+      <div className="text-base font-semibold text-foreground">{title}</div>
+      <div className="mt-1 text-sm text-muted-foreground">{description}</div>
     </div>
   )
 }

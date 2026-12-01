@@ -16,6 +16,8 @@ import OngoingTab from "../components/tabs/OngoingTab"
 import CompletedTab from "../components/tabs/CompletedTab"
 import DiscontinuedTab from "../components/tabs/DiscontinuedTab"
 import { formatLogRemarks } from "../../utils/formatLogRemarks"
+import { toOfficeAcronym } from "../../utils/officeAcronym"
+import { isApprovedForEndUser, APPROVED_LOCK_MESSAGE } from "../../utils/documentLock"
 import RoutingSlipModal from "../components/RoutingSlipModal"
 import { getSubDocAmount, getMainDocSupplierInfo } from "../types/documentTypes"
 
@@ -1092,9 +1094,9 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     if (!finalize) {
       if (decPartRaw !== null) {
         const nextDec = decPartRaw.slice(0, 2)
-        return `₱ ${sign}${formattedInt}.${nextDec}`
+        return `₱\u00A0${sign}${formattedInt}.${nextDec}`
       }
-      return `₱ ${sign}${formattedInt}`
+      return `₱\u00A0${sign}${formattedInt}`
     }
 
     const n = Number.parseFloat(cleaned)
@@ -1103,7 +1105,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(n)
-    return `₱ ${sign}${finalVal}`
+    return `₱\u00A0${sign}${finalVal}`
   }
 
   const formatLogLabel = (log: DocumentLog) => {
@@ -1118,7 +1120,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     const match = rawLabel.match(/^(Approved|Returned)\b/i)
     const typeLabel = match?.[1] ? String(match[1]).trim() : ""
     if (!typeLabel) return rawLabel
-    return `${byOffice}: ${typeLabel.toUpperCase()}`
+    return `${toOfficeAcronym(byOffice)}: ${typeLabel.toUpperCase()}`
+  }
+
+  const isUpdateLocked = (doc: DocumentRow) => isApprovedForEndUser(doc?.logs)
+
+  const openEditDoc = (doc: DocumentRow) => {
+    if (isUpdateLocked(doc)) {
+      toast.error(APPROVED_LOCK_MESSAGE)
+      return
+    }
+    setEditDoc(doc)
+    setIsModalOpen(true)
   }
 
   const hasTransferredLog = (doc: DocumentRow) => {
@@ -1641,25 +1654,24 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
   }
 
   return (
-    <div className="w-full space-y-5 px-4 py-6 lg:px-8 font-sans">
+    <div className="w-full space-y-5">
       {/* Header with Title and Action Buttons */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">User Portal</div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Office Requests</h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">Manage and track your office purchase and obligation requests</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Office Requests</h1>
+          <p className="text-xs text-muted-foreground font-medium mt-0.5">Manage and track your office purchase and obligation requests</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {!hideReviewLogsButton && (
             <button
               type="button"
               onClick={() => setReviewLogsOpen(true)}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-emerald-700 hover:shadow-sm focus:outline-none"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-success/10 px-3.5 text-xs font-semibold text-success transition-all hover:bg-success/15 hover:shadow-sm focus:outline-none ring-1 ring-inset ring-success/25"
               title="Review Logs"
             >
               <History className="size-3.5" />
               Review Logs
-              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-card/25 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
                 {reviewLogsUnreadCount}
               </span>
             </button>
@@ -1667,27 +1679,27 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           <button
             type="button"
             onClick={() => setReturnedModalOpen(true)}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-rose-600 px-3.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-rose-700 hover:shadow-sm focus:outline-none"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-destructive px-3.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-destructive/90 hover:shadow-sm focus:outline-none"
             title="Returned Documents"
           >
             <FileText className="size-3.5" />
             Returned Documents
-            <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold">{returnedCount}</span>
+            <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-card/25 px-1.5 py-0.5 text-[10px] font-semibold">{returnedCount}</span>
           </button>
           <button
             type="button"
             onClick={openNewRequest}
-            className="relative inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-xs transition-all hover:bg-blue-700 hover:shadow-sm focus:outline-none"
+            className="relative inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-primary/90 hover:shadow-sm focus:outline-none"
             title={hasDraft ? "New Request (Draft available)" : "New Request"}
           >
             <Plus className="size-3.5" />
             New Request
             {hasDraft && (
               <span
-                className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white animate-pulse"
+                className="pointer-events-none absolute -top-2 -right-2 inline-flex items-center rounded-full bg-warning px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide text-warning-foreground shadow-sm ring-2 ring-background"
                 title="Saved Draft Available"
               >
-                1
+                Draft
               </span>
             )}
           </button>
@@ -1695,20 +1707,20 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-slate-200/90">
+      <div className="border-b border-border/90">
         <nav className="-mb-px flex space-x-2 sm:space-x-4 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`relative whitespace-nowrap px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition-all duration-150 rounded-t-lg ${activeTab === tab.id
-                ? "border-b-[3px] border-blue-600 bg-blue-50/60 text-blue-700 font-bold"
-                : "border-b-[3px] border-transparent text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                ? "border-b-[3px] border-primary bg-primary/8 text-primary font-semibold"
+                : "border-b-[3px] border-transparent text-muted-foreground hover:border-input hover:bg-muted/50 hover:text-foreground"
                 }`}
             >
               {tab.label}
               <span
-                className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors ${activeTab === tab.id ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"
+                className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors ${activeTab === tab.id ? "bg-primary text-white" : "bg-muted text-muted-foreground"
                   }`}
               >
                 {tab.count}
@@ -1720,7 +1732,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
       {/* Section Title & Search Bar Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
-        <h2 className="text-base font-bold text-slate-900">{activeTabLabel}</h2>
+        <h2 className="text-base font-semibold text-foreground">{activeTabLabel}</h2>
         <div className="flex items-center gap-3">
           <div className="relative">
             <input
@@ -1730,28 +1742,28 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search tracking no, purpose..."
-              className="h-9 w-64 sm:w-72 rounded-lg border border-slate-200/80 border-l-[3px] border-l-blue-500 bg-slate-50/80 pl-3 pr-8 text-xs text-slate-800 placeholder:text-slate-400 shadow-xs transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="h-9 w-64 sm:w-72 rounded-lg border border-border/80 bg-card pl-3 pr-8 text-xs text-foreground placeholder:text-muted-foreground/75 shadow-xs transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
-            <Search className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <Search className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/75" />
           </div>
         </div>
       </div>
 
       {transferSuccess ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-lg">
-            <div className="text-sm font-semibold text-slate-900">Transfer Successful</div>
-            <div className="mt-2 text-sm text-slate-600">
+          <div className="w-full max-w-md rounded-lg bg-card p-5 shadow-lg">
+            <div className="text-sm font-semibold text-foreground">Transfer Successful</div>
+            <div className="mt-2 text-sm text-muted-foreground">
               <span className="font-medium">{transferSuccess.trackingNo}</span>
             </div>
-            <div className="mt-1 text-xs text-slate-500">
+            <div className="mt-1 text-xs text-muted-foreground">
               {transferSuccess.dest === 'BUDGET' ? 'Transfer to Budget (For OBR Signing)' : 'Transfer to PTO (For PR Signing)'}
             </div>
             <div className="mt-4 flex justify-end">
               <button
                 type="button"
                 onClick={() => setTransferSuccess(null)}
-                className="rounded bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700"
+                className="rounded bg-info/10 px-3 py-1.5 text-xs font-medium text-info hover:bg-info/15 ring-1 ring-inset ring-info/25"
               >
                 OK
               </button>
@@ -1771,27 +1783,27 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-6">
-              <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">Review Logs</div>
-                    <div className="truncate text-xs text-slate-600">Latest updates across your requests</div>
+                    <div className="truncate text-base font-semibold text-foreground">Review Logs</div>
+                    <div className="truncate text-xs text-muted-foreground">Latest updates across your requests</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={markAllReviewLogsAsRead}
-                      className="inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold text-sky-700 transition hover:bg-sky-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold text-info transition hover:bg-info/8 focus:outline-none focus-visible:outline-none"
                     >
                       Mark all as read
                     </button>
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-auto bg-slate-50 p-4">
+                <div className="flex-1 overflow-auto bg-muted/50 p-4">
                   <div className="space-y-3">
                     {latestReviewLogs.length === 0 ? (
-                      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+                      <div className="rounded-lg border border-border bg-card p-6 text-center text-sm text-muted-foreground">
                         No logs yet.
                       </div>
                     ) : (
@@ -1803,26 +1815,26 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         return (
                           <div
                             key={it.key}
-                            className={`rounded-xl border bg-white p-4 shadow-sm transition ${isUnread ? "border-emerald-200 ring-1 ring-emerald-100" : "border-slate-200"
+                            className={`rounded-lg border bg-card p-4 shadow-sm transition ${isUnread ? "border-success/25 ring-1 ring-success/30" : "border-border"
                               }`}
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-semibold text-slate-900">{it.trackingNo}</div>
-                                <div className="mt-1 text-sm text-slate-700">{it.label}</div>
+                                <div className="truncate text-xs font-semibold text-foreground">{it.trackingNo}</div>
+                                <div className="mt-1 text-sm text-foreground/80">{it.label}</div>
                               </div>
                               {isUnread ? (
-                                <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                <span className="inline-flex shrink-0 items-center rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-semibold text-success">
                                   New
                                 </span>
                               ) : null}
                             </div>
 
-                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                              <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-700">
+                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                              <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 font-semibold text-foreground/80">
                                 {meta}
                               </span>
-                              <span className="text-slate-500">{dateText}</span>
+                              <span className="text-muted-foreground">{dateText}</span>
                             </div>
                           </div>
                         )
@@ -1831,12 +1843,12 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
-                  <div className="text-xs text-slate-600">Showing {latestReviewLogs.length} latest review logs</div>
+                <div className="flex items-center justify-between gap-3 border-t border-border bg-card px-4 py-3">
+                  <div className="text-xs text-muted-foreground">Showing {latestReviewLogs.length} latest review logs</div>
                   <button
                     type="button"
                     onClick={() => setReviewLogsOpen(false)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   >
                     Close
                   </button>
@@ -1868,7 +1880,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
               onPreviewPO={(doc) => setPreview({ type: "PO", doc })}
           onOpenLogsModal={(doc) => setLogsModalDoc(doc)}
           onOpenLogsPreview={(doc) => setLogsPreviewDoc(doc)}
-          onEditDoc={(doc) => { setEditDoc(doc); setIsModalOpen(true) }}
+          onEditDoc={openEditDoc}
+          isUpdateLocked={isUpdateLocked}
           onCancelDoc={cancelPrevalidationDocument}
           onTransfer={(doc) => {
             const prEnabled = doc.particulars.some((p: any) => p.label === "PR")
@@ -1913,7 +1926,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           onPreviewDV={(doc) => setPreview({ type: "DV", doc })}
           onRoutingSlip={(doc) => setRoutingSlipDoc(doc)}
           onHistoryModal={(doc) => setHistoryModalDoc(doc)}
-          onEditDoc={(doc) => { setEditDoc(doc); setIsModalOpen(true) }}
+          onEditDoc={openEditDoc}
+          isUpdateLocked={isUpdateLocked}
           onEditMainSupplier={(doc) => {
             const { supplier: calculatedSupplier, amount: calculatedAmount } = getMainDocSupplierInfo(doc)
             const initialSupplier = calculatedSupplier
@@ -2205,13 +2219,13 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
             if (e.currentTarget === e.target) closePreview()
           }}
         >
-          <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+          <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-base font-semibold text-slate-900">
+                <div className="truncate text-base font-semibold text-foreground">
                   Preview: {preview.type === "PR" ? "Purchase Request" : preview.type === "OBR" ? "Obligation Request" : "Disbursement Voucher"}
                 </div>
-                <div className="truncate text-xs text-slate-600">
+                <div className="truncate text-xs text-muted-foreground">
                   Tracking No: {preview.doc.trackingNo}
                 </div>
               </div>
@@ -2222,7 +2236,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     type="button"
                     onClick={() => setPrActivePage((p) => Math.max(0, p - 1))}
                     disabled={prActivePage === 0}
-                    className="px-2 py-1 text-xs bg-white border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-50"
+                    className="px-2 py-1 text-xs bg-card border border-border rounded hover:bg-muted/50 disabled:opacity-50"
                   >
                     Prev
                   </button>
@@ -2232,7 +2246,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   <button
                     type="button"
                     onClick={() => setPrActivePage((p) => p + 1)}
-                    className="px-2 py-1 text-xs bg-white border border-slate-200 rounded hover:bg-slate-50"
+                    className="px-2 py-1 text-xs bg-card border border-border rounded hover:bg-muted/50"
                   >
                     Next
                   </button>
@@ -2244,7 +2258,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   type="button"
                   onClick={() => capturePrPreviewToPdf()}
                   disabled={prPdfBusy}
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                  className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                   title="Download PDF"
                 >
                   {prPdfBusy ? "..." : <Download className="size-4" />}
@@ -2256,7 +2270,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   type="button"
                   onClick={() => captureObrPreviewToPdf()}
                   disabled={obrPdfBusy}
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                  className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                   title="Download PDF"
                 >
                   {obrPdfBusy ? "..." : <Download className="size-4" />}
@@ -2268,7 +2282,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   type="button"
                   onClick={() => captureDvPreviewToPdf()}
                   disabled={dvPdfBusy}
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                  className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                   title="Download PDF"
                 >
                   {dvPdfBusy ? "..." : <Download className="size-4" />}
@@ -2280,7 +2294,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   type="button"
                   onClick={() => capturePoPreviewToPdf()}
                   disabled={poPdfBusy}
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                  className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                   title="Download PDF"
                 >
                   {poPdfBusy ? "..." : <Download className="size-4" />}
@@ -2290,13 +2304,13 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
               <button
                 type="button"
                 onClick={closePreview}
-                className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
               >
                 ✕
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto bg-slate-50 p-4">
+            <div className="flex-1 overflow-auto bg-muted/50 p-4">
               {preview.type === "PR" ? (
                 <>
                   {/* Hidden capture container for PDF */}
@@ -2566,34 +2580,34 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-6">
-              <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+              <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">
+                    <div className="truncate text-base font-semibold text-foreground">
                       Transaction History of {historyModalDoc.trackingNo}
                     </div>
-                    <div className="truncate text-xs text-slate-600">
+                    <div className="truncate text-xs text-muted-foreground">
                       Document Current Location: {inferCurrentLocation(String(historyModalDoc.status || ''), String(historyModalDoc.office || ''), historyModalDoc.logs)}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setHistoryModalDoc(null)}
-                    className="ml-2 shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="ml-2 shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none"
                     aria-label="Close"
                   >
                     ✕
                   </button>
                 </div>
 
-                <div className="flex-1 overflow-auto bg-slate-50 p-4">
-                  <div className="print-area w-full bg-white">
-                    <div className="border-b border-slate-200 px-6 py-5 text-center">
-                      <div className="text-2xl font-semibold text-slate-900">Bataan Capitol Document Tracking System</div>
-                      <div className="text-base text-slate-700">Transaction History</div>
+                <div className="flex-1 overflow-auto bg-muted/50 p-4">
+                  <div className="print-area w-full bg-card">
+                    <div className="border-b border-border px-6 py-5 text-center">
+                      <div className="text-2xl font-semibold text-foreground">Bataan Capitol Document Tracking System</div>
+                      <div className="text-base text-foreground/80">Transaction History</div>
                     </div>
 
-                    <div className="space-y-3 px-6 py-5 text-sm text-slate-800">
+                    <div className="space-y-3 px-6 py-5 text-sm text-foreground">
                       <div className="text-sm font-semibold">
                         Document Current Location: {inferCurrentLocation(String(historyModalDoc.status || ''), String(historyModalDoc.office || ''), historyModalDoc.logs)}
                       </div>
@@ -2626,22 +2640,22 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                               const list = [
                                 {
                                   name: mainSupplier || 'Not Updated',
-                                  amount: mainAmt ? `₱ ${formatPeso(mainAmt)}` : '',
+                                  amount: mainAmt ? `₱\u00A0${formatPeso(mainAmt)}` : '',
                                 },
                                 ...subs.map((s: any, sidx: number) => ({
                                   name: String(s?.supplier || '').trim() || 'Not Updated',
                                   amount: (() => {
                                     const a = s?.amount || getSubDocAmount(historyModalDoc, sidx)
-                                    return a ? `₱ ${formatPeso(a)}` : ''
+                                    return a ? `₱\u00A0${formatPeso(a)}` : ''
                                   })(),
                                 })),
                               ]
                               return (
                                 <div className="mt-1 space-y-0.5 pl-3 text-xs">
                                   {list.map((it, idx) => (
-                                    <div key={idx} className="text-slate-800">
+                                    <div key={idx} className="text-foreground">
                                       <span className="font-medium">{idx + 1}. {it.name}</span>
-                                      {it.amount ? <span className="text-slate-600 font-medium"> - {it.amount}</span> : ''}
+                                      {it.amount ? <span className="text-muted-foreground font-medium"> - {it.amount}</span> : ''}
                                     </div>
                                   ))}
                                 </div>
@@ -2649,9 +2663,9 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                             }
 
                             const { supplier, amount: amt } = getMainDocSupplierInfo(historyModalDoc)
-                            if (supplier && amt) return `${supplier} - ₱ ${formatPeso(amt)}`
+                            if (supplier && amt) return `${supplier} - ₱\u00A0${formatPeso(amt)}`
                             if (supplier) return supplier
-                            if (amt) return `₱ ${formatPeso(amt)}`
+                            if (amt) return `₱\u00A0${formatPeso(amt)}`
                             return 'N/A'
                           })()}
                         </div>
@@ -2667,18 +2681,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       </div>
                     </div>
 
-                    <div className="border-t border-slate-200 px-6 py-4">
+                    <div className="border-t border-border px-6 py-4">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="text-sm font-semibold text-slate-900">
+                        <div className="text-sm font-semibold text-foreground">
                           {historyTab === 'transactions' ? 'Transaction Logs' : historyTab === 'subdocuments' ? 'Sub-Document Transactions' : 'Pre-Validation'}
                         </div>
-                        <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
+                        <div className="inline-flex rounded-md border border-border bg-card p-0.5">
                           <button
                             type="button"
                             onClick={() => setHistoryTab('transactions')}
                             className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === 'transactions'
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-transparent text-foreground/80 hover:bg-muted hover:text-foreground'
                               }`}
                           >
                             Transactions
@@ -2688,8 +2702,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                               type="button"
                               onClick={() => setHistoryTab('subdocuments')}
                               className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === 'subdocuments'
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-transparent text-foreground/80 hover:bg-muted hover:text-foreground'
                                 }`}
                             >
                               Sub-Documents
@@ -2699,8 +2713,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                             type="button"
                             onClick={() => setHistoryTab('prevalidation')}
                             className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === 'prevalidation'
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-transparent text-foreground/80 hover:bg-muted hover:text-foreground'
                               }`}
                           >
                             Pre-Validation
@@ -2713,35 +2727,35 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           {Array.isArray((historyModalDoc as any)?.subDocuments) && (historyModalDoc as any)?.subDocuments.map((sub: any, sIdx: number) => {
                             const subLogs = Array.isArray(sub.logs) ? [...sub.logs].reverse() : []
                             return (
-                              <div key={sIdx} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                                <div className="bg-slate-100 px-4 py-3 border-b border-slate-200">
-                                  <div className="font-semibold text-slate-800 text-sm">Tracking #: {sub.trackingNo}</div>
-                                  <div className="text-xs text-slate-600 mt-1">
+                              <div key={sIdx} className="overflow-hidden rounded-lg border border-border bg-card">
+                                <div className="bg-muted px-4 py-3 border-b border-border">
+                                  <div className="font-semibold text-foreground text-sm">Tracking #: {sub.trackingNo}</div>
+                                  <div className="text-xs text-muted-foreground mt-1">
                                     <span className="font-medium">Amount:</span> ₱ {sub.amount ? String(sub.amount).replace(/[^0-9.,-]/g, '').trim() : '-'}
                                   </div>
-                                  <div className="text-xs text-slate-600 mt-0.5">
+                                  <div className="text-xs text-muted-foreground mt-0.5">
                                     <span className="font-medium">Supplier:</span> {sub.supplier || '-'}
                                   </div>
-                                  <div className="text-xs text-slate-600 mt-0.5">
+                                  <div className="text-xs text-muted-foreground mt-0.5">
                                     <span className="font-medium">Purpose:</span> {sub.purpose || '-'}
                                   </div>
                                 </div>
-                                <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                                  <thead className="bg-blue-600 text-white">
-                                    <tr className="border-b border-blue-700">
-                                      <th className="px-3 py-2 text-xs font-semibold text-white">Date</th>
-                                      <th className="px-3 py-2 text-xs font-semibold text-white">Processed By</th>
-                                      <th className="px-3 py-2 text-xs font-semibold text-white">Action</th>
-                                      <th className="px-3 py-2 text-xs font-semibold text-white">Remarks</th>
+                                <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                                  <thead className="bg-muted/60 text-muted-foreground">
+                                    <tr className="border-b">
+                                      <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Date</th>
+                                      <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Processed By</th>
+                                      <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Action</th>
+                                      <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Remarks</th>
                                     </tr>
                                   </thead>
-                                  <tbody className="divide-y divide-slate-200">
+                                  <tbody className="divide-y divide-border">
                                     {subLogs.length > 0 ? subLogs.map((l: any, i: number) => {
                                       const date = l.createdAt ? new Date(l.createdAt).toLocaleString() : '-'
                                       const processedBy = String(l.byUser || l.byOffice || '-')
                                       const { action, remarks } = splitActionAndRemarks(String(l.label || ''), String(l.byOffice || ''))
                                       return (
-                                        <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                        <tr key={i} className={i % 2 === 0 ? 'bg-card' : 'bg-muted/50'}>
                                           <td className="px-3 py-2 text-xs">{date}</td>
                                           <td className="px-3 py-2 text-xs whitespace-pre-line">{processedBy}</td>
                                           <td className="px-3 py-2 text-xs font-medium">{action}</td>
@@ -2750,7 +2764,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                       )
                                     }) : (
                                       <tr>
-                                        <td className="px-3 py-4 text-center text-sm text-slate-500" colSpan={4}>No logs found</td>
+                                        <td className="px-3 py-4 text-center text-sm text-muted-foreground" colSpan={4}>No logs found</td>
                                       </tr>
                                     )}
                                   </tbody>
@@ -2760,19 +2774,19 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           })}
                         </div>
                       ) : (
-                        <div className="mt-3 overflow-hidden rounded-lg border border-slate-200">
-                          <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                            <thead className="bg-blue-600 text-white">
-                              <tr className="border-b border-blue-700">
-                                <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Date</th>
-                                <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Processed By</th>
-                                <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Action</th>
-                                <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Remarks</th>
-                                <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Days</th>
-                                <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Duration</th>
+                        <div className="mt-3 overflow-hidden rounded-lg border border-border">
+                          <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                            <thead className="bg-muted/60 text-muted-foreground">
+                              <tr className="border-b">
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground">Date</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground">Processed By</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground">Action</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground">Remarks</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground">Days</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground">Duration</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200">
+                            <tbody className="divide-y divide-border">
                               {(() => {
                                 const raw = Array.isArray(historyModalDoc.logs) ? [...historyModalDoc.logs] : []
                                 const sorted = raw
@@ -2949,7 +2963,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                 if (count === 0) {
                                   return (
                                     <tr>
-                                      <td className="px-3 py-6 text-center text-sm text-slate-600" colSpan={6}>
+                                      <td className="px-3 py-6 text-center text-sm text-muted-foreground" colSpan={6}>
                                         No Record Found
                                       </td>
                                     </tr>
@@ -2976,7 +2990,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                       return (
                                         <tr
                                           key={`${l.createdAt}-${idx}`}
-                                          className={`${isExceededProcessed ? 'bg-rose-600 text-white' : (idx % 2 === 0 ? 'bg-white text-slate-700' : 'bg-slate-50 text-slate-700')}`}
+                                          className={`${isExceededProcessed ? 'bg-destructive text-white' : (idx % 2 === 0 ? 'bg-card text-foreground/80' : 'bg-muted/50 text-foreground/80')}`}
                                         >
                                           <td className={`px-3 py-2 text-xs ${isExceededProcessed ? 'font-medium' : ''}`}>
                                             {formatLogDate(l.createdAt)}
@@ -2986,9 +3000,9 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                           </td>
                                           <td className="px-3 py-2 text-xs">
                                             <div className="flex items-center gap-2">
-                                              <span className={isExceededProcessed ? 'font-bold' : ''}>{action}</span>
+                                              <span className={isExceededProcessed ? 'font-semibold' : ''}>{action}</span>
                                               {isExceededProcessed && isTerminalAction && (
-                                                <span className="inline-flex items-center rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold text-white ring-1 ring-inset ring-white/50">
+                                                <span className="inline-flex items-center rounded-full bg-card/20 px-1.5 py-0.5 text-[9px] font-semibold text-white ring-1 ring-inset ring-white/50">
                                                   EXCEEDED
                                                 </span>
                                               )}
@@ -3048,16 +3062,16 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Review Logs</div>
-                      <div className="truncate text-xs text-slate-600">{logsPreviewDoc.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Review Logs</div>
+                      <div className="truncate text-xs text-muted-foreground">{logsPreviewDoc.trackingNo}</div>
                     </div>
                     <button
                       type="button"
                       onClick={closeLogsPreviewModal}
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none"
                       aria-label="Close"
                       title="Close"
                     >
@@ -3066,15 +3080,15 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   </div>
 
                   <div className="flex-1 overflow-auto p-4">
-                    <div className="overflow-hidden rounded-lg border border-slate-200">
-                      <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                        <thead className="bg-blue-600 text-white">
-                          <tr className="border-b border-blue-700">
-                            <th className="w-40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">User</th>
-                            <th className="w-40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white">Remarks</th>
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                        <thead className="bg-muted/60 text-muted-foreground">
+                          <tr className="border-b">
+                            <th className="w-40 px-3 py-2 text-xs font-medium text-muted-foreground">User</th>
+                            <th className="w-40 px-3 py-2 text-xs font-medium text-muted-foreground">Remarks</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody className="divide-y divide-border">
                           {(() => {
                             const pageSize = 10
                             const raw = Array.isArray(logsPreviewDoc.logs) ? [...logsPreviewDoc.logs] : []
@@ -3082,7 +3096,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                             if (items.length === 0) {
                               return (
                                 <tr>
-                                  <td className="px-3 py-6 text-center text-sm text-slate-500" colSpan={2}>
+                                  <td className="px-3 py-6 text-center text-sm text-muted-foreground" colSpan={2}>
                                     No logs yet.
                                   </td>
                                 </tr>
@@ -3096,7 +3110,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
                             return pageItems.map((l: DocumentLog, idx) => (
                               <tr key={`${start + idx}`} className="align-top">
-                                <td className="px-3 py-2 text-xs text-slate-700">{l.byUser || l.byOffice || "-"}</td>
+                                <td className="px-3 py-2 text-xs text-foreground/80">{l.byUser || l.byOffice || "-"}</td>
                                 <td className="px-3 py-2">
                                   <div className="flex items-start gap-2">
                                     <span
@@ -3112,7 +3126,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                           ? "Returned"
                                           : "Info"}
                                     </span>
-                                    <span className="text-xs text-slate-700">{formatLogLabel(l)}</span>
+                                    <span className="text-xs text-foreground/80">{formatLogLabel(l)}</span>
                                   </div>
                                 </td>
                               </tr>
@@ -3120,7 +3134,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           })()}
                           {Array.isArray(logsPreviewDoc.logs) && logsPreviewDoc.logs.length === 0 ? (
                             <tr>
-                              <td className="px-3 py-6 text-center text-sm text-slate-500" colSpan={2}>
+                              <td className="px-3 py-6 text-center text-sm text-muted-foreground" colSpan={2}>
                                 No logs yet.
                               </td>
                             </tr>
@@ -3130,7 +3144,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-between gap-2 border-t border-border bg-card px-4 py-3">
                     <div className="flex items-center gap-2">
                       {(() => {
                         const pageSize = 10
@@ -3139,12 +3153,12 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         const safePage = Math.min(Math.max(0, logsPreviewPage), pageCount - 1)
                         if (pageCount <= 1) return null
                         return (
-                          <div className="flex items-center gap-2 text-xs text-slate-600">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <button
                               type="button"
                               onClick={() => setLogsPreviewPage((p) => Math.max(0, p - 1))}
                               disabled={safePage === 0}
-                              className="inline-flex h-8 items-center justify-center rounded-md border border-slate-200 bg-white px-3 font-semibold shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 font-semibold shadow-sm transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Prev
                             </button>
@@ -3153,7 +3167,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                               type="button"
                               onClick={() => setLogsPreviewPage((p) => p + 1)}
                               disabled={safePage >= pageCount - 1}
-                              className="inline-flex h-8 items-center justify-center rounded-md border border-slate-200 bg-white px-3 font-semibold shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 font-semibold shadow-sm transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Next
                             </button>
@@ -3164,7 +3178,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     <button
                       type="button"
                       onClick={closeLogsPreviewModal}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Close
                     </button>
@@ -3179,7 +3193,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       {
         logsModalDoc ? (
           <div
-            className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4"
             role="dialog"
             aria-modal="true"
             onMouseDown={(e) => {
@@ -3187,22 +3201,22 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
             }}
           >
             <div className="flex min-h-full items-center justify-center">
-              <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+              <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
                 {/* Header */}
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-5 py-4">
+                <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <History className="size-4 text-emerald-600" />
-                      <h3 className="truncate text-base font-bold text-slate-900">Review Logs</h3>
+                      <History className="size-4 text-success" />
+                      <h3 className="truncate text-base font-semibold text-foreground">Review Logs</h3>
                     </div>
-                    <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                      Tracking No: <span className="text-slate-900">{logsModalDoc.trackingNo}</span>
+                    <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                      Tracking No: <span className="text-foreground">{logsModalDoc.trackingNo}</span>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={closeLogsModal}
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
                     aria-label="Close"
                   >
                     <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3213,14 +3227,14 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
                 {/* Body (Logs Table) */}
                 <div className="flex-1 overflow-auto p-5">
-                  <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-                    <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                      <thead className="bg-blue-600 text-white border-b border-blue-700">
+                  <div className="overflow-hidden rounded-lg border border-border shadow-sm">
+                    <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                      <thead className="bg-muted/60 text-muted-foreground border-b border-border">
                         <tr>
-                          <th className="w-32 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Timestamp</th>
-                          <th className="w-40 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">User</th>
-                          <th className="px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Remarks</th>
-                          <th className="w-24 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white text-right">Office</th>
+                          <th className="w-32 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Timestamp</th>
+                          <th className="w-40 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">User</th>
+                          <th className="px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Remarks</th>
+                          <th className="w-24 px-4 py-2.5 text-[10px] font-medium text-muted-foreground text-right">Office</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/10">
@@ -3231,7 +3245,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           if (items.length === 0) {
                             return (
                               <tr>
-                                <td className="px-4 py-10 text-center text-sm text-slate-400" colSpan={4}>
+                                <td className="px-4 py-10 text-center text-sm text-muted-foreground/75" colSpan={4}>
                                   No activity logs found for this document.
                                 </td>
                               </tr>
@@ -3260,18 +3274,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                               >
                                 <td className="px-4 py-3 align-top">
                                   <div className="flex flex-col gap-0.5">
-                                    <span className="font-bold tracking-tight">{dateText}</span>
+                                    <span className="font-semibold tracking-tight">{dateText}</span>
                                     <span className="text-[10px] opacity-80 font-medium uppercase">{timeText}</span>
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 align-top">
-                                  <div className="text-xs font-bold leading-tight uppercase">{String(l.byUser || '-')}</div>
+                                  <div className="text-xs font-semibold leading-tight uppercase">{String(l.byUser || '-')}</div>
                                 </td>
                                 <td className="px-4 py-3 align-top text-xs font-medium leading-relaxed">
                                   {formatLogLabel(l)}
                                 </td>
                                 <td className="px-4 py-3 align-top text-right">
-                                  <span className="inline-flex rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                                  <span className="inline-flex rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
                                     {String(l.byOffice || '-').toUpperCase()}
                                   </span>
                                 </td>
@@ -3296,16 +3310,16 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           type="button"
                           onClick={() => setLogsModalPage((p) => Math.max(0, p - 1))}
                           disabled={safePage === 0}
-                          className="inline-flex h-8 px-3 items-center justify-center rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40"
+                          className="inline-flex h-8 px-3 items-center justify-center rounded-lg border border-border bg-card text-[11px] font-semibold text-muted-foreground shadow-sm transition hover:bg-muted/50 disabled:opacity-40"
                         >
                           PREV
                         </button>
-                        <span className="text-[11px] font-bold tracking-widest text-slate-400">PAGE {safePage + 1} OF {pageCount}</span>
+                        <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/75">PAGE {safePage + 1} OF {pageCount}</span>
                         <button
                           type="button"
                           onClick={() => setLogsModalPage((p) => p + 1)}
                           disabled={safePage >= pageCount - 1}
-                          className="inline-flex h-8 px-3 items-center justify-center rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40"
+                          className="inline-flex h-8 px-3 items-center justify-center rounded-lg border border-border bg-card text-[11px] font-semibold text-muted-foreground shadow-sm transition hover:bg-muted/50 disabled:opacity-40"
                         >
                           NEXT
                         </button>
@@ -3314,32 +3328,32 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   })()}
 
                   {/* Legends */}
-                  <div className="mt-6 flex items-center justify-end gap-5 border-t border-slate-100 pt-4">
-                    <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      <span className="size-2.5 rounded-full bg-emerald-600" />
+                  <div className="mt-6 flex items-center justify-end gap-5 border-t border-border pt-4">
+                    <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                      <span className="size-2.5 rounded-full bg-success" />
                       Approved
                     </div>
-                    <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      <span className="size-2.5 rounded-full bg-rose-600" />
+                    <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                      <span className="size-2.5 rounded-full bg-destructive" />
                       Returned
                     </div>
-                    <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      <span className="size-2.5 rounded-full bg-sky-600" />
+                    <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                      <span className="size-2.5 rounded-full bg-info" />
                       Process
                     </div>
                   </div>
                 </div>
 
                 {/* Footer / Reply Section */}
-                <div className="border-t border-slate-200 bg-slate-50 p-5">
+                <div className="border-t border-border bg-muted/50 p-5">
                   <div className="space-y-2.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Add Remark / Reply</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Add Remark / Reply</div>
                     <div className="flex gap-2">
                       <input
                         value={remarkText}
                         onChange={(e) => setRemarkText(e.target.value)}
                         placeholder="Type your response here..."
-                        className="h-10 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none placeholder:text-slate-400"
+                        className="h-10 flex-1 rounded-lg border border-input bg-card px-4 text-sm font-medium text-foreground/80 shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none placeholder:text-muted-foreground/75"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && remarkText.trim() && !actionBusyId) {
                             // Trigger submit logic (DRY later if needed)
@@ -3349,7 +3363,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       <button
                         type="button"
                         onClick={() => setLogsModalDoc(null)}
-                        className="h-10 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 active:scale-95"
+                        className="h-10 rounded-lg border border-input bg-card px-5 text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
                       >
                         Close
                       </button>
@@ -3388,7 +3402,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                             setActionBusyId(null)
                           }
                         }}
-                        className="h-10 rounded-xl bg-emerald-600 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-95 disabled:scale-100 disabled:opacity-50"
+                        className="h-10 rounded-lg bg-success/10 px-6 text-sm font-semibold text-success transition hover:bg-success/15 active:scale-95 disabled:scale-100 disabled:opacity-50 ring-1 ring-inset ring-success/25"
                       >
                         {actionBusyId === logsModalDoc.id ? 'Sending...' : 'Submit'}
                       </button>
@@ -3413,18 +3427,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Confirm Transfer</div>
-                      <div className="truncate text-xs text-slate-600">{transferModalDoc.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Confirm Transfer</div>
+                      <div className="truncate text-xs text-muted-foreground">{transferModalDoc.trackingNo}</div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
+                  <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
                     {/* Destination choice */}
                     <div>
-                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Select Destination</div>
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Select Destination</div>
                       <div className="flex flex-col gap-2">
                         {(() => {
                           const doc = transferModalDoc
@@ -3489,12 +3503,12 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                             <label
                               key={value}
                               className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${!enabled
-                                ? "cursor-not-allowed border-slate-100 bg-slate-50 opacity-40"
+                                ? "cursor-not-allowed border-border bg-muted/50 opacity-40"
                                 : highlight
-                                  ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-400"
+                                  ? "border-success bg-success/8 ring-2 ring-success/30"
                                   : transferModalDest === value
-                                    ? "border-sky-500 bg-sky-50 ring-1 ring-sky-500"
-                                    : "border-slate-200 bg-white hover:border-sky-300 hover:bg-sky-50/40"
+                                    ? "border-info bg-info/8 ring-1 ring-info/30"
+                                    : "border-border bg-card hover:border-info/40 hover:bg-info/8"
                                 }`}
                             >
                               <input
@@ -3508,14 +3522,14 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                               />
                               <div className="flex-1">
                                 <div className="flex items-center gap-2">
-                                  <div className="text-sm font-semibold text-slate-900">{label}</div>
+                                  <div className="text-sm font-semibold text-foreground">{label}</div>
                                   {highlight && (
-                                    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                                    <span className="inline-flex items-center rounded-full bg-success/12 px-2 py-0.5 text-xs font-medium text-success">
                                       Recommended
                                     </span>
                                   )}
                                 </div>
-                                <div className={`text-xs ${enabled ? "text-slate-500" : "text-slate-400 italic"}`}>{sub}</div>
+                                <div className={`text-xs ${enabled ? "text-muted-foreground" : "text-muted-foreground/75 italic"}`}>{sub}</div>
                               </div>
                             </label>
                           ))
@@ -3523,16 +3537,16 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       </div>
                     </div>
 
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-muted-foreground">
                       This will move the document to the receiving office queue.
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => setTransferModalDoc(null)}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -3545,7 +3559,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         closeTransferModal()
                         await transferDocument(doc, dest)
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-medium text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Confirm
                     </button>
@@ -3567,18 +3581,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
               if (e.currentTarget === e.target) setUpdateSuccess(null)
             }}
           >
-            <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                <div className="text-base font-semibold text-slate-900">Updated Successfully</div>
+            <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <div className="text-base font-semibold text-foreground">Updated Successfully</div>
               </div>
-              <div className="px-4 py-4 text-sm text-slate-700">
+              <div className="px-4 py-4 text-sm text-foreground/80">
                 Request <span className="font-medium">{updateSuccess.trackingNo}</span> has been updated.
               </div>
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                 <button
                   type="button"
                   onClick={() => setUpdateSuccess(null)}
-                  className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-medium text-white transition hover:bg-sky-700"
+                  className="inline-flex h-9 items-center justify-center rounded bg-info/10 px-4 text-sm font-medium text-info transition hover:bg-info/15 ring-1 ring-inset ring-info/25"
                 >
                   OK
                 </button>
@@ -3600,42 +3614,42 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Returned Documents</div>
-                      <div className="truncate text-xs text-slate-600">Review returned items and take action</div>
+                      <div className="truncate text-base font-semibold text-foreground">Returned Documents</div>
+                      <div className="truncate text-xs text-muted-foreground">Review returned items and take action</div>
                     </div>
                   </div>
 
                   <div className="flex-1 overflow-auto p-4">
-                    <div className="overflow-hidden rounded-xl border border-slate-200">
-                      <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                        <thead className="bg-blue-600 text-white">
-                          <tr className="border-b border-blue-700">
-                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-bold uppercase tracking-wider text-white">Returned At</th>
-                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-bold uppercase tracking-wider text-white">Tracking #</th>
-                            <th className="px-3.5 py-3 text-xs font-bold uppercase tracking-wider text-white">Purpose</th>
-                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-bold uppercase tracking-wider text-white">Amount</th>
-                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-bold uppercase tracking-wider text-white">Action</th>
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                        <thead className="bg-muted/60 text-muted-foreground">
+                          <tr className="border-b">
+                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-medium text-muted-foreground">Returned At</th>
+                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-medium text-muted-foreground">Tracking #</th>
+                            <th className="px-3.5 py-3 text-xs font-medium text-muted-foreground">Purpose</th>
+                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-medium text-muted-foreground">Amount</th>
+                            <th className="w-[1%] whitespace-nowrap px-3.5 py-3 text-xs font-medium text-muted-foreground">Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-border">
                           {returnedDocs.map((doc) => (
-                            <tr key={doc.id} className="align-top hover:bg-slate-50">
-                              <td className="w-[1%] whitespace-nowrap px-3 py-2 text-xs text-slate-700">{getReturnedTimestamp(doc)}</td>
-                              <td className="w-[1%] whitespace-nowrap px-3 py-2 text-xs font-bold text-slate-900">{doc.trackingNo}</td>
-                              <td className="px-3 py-2 text-xs text-slate-700 break-words whitespace-normal leading-relaxed">
+                            <tr key={doc.id} className="align-top hover:bg-muted/50">
+                              <td className="w-[1%] whitespace-nowrap px-3 py-2 text-xs text-foreground/80">{getReturnedTimestamp(doc)}</td>
+                              <td className="w-[1%] whitespace-nowrap px-3 py-2 text-xs font-semibold text-foreground">{doc.trackingNo}</td>
+                              <td className="px-3 py-2 text-xs text-foreground/80 break-words whitespace-normal leading-relaxed">
                                 <div className="max-w-md whitespace-pre-wrap break-words">{doc.purpose}</div>
                               </td>
-                              <td className="w-[1%] whitespace-nowrap px-3 py-2 text-xs font-semibold text-slate-900">₱ {formatPeso(doc.amount)}</td>
+                              <td className="w-[1%] whitespace-nowrap px-3 py-2 text-xs font-semibold text-foreground">₱&nbsp;{formatPeso(doc.amount)}</td>
                               <td className="px-3 py-2">
                                 <div className="flex flex-wrap items-center gap-1">
                                   <button
                                     type="button"
                                     disabled={actionBusyId === doc.id}
                                     onClick={() => setReturnedReceiveConfirmDoc(doc)}
-                                    className="inline-flex h-7 items-center justify-center rounded bg-emerald-600 px-2 text-[10px] font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 disabled:pointer-events-none"
                                   >
                                     Received
                                   </button>
@@ -3645,7 +3659,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           ))}
                           {returnedDocs.length === 0 ? (
                             <tr>
-                              <td className="px-3 py-8 text-center text-sm text-slate-500" colSpan={5}>
+                              <td className="px-3 py-8 text-center text-sm text-muted-foreground" colSpan={5}>
                                 No returned documents.
                               </td>
                             </tr>
@@ -3655,11 +3669,11 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => setReturnedModalOpen(false)}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Close
                     </button>
@@ -3683,11 +3697,11 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Confirm Received</div>
-                      <div className="truncate text-xs text-slate-600">{returnedReceiveConfirmDoc.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Confirm Received</div>
+                      <div className="truncate text-xs text-muted-foreground">{returnedReceiveConfirmDoc.trackingNo}</div>
                     </div>
                   </div>
 
@@ -3734,38 +3748,38 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       const voucherLabel = voucherCount === 1 ? 'Voucher' : 'Vouchers'
 
                       return (
-                        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-rose-700">Return Information</div>
+                        <div className="rounded-lg border border-destructive/25 bg-destructive/8 p-3">
+                          <div className="text-xs font-semibold uppercase tracking-wide text-destructive">Return Information</div>
                           <div className="mt-2 space-y-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-medium text-slate-600">Returned by:</span>
-                              <span className="text-sm font-semibold text-slate-900">{returnedByOffice}</span>
+                              <span className="text-xs font-medium text-muted-foreground">Returned by:</span>
+                              <span className="text-sm font-semibold text-foreground">{returnedByOffice}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-medium text-slate-600">Name:</span>
-                              <span className="text-sm font-semibold text-slate-900">{returnedByName}</span>
+                              <span className="text-xs font-medium text-muted-foreground">Name:</span>
+                              <span className="text-sm font-semibold text-foreground">{returnedByName}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-medium text-slate-600">{voucherLabel} to process:</span>
-                              <span className="text-sm font-semibold text-slate-900">{voucherCount}</span>
+                              <span className="text-xs font-medium text-muted-foreground">{voucherLabel} to process:</span>
+                              <span className="text-sm font-semibold text-foreground">{voucherCount}</span>
                             </div>
                           </div>
                         </div>
                       )
                     })()}
 
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Details</div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">Mark this document as received?</div>
-                      <div className="mt-1 text-xs text-slate-600">This will move it to your Ongoing tab.</div>
+                    <div className="rounded-lg border border-border bg-muted/50 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Details</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">Mark this document as received?</div>
+                      <div className="mt-1 text-xs text-muted-foreground">This will move it to your Ongoing tab.</div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => setReturnedReceiveConfirmDoc(null)}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -3777,7 +3791,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         setReturnedReceiveConfirmDoc(null)
                         await receiveReturnedDocument(doc)
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-medium text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Confirm
                     </button>
@@ -3801,29 +3815,29 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Confirm Reprocess</div>
-                      <div className="truncate text-xs text-slate-600">{reprocessConfirmDoc.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Confirm Reprocess</div>
+                      <div className="truncate text-xs text-muted-foreground">{reprocessConfirmDoc.trackingNo}</div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Details</div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">Re-process this document?</div>
-                      <div className="mt-1 text-xs text-slate-600">Select which office to send the document to:</div>
+                  <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                    <div className="rounded-lg border border-border bg-muted/50 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Details</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">Re-process this document?</div>
+                      <div className="mt-1 text-xs text-muted-foreground">Select which office to send the document to:</div>
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-semibold text-slate-700">Destination Office</label>
+                      <label className="text-xs font-semibold text-foreground/80">Destination Office</label>
                       <select
                         value={reprocessDest}
                         onChange={(e) => { setReprocessDest(e.target.value); setReprocessTask("") }}
                         title="Select destination office"
                         aria-label="Select destination office"
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       >
                         {getAvailableReprocessDestinations(reprocessConfirmDoc).map((dest) => (
                           <option key={dest.value} value={dest.value}>
@@ -3838,11 +3852,11 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       if (tasks.length === 0) return null
                       return (
                         <div className="space-y-2">
-                          <label className="text-xs font-semibold text-slate-700">Task</label>
+                          <label className="text-xs font-semibold text-foreground/80">Task</label>
                           <select
                             value={reprocessTask}
                             onChange={(e) => setReprocessTask(e.target.value)}
-                            className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           >
                             <option value="">— Select task —</option>
                             {tasks.map((t, i) => (
@@ -3856,22 +3870,22 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
                     {reprocessTask === "__others__" && (
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold text-slate-700">Remarks</label>
+                        <label className="text-xs font-semibold text-foreground/80">Remarks</label>
                         <input
                           value={remarkText}
                           onChange={(e) => setRemarkText(e.target.value)}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           placeholder="Enter remarks..."
                         />
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => { setReprocessConfirmDoc(null); setReprocessTask("") }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -3893,7 +3907,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         setReprocessTask("")
                         await reprocessReturnedDocument(doc, reprocessDest, finalRemark)
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-indigo-600 px-4 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-primary px-4 text-sm font-medium text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Confirm
                     </button>
@@ -3917,27 +3931,27 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Confirm Reprocess Sub-Doc</div>
-                      <div className="truncate text-xs text-slate-600">{reprocessConfirmSubDoc.subDoc.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Confirm Reprocess Sub-Doc</div>
+                      <div className="truncate text-xs text-muted-foreground">{reprocessConfirmSubDoc.subDoc.trackingNo}</div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Details</div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">Re-process this sub-document?</div>
-                      <div className="mt-1 text-xs text-slate-600">Select which office to send the sub-document to:</div>
+                  <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                    <div className="rounded-lg border border-border bg-muted/50 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Details</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">Re-process this sub-document?</div>
+                      <div className="mt-1 text-xs text-muted-foreground">Select which office to send the sub-document to:</div>
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-semibold text-slate-700">Destination Office</label>
+                      <label className="text-xs font-semibold text-foreground/80">Destination Office</label>
                       <select
                         value={reprocessDest}
                         onChange={(e) => { setReprocessDest(e.target.value); setReprocessTask("") }}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       >
                         {getAvailableReprocessDestinationsForSubDoc({ ...reprocessConfirmSubDoc.parentDoc, logs: reprocessConfirmSubDoc.subDoc.logs } as any).map((dest) => (
                           <option key={dest.value} value={dest.value}>
@@ -3952,11 +3966,11 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       if (tasks.length === 0) return null
                       return (
                         <div className="space-y-2">
-                          <label className="text-xs font-semibold text-slate-700">Task</label>
+                          <label className="text-xs font-semibold text-foreground/80">Task</label>
                           <select
                             value={reprocessTask}
                             onChange={(e) => setReprocessTask(e.target.value)}
-                            className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           >
                             <option value="">— Select task —</option>
                             {tasks.map((t, i) => (
@@ -3970,22 +3984,22 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
                     {reprocessTask === "__others__" && (
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold text-slate-700">Remarks</label>
+                        <label className="text-xs font-semibold text-foreground/80">Remarks</label>
                         <input
                           value={remarkText}
                           onChange={(e) => setRemarkText(e.target.value)}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           placeholder="Enter remarks..."
                         />
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => { setReprocessConfirmSubDoc(null); setReprocessTask("") }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4006,7 +4020,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         await reprocessReturnedSubDocument(parentDoc, index, reprocessDest, finalRemark)
                         setReprocessTask("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-indigo-600 px-4 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded bg-primary px-4 text-sm font-medium text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none"
                     >
                       Confirm
                     </button>
@@ -4022,34 +4036,34 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       {
         cancelConfirmDoc ? (
           <div className="fixed inset-0 z-9999 flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setCancelConfirmDoc(null)} />
-            <div className="relative z-10 w-full max-w-sm rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="absolute inset-0 bg-black/50" onClick={() => setCancelConfirmDoc(null)} />
+            <div className="relative z-10 w-full max-w-sm rounded-lg bg-card shadow-lg border border-border overflow-hidden">
               {/* Header */}
-              <div className="flex items-center gap-3 bg-rose-50 px-5 py-4 border-b border-rose-100">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-100">
-                  <svg className="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+              <div className="flex items-center gap-3 bg-destructive/8 px-5 py-4 border-b border-destructive/15">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-destructive/12">
+                  <svg className="h-5 w-5 text-destructive" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
                   </svg>
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold text-slate-800">Discontinue Request</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">This action cannot be undone</p>
+                  <h3 className="text-base font-semibold text-foreground">Discontinue Request</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">This action cannot be undone</p>
                 </div>
               </div>
               {/* Body */}
               <div className="px-5 py-5">
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-foreground">
                   Are you sure you want to discontinue tracking number{" "}
-                  <span className="font-semibold text-slate-800">{cancelConfirmDoc.trackingNo}</span>?
+                  <span className="font-semibold text-foreground">{cancelConfirmDoc.trackingNo}</span>?
                 </p>
-                <p className="mt-1 text-xs text-slate-400">The document will be moved to the <strong>Discontinued</strong> tab.</p>
+                <p className="mt-1 text-xs text-muted-foreground/75">The document will be moved to the <strong>Discontinued</strong> tab.</p>
               </div>
               {/* Footer */}
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-5 py-3">
                 <button
                   type="button"
                   onClick={() => setCancelConfirmDoc(null)}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-100 focus:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground/80 shadow-sm transition hover:bg-muted focus:outline-none"
                 >
                   Keep Request
                 </button>
@@ -4061,7 +4075,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     setCancelConfirmDoc(null)
                     await executeCancelDocument(doc)
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-rose-600 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-destructive px-4 text-sm font-medium text-white shadow-sm transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none"
                 >
                   {actionBusyId === cancelConfirmDoc.id ? 'Processing…' : 'Yes, Discontinue'}
                 </button>
@@ -4074,39 +4088,39 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       {/* Request Return to Approvals Modal */}
       {requestReturnDoc ? (
         <div className="fixed inset-0 z-9999 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => !requestReturnBusy && setRequestReturnDoc(null)} />
-          <div className="relative z-10 w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-amber-100 bg-amber-50/80 px-5 py-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => !requestReturnBusy && setRequestReturnDoc(null)} />
+          <div className="relative z-10 w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between border-b border-warning/15 bg-warning/8 px-5 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex size-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-warning/12 text-warning">
                   <RotateCcw className="size-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-800">Request Return</h3>
-                  <p className="text-xs text-slate-500">{requestReturnDoc.trackingNo}</p>
+                  <h3 className="text-base font-semibold text-foreground">Request Return</h3>
+                  <p className="text-xs text-muted-foreground">{requestReturnDoc.trackingNo}</p>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={requestReturnBusy}
                 onClick={() => setRequestReturnDoc(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                className="rounded-lg p-1 text-muted-foreground/75 hover:bg-muted hover:text-muted-foreground disabled:opacity-50"
               >
                 ✕
               </button>
             </div>
 
             <div className="space-y-4 p-5">
-              <div className="rounded-lg border border-amber-200/80 bg-amber-50/60 p-3 text-xs text-amber-900">
+              <div className="rounded-lg border border-warning/25 bg-warning/8 p-3 text-xs text-warning">
                 <p className="font-semibold">Notify Admin</p>
-                <p className="mt-0.5 text-amber-700 text-[11px]">
+                <p className="mt-0.5 text-warning text-[11px]">
                   This will submit a request to Admin to process the return of this document. The system will automatically return unreceived transfers back to Pre-Validation, and ongoing/received documents to your Returned Documents list.
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="returnReasonText">
-                  Reason for Return <span className="text-rose-500">*</span>
+                <label className="text-xs font-semibold text-foreground/80" htmlFor="returnReasonText">
+                  Reason for Return <span className="text-destructive">*</span>
                 </label>
                 <textarea
                   id="returnReasonText"
@@ -4114,17 +4128,17 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   value={requestReturnReason}
                   onChange={(e) => setRequestReturnReason(e.target.value)}
                   placeholder="e.g. Need to adjust items or signatories before proceeding..."
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full rounded-lg border border-input bg-card p-3 text-xs text-foreground placeholder:text-muted-foreground/75 focus:border-warning focus:outline-none focus:ring-1 focus:ring-warning/30"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-5 py-3">
               <button
                 type="button"
                 disabled={requestReturnBusy}
                 onClick={() => setRequestReturnDoc(null)}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="h-9 rounded-lg border border-border bg-card px-4 text-xs font-semibold text-foreground/80 hover:bg-muted"
               >
                 Cancel
               </button>
@@ -4160,7 +4174,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     setRequestReturnBusy(false)
                   }
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-warning/10 px-4 text-xs font-semibold text-warning transition hover:bg-warning/15 disabled:cursor-not-allowed disabled:opacity-50 ring-1 ring-inset ring-warning/25"
               >
                 {requestReturnBusy ? "Submitting…" : "Submit Request"}
               </button>
@@ -4173,11 +4187,11 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       {
         editingSubDoc ? (
           <div className="fixed inset-0 z-10000 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setEditingSubDoc(null)} />
-            <div className="relative z-10 w-full max-w-md rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-50">
-                <h3 className="text-base font-semibold text-slate-800">Edit Sub-Document Details</h3>
-                <button onClick={() => setEditingSubDoc(null)} className="text-slate-400 hover:text-slate-600">
+            <div className="absolute inset-0 bg-black/50" onClick={() => setEditingSubDoc(null)} />
+            <div className="relative z-10 w-full max-w-md rounded-lg bg-card shadow-lg border border-border overflow-hidden">
+              <div className="flex items-center justify-between border-b border-border px-5 py-4 bg-muted/50">
+                <h3 className="text-base font-semibold text-foreground">Edit Sub-Document Details</h3>
+                <button onClick={() => setEditingSubDoc(null)} className="text-muted-foreground/75 hover:text-muted-foreground">
                   <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
@@ -4186,24 +4200,24 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
               <div className="px-5 py-5 space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Tracking Number</label>
+                  <label className="text-xs font-semibold text-foreground/80">Tracking Number</label>
                   <input
                     type="text"
                     value={editingSubDoc.trackingNo}
                     readOnly
-                    className="h-10 w-full rounded-md border border-slate-200 bg-slate-100 px-3 text-sm text-slate-700 cursor-not-allowed"
+                    className="h-10 w-full rounded-md border border-border bg-muted px-3 text-sm text-foreground/80 cursor-not-allowed"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Purpose</label>
+                  <label className="text-xs font-semibold text-foreground/80">Purpose</label>
                   <textarea
                     value={editingSubDoc.purpose}
                     readOnly
-                    className="w-full rounded-md border border-slate-200 bg-slate-100 p-3 text-sm text-slate-700 cursor-not-allowed min-h-[100px]"
+                    className="w-full rounded-md border border-border bg-muted p-3 text-sm text-foreground/80 cursor-not-allowed min-h-[100px]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Amount</label>
+                  <label className="text-xs font-semibold text-foreground/80">Amount</label>
                   <input
                     type="text"
                     value={editingSubDoc.amount}
@@ -4214,27 +4228,27 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     onBlur={() => {
                       setEditingSubDoc(prev => prev && prev.amount ? { ...prev, amount: formatPesoInput(prev.amount, true) } : prev)
                     }}
-                    className="h-10 w-full rounded-md border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                    className="h-10 w-full rounded-md border border-border px-3 text-sm focus:border-info focus:outline-none"
                     placeholder="Enter amount"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Supplier</label>
+                  <label className="text-xs font-semibold text-foreground/80">Supplier</label>
                   <input
                     type="text"
                     value={editingSubDoc.supplier || ""}
                     onChange={(e) => setEditingSubDoc(prev => prev ? { ...prev, supplier: e.target.value } : null)}
-                    className="h-10 w-full rounded-md border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                    className="h-10 w-full rounded-md border border-border px-3 text-sm focus:border-info focus:outline-none"
                     placeholder="Enter supplier"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-5 py-3">
                 <button
                   type="button"
                   onClick={() => setEditingSubDoc(null)}
-                  className="h-9 px-4 text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-lg transition"
+                  className="h-9 px-4 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg transition"
                 >
                   Cancel
                 </button>
@@ -4311,7 +4325,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       setSubDocActionBusy(false)
                     }
                   }}
-                  className="h-9 px-4 bg-sky-600 text-white text-sm font-medium rounded-lg hover:bg-sky-700 transition disabled:opacity-50"
+                  className="h-9 px-4 bg-info/10 text-info text-sm font-medium rounded-lg hover:bg-info/15 transition disabled:opacity-50 ring-1 ring-inset ring-info/25"
                 >
                   {subDocActionBusy ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -4325,16 +4339,16 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       {
         editingMainDoc ? (
           <div className="fixed inset-0 z-10001 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => !mainDocActionBusy && setEditingMainDoc(null)} />
-            <div className="relative z-10 w-full max-w-md rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-50">
+            <div className="absolute inset-0 bg-black/50" onClick={() => !mainDocActionBusy && setEditingMainDoc(null)} />
+            <div className="relative z-10 w-full max-w-md rounded-lg bg-card shadow-lg border border-border overflow-hidden">
+              <div className="flex items-center justify-between border-b border-border px-5 py-4 bg-muted/50">
                 <div>
-                  <h3 className="text-base font-semibold text-slate-800">Edit Document Details</h3>
-                  <div className="text-xs text-slate-500 mt-0.5">{editingMainDoc.trackingNo}</div>
+                  <h3 className="text-base font-semibold text-foreground">Edit Document Details</h3>
+                  <div className="text-xs text-muted-foreground mt-0.5">{editingMainDoc.trackingNo}</div>
                 </div>
                 <button
                   onClick={() => !mainDocActionBusy && setEditingMainDoc(null)}
-                  className="text-slate-400 hover:text-slate-600"
+                  className="text-muted-foreground/75 hover:text-muted-foreground"
                   type="button"
                 >
                   <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -4345,18 +4359,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
 
               <div className="px-5 py-5 space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Supplier</label>
+                  <label className="text-xs font-semibold text-foreground/80">Supplier</label>
                   <input
                     type="text"
                     value={editingMainDoc.supplier}
                     onChange={(e) => setEditingMainDoc((prev) => (prev ? { ...prev, supplier: e.target.value } : null))}
-                    className="h-10 w-full rounded-md border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                    className="h-10 w-full rounded-md border border-border px-3 text-sm focus:border-info focus:outline-none"
                     placeholder="Enter supplier"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Amount</label>
+                  <label className="text-xs font-semibold text-foreground/80">Amount</label>
                   <input
                     type="text"
                     value={editingMainDoc.supplierAmount}
@@ -4367,18 +4381,18 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     onBlur={() => {
                       setEditingMainDoc((prev) => (prev && prev.supplierAmount ? { ...prev, supplierAmount: formatPesoInput(prev.supplierAmount, true) } : prev))
                     }}
-                    className="h-10 w-full rounded-md border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                    className="h-10 w-full rounded-md border border-border px-3 text-sm focus:border-info focus:outline-none"
                     placeholder="Enter amount"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-5 py-3">
                 <button
                   type="button"
                   onClick={() => setEditingMainDoc(null)}
                   disabled={mainDocActionBusy}
-                  className="h-9 px-4 text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-lg transition disabled:opacity-50"
+                  className="h-9 px-4 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg transition disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -4421,7 +4435,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       setMainDocActionBusy(false)
                     }
                   }}
-                  className="h-9 px-4 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition disabled:opacity-50"
+                  className="h-9 px-4 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 transition disabled:opacity-50"
                 >
                   {mainDocActionBusy ? 'Saving...' : 'Save Changes'}
                 </button>

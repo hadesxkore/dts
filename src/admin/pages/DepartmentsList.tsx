@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import { Pencil, Trash2 } from "lucide-react"
+import { Field, FormError, FormModal } from "../../components/admin/FormModal"
+import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
+import { Landmark, LoaderCircle, Mail, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
@@ -361,30 +363,30 @@ export default function DepartmentsList() {
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-base font-semibold tracking-tight text-slate-900">Department List</div>
-          <div className="text-sm text-slate-600">Manage departments</div>
+          <div className="text-base font-semibold tracking-tight text-foreground">Department List</div>
+          <div className="text-sm text-muted-foreground">Manage departments</div>
         </div>
 
         <button
           type="button"
-          className="inline-flex h-8 items-center justify-center rounded-md bg-sky-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
+          className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-sm font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
           onClick={openNewModal}
         >
           New Department
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600" htmlFor="deptEntries">
+            <label className="text-sm text-muted-foreground" htmlFor="deptEntries">
               Show
             </label>
             <select
               id="deptEntries"
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+              className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
             >
               {[10, 25, 50, 100].map((n) => (
                 <option key={n} value={n}>
@@ -392,56 +394,56 @@ export default function DepartmentsList() {
                 </option>
               ))}
             </select>
-            <span className="text-sm text-slate-600">entries</span>
+            <span className="text-sm text-muted-foreground">entries</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600" htmlFor="deptSearch">
+            <label className="sr-only" htmlFor="deptSearch">
               Search:
             </label>
             <input
               id="deptSearch"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-full min-w-56 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+              className="h-9 w-full min-w-56 rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
               placeholder="name, description..."
             />
           </div>
         </div>
 
         <div className="overflow-auto">
-          {error ? <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div> : null}
+          {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
           {loading && departments.length === 0 ? (
-            <div className="p-4 text-center text-sm text-slate-600">Loading departments...</div>
+            <div className="p-4 text-center text-sm text-muted-foreground">Loading departments...</div>
           ) : null}
-          <table className="w-full min-w-[1000px] text-center text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-            <thead className="bg-blue-600 text-white">
+          <table className="data-table w-full min-w-[1000px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+            <thead className="bg-muted/60 text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">ID</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Department Name</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Department Description</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Email</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">End Users</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Status</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Action</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">ID</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Department Name</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Department Description</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Email</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">End Users</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Status</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-border">
               {visible.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 align-middle text-center font-medium text-slate-900">{d.id}</td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-slate-900">{d.name}</td>
-                  <td className="px-4 py-3 align-middle text-center text-slate-700">{d.description}</td>
-                  <td className="px-4 py-3 align-middle text-center text-slate-700">
+                <tr key={d.id} className="hover:bg-muted/50">
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.id}</td>
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.name}</td>
+                  <td className="px-4 py-3 align-middle text-center text-foreground/80">{d.description}</td>
+                  <td className="px-4 py-3 align-middle text-center text-foreground/80">
                     {officeEmailByDepartment.get(d.name.trim().toLowerCase()) ?? ""}
                   </td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-slate-900">
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">
                     {endUsersCountByDepartment.get(d.name.trim().toLowerCase()) ?? 0}
                   </td>
                   <td className="px-4 py-3 align-middle text-center">
                     <span
                       className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${
-                        d.status === "active" ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
+                        d.status === "active" ? "bg-success/10 text-success ring-1 ring-inset ring-success/25" : "bg-destructive text-white"
                       }`}
                     >
                       {d.status}
@@ -452,7 +454,7 @@ export default function DepartmentsList() {
                       <button
                         type="button"
                         onClick={() => openEditModal(d)}
-                        className="inline-flex h-7 items-center justify-center rounded bg-sky-600 px-3 text-[11px] font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                       >
                         <Pencil className="size-3 mr-1" />
                         Edit
@@ -462,8 +464,8 @@ export default function DepartmentsList() {
                         onClick={() => toggleStatus(d)}
                         className={`inline-flex h-7 items-center justify-center rounded px-3 text-[11px] font-semibold text-white transition focus:outline-none focus-visible:outline-none ${
                           d.status === "active"
-                            ? "bg-rose-600 hover:bg-rose-700"
-                            : "bg-emerald-600 hover:bg-emerald-700"
+                            ? "bg-destructive hover:bg-destructive/90"
+                            : "bg-success hover:bg-success/90"
                         }`}
                       >
                         {d.status === "active" ? "Archive" : "Activate"}
@@ -471,7 +473,7 @@ export default function DepartmentsList() {
                       <button
                         type="button"
                         onClick={() => setDeleteConfirm(d)}
-                        className="inline-flex h-7 items-center justify-center rounded bg-red-700 px-3 text-[11px] font-semibold text-white transition hover:bg-red-800 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:pointer-events-none"
                       >
                         <Trash2 className="size-3 mr-1" />
                         Delete
@@ -483,7 +485,7 @@ export default function DepartmentsList() {
 
               {visible.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={7}>
+                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={7}>
                     No departments found.
                   </td>
                 </tr>
@@ -494,7 +496,7 @@ export default function DepartmentsList() {
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-slate-600">
+        <div className="text-sm text-muted-foreground">
           {filtered.length === 0
             ? "Showing 0 to 0 of 0 entries"
             : (() => {
@@ -509,19 +511,19 @@ export default function DepartmentsList() {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
           >
             Prev
           </button>
-          <div className="text-sm text-slate-700">
-            Page <span className="font-semibold text-slate-900">{page}</span> of{" "}
-            <span className="font-semibold text-slate-900">{totalPages}</span>
+          <div className="text-sm text-foreground/80">
+            Page <span className="font-semibold text-foreground">{page}</span> of{" "}
+            <span className="font-semibold text-foreground">{totalPages}</span>
           </div>
           <button
             type="button"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
           >
             Next
           </button>
@@ -530,95 +532,72 @@ export default function DepartmentsList() {
 
       {/* Add/Edit Modal */}
       {isModalOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) {
-              setIsModalOpen(false)
-              resetForm()
-            }
+        <FormModal
+          title={isEditMode ? "Edit Department" : "New Department"}
+          subtitle={isEditMode ? form.name || undefined : "Add a provincial department to the directory."}
+          icon={<Landmark className="size-5" />}
+          onClose={() => {
+            setIsModalOpen(false)
+            resetForm()
           }}
+          onSubmit={submitForm}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsModalOpen(false)
+                  resetForm()
+                }}
+                className={FORM_BTN_OUTLINE}
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={loading || !form.name.trim()} className={FORM_BTN_PRIMARY}>
+                {loading ? <LoaderCircle className="size-4 animate-spin" /> : isEditMode ? null : <Plus className="size-4" />}
+                {isEditMode ? "Save Changes" : "Create Department"}
+              </button>
+            </>
+          }
         >
-          <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">
-                  {isEditMode ? "Edit Department" : "New Department"}
-                </div>
-              </div>
+          <FormError message={formError} />
+
+          <Field label="Department Name" htmlFor="deptName" required>
+            <input
+              id="deptName"
+              autoFocus
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              className={FORM_INPUT}
+              placeholder="e.g., Human Resources"
+            />
+          </Field>
+
+          <Field label="Description" htmlFor="deptDesc" hint="Optional — a short note on what this department handles.">
+            <textarea
+              id="deptDesc"
+              rows={2}
+              value={form.description}
+              onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              className={`${FORM_INPUT} h-auto resize-none py-2`}
+              placeholder="e.g., HR-related requests"
+            />
+          </Field>
+
+          <Field label="Email" htmlFor="deptEmail" hint="Optional — used for department notifications.">
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="deptEmail"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                className={`${FORM_INPUT} pl-9`}
+                placeholder="department@bataan.gov.ph"
+              />
             </div>
-
-            <form onSubmit={submitForm} className="flex-1 space-y-4 overflow-auto p-4">
-              {formError ? (
-                <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                  {formError}
-                </div>
-              ) : null}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="deptName">
-                  Department Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="deptName"
-                  value={form.name}
-                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                  placeholder="e.g., Human Resources"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="deptDesc">
-                  Department Description
-                </label>
-                <input
-                  id="deptDesc"
-                  value={form.description}
-                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                  placeholder="e.g., HR-related requests"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="deptEmail">
-                  Email
-                </label>
-                <input
-                  id="deptEmail"
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                  placeholder="name@domain.com"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={loading || !form.name.trim()}
-                  className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
-                >
-                  {isEditMode ? "Save Changes" : "Create Department"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsModalOpen(false)
-                    resetForm()
-                  }}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </Field>
+        </FormModal>
       ) : null}
 
       {/* Delete Confirmation Modal */}
@@ -633,18 +612,18 @@ export default function DepartmentsList() {
             }
           }}
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div className="text-sm font-semibold text-slate-900">Delete Department</div>
+          <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="text-sm font-semibold text-foreground">Delete Department</div>
             </div>
-            <div className="px-4 py-4 text-sm text-slate-700">
+            <div className="px-4 py-4 text-sm text-foreground/80">
               Are you sure you want to delete department <span className="font-semibold">"{deleteConfirm.name}"</span>? This action cannot be undone.
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
               >
                 Cancel
               </button>
@@ -652,7 +631,7 @@ export default function DepartmentsList() {
                 type="button"
                 onClick={confirmDelete}
                 disabled={loading}
-                className="inline-flex h-9 items-center justify-center rounded bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded bg-destructive px-4 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
               >
                 Delete
               </button>

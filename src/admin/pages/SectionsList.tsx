@@ -219,13 +219,13 @@ export default function SectionsList() {
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-base font-semibold tracking-tight text-slate-900">Sections</div>
-          <div className="text-sm text-slate-600">Manage sections</div>
+          <div className="text-base font-semibold tracking-tight text-foreground">Sections</div>
+          <div className="text-sm text-muted-foreground">Manage sections</div>
         </div>
 
         <button
           type="button"
-          className="inline-flex h-8 items-center justify-center rounded-md bg-sky-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
+          className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-sm font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
           onClick={openNewModal}
         >
           New Section
@@ -234,14 +234,14 @@ export default function SectionsList() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <label className="text-sm text-slate-600" htmlFor="sectionEntries">
+          <label className="text-sm text-muted-foreground" htmlFor="sectionEntries">
             Show
           </label>
           <select
             id="sectionEntries"
             value={pageSize}
             onChange={(e) => setPageSize(Number(e.target.value))}
-            className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+            className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
           >
             {[10, 25, 50, 100].map((n) => (
               <option key={n} value={n}>
@@ -249,51 +249,51 @@ export default function SectionsList() {
               </option>
             ))}
           </select>
-          <span className="text-sm text-slate-600">entries</span>
+          <span className="text-sm text-muted-foreground">entries</span>
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="text-sm text-slate-600" htmlFor="sectionSearch">
+          <label className="sr-only" htmlFor="sectionSearch">
             Search:
           </label>
           <input
             id="sectionSearch"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-9 w-full min-w-56 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+            className="h-9 w-full min-w-56 rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
             placeholder="name, code, description..."
           />
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="overflow-auto">
-          {error ? <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div> : null}
+          {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
           {loading && sections.length === 0 ? (
-            <div className="p-4 text-center text-sm text-slate-600">Loading sections...</div>
+            <div className="p-4 text-center text-sm text-muted-foreground">Loading sections...</div>
           ) : null}
-          <table className="w-full min-w-[900px] text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-            <thead className="bg-blue-600 text-white [&_th]:text-center">
-              <tr className="border-b border-blue-700">
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">ID</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">Code</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">Section Name</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">Description</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">Status</th>
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">Action</th>
+          <table className="data-table w-full min-w-[900px] text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+            <thead className="bg-muted/60 text-muted-foreground [&_th]:text-center">
+              <tr className="border-b">
+                <th className="px-4 py-3 text-xs font-medium text-muted-foreground">ID</th>
+                <th className="px-4 py-3 text-xs font-medium text-muted-foreground">Code</th>
+                <th className="px-4 py-3 text-xs font-medium text-muted-foreground">Section Name</th>
+                <th className="px-4 py-3 text-xs font-medium text-muted-foreground">Description</th>
+                <th className="px-4 py-3 text-xs font-medium text-muted-foreground">Status</th>
+                <th className="px-4 py-3 text-xs font-medium text-muted-foreground">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-border">
               {visible.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 align-top text-center font-medium text-slate-900">{s.id}</td>
-                  <td className="px-4 py-3 align-top text-slate-700 font-mono">{s.code}</td>
-                  <td className="px-4 py-3 align-top font-medium text-slate-900">{s.name}</td>
-                  <td className="px-4 py-3 align-top text-slate-700">{s.description}</td>
+                <tr key={s.id} className="hover:bg-muted/50">
+                  <td className="px-4 py-3 align-top text-center font-medium text-foreground">{s.id}</td>
+                  <td className="px-4 py-3 align-top text-foreground/80 font-mono">{s.code}</td>
+                  <td className="px-4 py-3 align-top font-medium text-foreground">{s.name}</td>
+                  <td className="px-4 py-3 align-top text-foreground/80">{s.description}</td>
                   <td className="px-4 py-3 align-top text-center">
                     <span
                       className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${
-                        s.status === "active" ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
+                        s.status === "active" ? "bg-success/10 text-success ring-1 ring-inset ring-success/25" : "bg-destructive text-white"
                       }`}
                     >
                       {s.status}
@@ -304,7 +304,7 @@ export default function SectionsList() {
                       <button
                         type="button"
                         onClick={() => openEditModal(s)}
-                        className="inline-flex h-7 items-center justify-center rounded bg-sky-600 px-3 text-[11px] font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                       >
                         <Pencil className="size-3 mr-1" />
                         Edit
@@ -314,8 +314,8 @@ export default function SectionsList() {
                         onClick={() => toggleStatus(s)}
                         className={`inline-flex h-7 items-center justify-center rounded px-3 text-[11px] font-semibold text-white transition focus:outline-none focus-visible:outline-none ${
                           s.status === "active"
-                            ? "bg-rose-600 hover:bg-rose-700"
-                            : "bg-emerald-600 hover:bg-emerald-700"
+                            ? "bg-destructive hover:bg-destructive/90"
+                            : "bg-success hover:bg-success/90"
                         }`}
                       >
                         {s.status === "active" ? "Archive" : "Activate"}
@@ -323,7 +323,7 @@ export default function SectionsList() {
                       <button
                         type="button"
                         onClick={() => setDeleteConfirm(s)}
-                        className="inline-flex h-7 items-center justify-center rounded bg-red-700 px-3 text-[11px] font-semibold text-white transition hover:bg-red-800 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:pointer-events-none"
                       >
                         <Trash2 className="size-3 mr-1" />
                         Delete
@@ -335,7 +335,7 @@ export default function SectionsList() {
 
               {visible.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={6}>
+                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={6}>
                     No sections found.
                   </td>
                 </tr>
@@ -358,10 +358,10 @@ export default function SectionsList() {
             }
           }}
         >
-          <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">
+                <div className="truncate text-sm font-semibold text-foreground">
                   {isEditMode ? "Edit Section" : "New Section"}
                 </div>
               </div>
@@ -369,42 +369,42 @@ export default function SectionsList() {
 
             <form onSubmit={submitForm} className="flex-1 space-y-4 overflow-auto p-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="sectionCode">
-                  Section Code <span className="text-rose-500">*</span>
+                <label className="text-xs font-semibold text-foreground/80" htmlFor="sectionCode">
+                  Section Code <span className="text-destructive">*</span>
                 </label>
                 <input
                   id="sectionCode"
                   value={form.code}
                   onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                  className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   placeholder="e.g., SEC-001"
                   required
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="sectionName">
-                  Section Name <span className="text-rose-500">*</span>
+                <label className="text-xs font-semibold text-foreground/80" htmlFor="sectionName">
+                  Section Name <span className="text-destructive">*</span>
                 </label>
                 <input
                   id="sectionName"
                   value={form.name}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                  className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   placeholder="e.g., Administrative Section"
                   required
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="sectionDesc">
+                <label className="text-xs font-semibold text-foreground/80" htmlFor="sectionDesc">
                   Description
                 </label>
                 <input
                   id="sectionDesc"
                   value={form.description}
                   onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                  className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   placeholder="Optional description"
                 />
               </div>
@@ -413,7 +413,7 @@ export default function SectionsList() {
                 <button
                   type="submit"
                   disabled={loading || !form.name.trim() || !form.code.trim()}
-                  className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                 >
                   {isEditMode ? "Save Changes" : "Create Section"}
                 </button>
@@ -423,7 +423,7 @@ export default function SectionsList() {
                     setIsModalOpen(false)
                     resetForm()
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 >
                   Cancel
                 </button>
@@ -445,18 +445,18 @@ export default function SectionsList() {
             }
           }}
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div className="text-sm font-semibold text-slate-900">Delete Section</div>
+          <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="text-sm font-semibold text-foreground">Delete Section</div>
             </div>
-            <div className="px-4 py-4 text-sm text-slate-700">
+            <div className="px-4 py-4 text-sm text-foreground/80">
               Are you sure you want to delete section <span className="font-semibold">"{deleteConfirm.name}"</span> (Code: {deleteConfirm.code})? This action cannot be undone.
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
               >
                 Cancel
               </button>
@@ -464,7 +464,7 @@ export default function SectionsList() {
                 type="button"
                 onClick={confirmDelete}
                 disabled={loading}
-                className="inline-flex h-9 items-center justify-center rounded bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded bg-destructive px-4 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
               >
                 Delete
               </button>

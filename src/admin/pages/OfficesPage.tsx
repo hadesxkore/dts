@@ -1,4 +1,30 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  Archive,
+  ArchiveRestore,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Clock,
+  Eye,
+  Inbox,
+  Landmark,
+  ListChecks,
+  LoaderCircle,
+  Mail,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  UserCog,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react"
 import EndUsersPage from "./EndUsersPage"
 import ProcurementUsersPage from "./ProcurementUsersPage"
 import DepartmentsList from "./DepartmentsList"
@@ -64,14 +90,350 @@ type OfficeFormModel = {
   type: OfficeType
 }
 
+/* ---------- Shared styles & UI helpers (module-level so inputs keep focus) ---------- */
+
+const INPUT =
+  "h-9 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs transition placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+const LABEL = "flex items-center gap-1 text-xs font-medium text-foreground/80"
+const BTN_PRIMARY =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+const BTN_OUTLINE =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-4 text-sm font-medium text-foreground shadow-xs transition hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none"
+const BTN_DANGER =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-destructive px-4 text-sm font-medium text-white shadow-xs transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none"
+
 const typeBadgeClass: Record<OfficeType, string> = {
-  operating: "bg-amber-400 text-slate-900",
-  viewing: "bg-slate-200 text-slate-900",
+  operating: "bg-warning/12 text-warning ring-1 ring-inset ring-warning/25",
+  viewing: "bg-info/10 text-info ring-1 ring-inset ring-info/25",
 }
 
+const typeLabel: Record<OfficeType, string> = { operating: "Operating", viewing: "Viewing" }
+
 const statusBadgeClass: Record<OfficeStatus, string> = {
-  active: "bg-emerald-600 text-white",
-  archived: "bg-rose-600 text-white",
+  active: "bg-success/10 text-success ring-1 ring-inset ring-success/25",
+  archived: "bg-muted text-muted-foreground ring-1 ring-inset ring-border",
+}
+
+function Required() {
+  return (
+    <span className="text-destructive" aria-hidden="true">
+      *
+    </span>
+  )
+}
+
+function StatusBadge({ status }: { status: OfficeStatus | OfficeTaskStatus }) {
+  return (
+    <span
+      className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold capitalize ${statusBadgeClass[status]}`}
+    >
+      <span className={`size-1.5 rounded-full ${status === "active" ? "bg-success" : "bg-muted-foreground/60"}`} />
+      {status}
+    </span>
+  )
+}
+
+function IconAction({
+  label,
+  onClick,
+  children,
+  tone = "default",
+}: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+  tone?: "default" | "danger" | "success"
+}) {
+  const toneClass =
+    tone === "danger"
+      ? "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+      : tone === "success"
+        ? "text-muted-foreground hover:bg-success/10 hover:text-success"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`inline-flex size-8 items-center justify-center rounded-md transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${toneClass}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function StatCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string
+  value: number
+  icon: ReactNode
+  tone: "primary" | "success" | "warning" | "info"
+}) {
+  const toneClass = {
+    primary: "bg-primary/10 text-primary",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/12 text-warning",
+    info: "bg-info/10 text-info",
+  }[tone]
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-card p-4 shadow-xs">
+      <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg ${toneClass}`}>{icon}</span>
+      <div className="min-w-0">
+        <div className="text-2xl font-semibold leading-none tabular-nums text-foreground">{value}</div>
+        <div className="mt-1 truncate text-xs text-muted-foreground">{label}</div>
+      </div>
+    </div>
+  )
+}
+
+const modalStack: symbol[] = []
+
+function Modal({
+  title,
+  subtitle,
+  icon,
+  tone = "default",
+  size = "md",
+  z = "z-50",
+  onClose,
+  children,
+  footer,
+}: {
+  title: string
+  subtitle?: string
+  icon?: ReactNode
+  tone?: "default" | "danger" | "success"
+  size?: "sm" | "md" | "lg" | "xl"
+  z?: string
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  // Escape closes only the top-most open modal.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+  useEffect(() => {
+    const id = Symbol("modal")
+    modalStack.push(id)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && modalStack[modalStack.length - 1] === id) onCloseRef.current()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      const idx = modalStack.indexOf(id)
+      if (idx >= 0) modalStack.splice(idx, 1)
+    }
+  }, [])
+
+  const sizeClass = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size]
+  const iconTone =
+    tone === "danger"
+      ? "bg-destructive/10 text-destructive"
+      : tone === "success"
+        ? "bg-success/10 text-success"
+        : "bg-primary/10 text-primary"
+
+  return (
+    <div
+      className={`fixed inset-0 ${z} flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px]`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onMouseDown={(e) => {
+        if (e.currentTarget === e.target) onClose()
+      }}
+    >
+      <div
+        className={`flex max-h-[88vh] w-full ${sizeClass} flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl`}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            {icon ? (
+              <span className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg ${iconTone}`}>{icon}</span>
+            ) : null}
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-semibold text-foreground">{title}</h2>
+              {subtitle ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            aria-label="Close"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-auto">{children}</div>
+        {footer ? (
+          <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-5 py-3">{footer}</div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function OfficeFormFields({
+  idPrefix,
+  model,
+  onChange,
+}: {
+  idPrefix: string
+  model: OfficeFormModel
+  onChange: (patch: Partial<OfficeFormModel>) => void
+}) {
+  return (
+    <div className="space-y-4 p-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <label className={LABEL} htmlFor={`${idPrefix}Name`}>
+            Office Name <Required />
+          </label>
+          <input
+            id={`${idPrefix}Name`}
+            value={model.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            placeholder="e.g. PGSO"
+            required
+            autoFocus
+            className={INPUT}
+          />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <label className={LABEL} htmlFor={`${idPrefix}Desc`}>
+            Office Description <Required />
+          </label>
+          <input
+            id={`${idPrefix}Desc`}
+            value={model.description}
+            onChange={(e) => onChange({ description: e.target.value })}
+            placeholder="e.g. Provincial General Services Office"
+            required
+            className={INPUT}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className={LABEL} htmlFor={`${idPrefix}Head`}>
+            Office Head <Required />
+          </label>
+          <input
+            id={`${idPrefix}Head`}
+            value={model.head}
+            onChange={(e) => onChange({ head: e.target.value })}
+            placeholder="Full name"
+            required
+            className={INPUT}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className={LABEL} htmlFor={`${idPrefix}HeadDesignation`}>
+            Head Designation
+          </label>
+          <input
+            id={`${idPrefix}HeadDesignation`}
+            value={model.headDesignation}
+            onChange={(e) => onChange({ headDesignation: e.target.value })}
+            placeholder="e.g. Department Head"
+            className={INPUT}
+          />
+        </div>
+      </div>
+
+      <fieldset className="space-y-1.5">
+        <legend className={LABEL}>
+          Office Type <Required />
+        </legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(
+            [
+              { value: "operating", title: "Operating", desc: "Receives, processes and routes documents.", icon: <Building2 className="size-4" /> },
+              { value: "viewing", title: "Viewing", desc: "Read-only access to track documents.", icon: <Eye className="size-4" /> },
+            ] as const
+          ).map((opt) => {
+            const selected = model.type === opt.value
+            return (
+              <label
+                key={opt.value}
+                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${
+                  selected ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20" : "border-border hover:bg-muted/40"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`${idPrefix}Type`}
+                  value={opt.value}
+                  checked={selected}
+                  onChange={() => onChange({ type: opt.value })}
+                  className="sr-only"
+                />
+                <span
+                  className={`inline-flex size-8 shrink-0 items-center justify-center rounded-md ${
+                    selected ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {opt.icon}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-foreground">{opt.title}</span>
+                  <span className="block text-xs text-muted-foreground">{opt.desc}</span>
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </fieldset>
+    </div>
+  )
+}
+
+function DurationFields({
+  idPrefix,
+  value,
+  unit,
+  onValueChange,
+  onUnitChange,
+}: {
+  idPrefix: string
+  value: string
+  unit: string
+  onValueChange: (v: string) => void
+  onUnitChange: (v: string) => void
+}) {
+  return (
+    <div className="flex">
+      <input
+        id={`${idPrefix}DurationValue`}
+        type="number"
+        min="1"
+        step="any"
+        placeholder="1"
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        className={`${INPUT} rounded-r-none`}
+        aria-label="Duration value"
+      />
+      <select
+        id={`${idPrefix}DurationUnit`}
+        value={unit}
+        onChange={(e) => onUnitChange(e.target.value)}
+        className={`${INPUT} -ml-px w-32 shrink-0 rounded-l-none px-2`}
+        aria-label="Duration unit"
+      >
+        <option value="minutes">Minute(s)</option>
+        <option value="hours">Hour(s)</option>
+        <option value="days">Day(s)</option>
+      </select>
+    </div>
+  )
 }
 
 function parseDurationParts(durationStr: string): { value: string; unit: string } {
@@ -111,6 +473,9 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
   const [rows, setRows] = useState<OfficeRow[]>([])
   const [query, setQuery] = useState("")
   const [pageSize, setPageSize] = useState(10)
+  const [page, setPage] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<"all" | OfficeStatus>("all")
+  const [typeFilter, setTypeFilter] = useState<"all" | OfficeType>("all")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -208,7 +573,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
 
   useEffect(() => {
     fetchOffices()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
 
   const [form, setForm] = useState<OfficeFormModel>({
@@ -229,18 +594,38 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return rows
     return rows.filter((r) => {
+      if (statusFilter !== "all" && r.status !== statusFilter) return false
+      if (typeFilter !== "all" && r.type !== typeFilter) return false
+      if (!q) return true
       return (
         String(r.id).includes(q) ||
         r.name.toLowerCase().includes(q) ||
         r.description.toLowerCase().includes(q) ||
-        r.head.toLowerCase().includes(q)
+        r.head.toLowerCase().includes(q) ||
+        r.headDesignation.toLowerCase().includes(q) ||
+        r.email.toLowerCase().includes(q)
       )
     })
-  }, [query, rows])
+  }, [query, rows, statusFilter, typeFilter])
 
-  const visible = useMemo(() => filtered.slice(0, pageSize), [filtered, pageSize])
+  const stats = useMemo(
+    () => ({
+      total: rows.length,
+      active: rows.filter((r) => r.status === "active").length,
+      operating: rows.filter((r) => r.type === "operating").length,
+      viewing: rows.filter((r) => r.type === "viewing").length,
+    }),
+    [rows]
+  )
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(page, pageCount - 1)
+  const visible = useMemo(
+    () => filtered.slice(safePage * pageSize, safePage * pageSize + pageSize),
+    [filtered, pageSize, safePage]
+  )
+  const hasActiveFilters = query.trim() !== "" || statusFilter !== "all" || typeFilter !== "all"
 
   function resetForm() {
     setForm({ name: "", description: "", head: "", headDesignation: "", type: "operating" })
@@ -664,1011 +1049,845 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       })()
   }
 
+  const tabs: Array<{ key: OfficesTab; label: string; icon: ReactNode; description: string }> = [
+    { key: "offices", label: "Offices", icon: <Building2 className="size-4" />, description: "Provincial operating and viewing office directory" },
+    { key: "procurement-users", label: "Procurement Users", icon: <UserCog className="size-4" />, description: "Procurement office workflow accounts" },
+    { key: "end-users", label: "End Users", icon: <Users className="size-4" />, description: "Department end-user accounts and privileges" },
+    { key: "departments", label: "Department List", icon: <Landmark className="size-4" />, description: "Provincial department list & designations" },
+    { key: "source-of-funds", label: "Source of Fund", icon: <Wallet className="size-4" />, description: "Source of fund categories and allocation codes" },
+    { key: "tasks", label: "Tasks", icon: <ListChecks className="size-4" />, description: "Standard workflow tasks and duration limits" },
+  ]
+  const activeTabInfo = tabs.find((t) => t.key === tab) ?? tabs[0]
+
+  const openTasks = (r: OfficeRow) => {
+    setTasksOffice(r)
+    setTaskQuery("")
+    setTaskPageSize(10)
+    setNewTaskName("")
+    setNewTaskDurationValue("1")
+    setNewTaskDurationUnit("hours")
+  }
+
+  const closeNewOffice = () => {
+    setIsNewOfficeOpen(false)
+    resetForm()
+  }
+  const closeEditOffice = () => {
+    setEditOffice(null)
+    resetEditForm()
+  }
+  const closeEmail = () => {
+    setEmailOffice(null)
+    setEmailValue("")
+  }
+
+  const enabledPrivilegeCount = (r: OfficeRow) => allPrivilegeOptions.filter((p) => r.privileges.includes(p)).length
+
   return (
-    <div className="w-full space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="w-full space-y-5">
+      {/* Page header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-inset ring-blue-700/10">
-              The Bunker &bull; Bataan Capitol DTS
-            </span>
-          </div>
-          <div className="mt-1 text-lg font-bold tracking-tight text-slate-900">{title}</div>
-          <div className="text-xs text-slate-500">
-            {tab === "offices"
-              ? "Provincial operating and viewing office directory"
-              : tab === "procurement-users"
-                ? "Procurement office workflow accounts"
-                : tab === "end-users"
-                  ? "Department end-user accounts and privileges"
-                  : tab === "departments"
-                    ? "Provincial department list & designations"
-                    : tab === "source-of-funds"
-                      ? "Source of fund categories and allocation codes"
-                      : "Standard workflow tasks and duration limits"}
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{activeTabInfo.description}</p>
         </div>
 
         {tab === "offices" ? (
-          <button
-            type="button"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
-            onClick={() => setIsNewOfficeOpen(true)}
-          >
-            + New Office
+          <button type="button" className={BTN_PRIMARY} onClick={() => setIsNewOfficeOpen(true)}>
+            <Plus className="size-4" />
+            New Office
           </button>
         ) : null}
       </div>
 
-      <div className="rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setTab("offices")}
-            className={`inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${tab === "offices"
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-          >
-            Offices
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("procurement-users")}
-            className={`inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${tab === "procurement-users"
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-          >
-            Procurement Users
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("end-users")}
-            className={`inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${tab === "end-users"
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-          >
-            End Users
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("departments")}
-            className={`inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${tab === "departments"
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-          >
-            Department List
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("source-of-funds")}
-            className={`inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${tab === "source-of-funds"
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-          >
-            Source of Fund
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("tasks")}
-            className={`inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${tab === "tasks"
-                ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-          >
-            Tasks
-          </button>
-        </div>
+      {/* Tabs */}
+      <div className="border-b border-border">
+        <nav className="-mb-px flex gap-1 overflow-x-auto" role="tablist" aria-label="Office management sections">
+          {tabs.map((t) => {
+            const selected = tab === t.key
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setTab(t.key)}
+                className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-medium transition focus:outline-none ${
+                  selected
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
+                }`}
+              >
+                {t.icon}
+                {t.label}
+              </button>
+            )
+          })}
+        </nav>
       </div>
 
       {tab === "offices" ? (
         <>
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between bg-slate-50/50">
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-500" htmlFor="entries">
-                Show
-              </label>
-              <select
-                id="entries"
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="h-9 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                {[10, 25, 50, 100].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <span className="text-xs font-medium text-slate-500">entries</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-500" htmlFor="search">
-                Search:
-              </label>
-              <input
-                id="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="h-9 w-full min-w-56 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                placeholder="ID, name, head..."
-              />
-            </div>
+          {/* Summary */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Total offices" value={stats.total} icon={<Building2 className="size-5" />} tone="primary" />
+            <StatCard label="Active" value={stats.active} icon={<CircleCheck className="size-5" />} tone="success" />
+            <StatCard label="Operating offices" value={stats.operating} icon={<Building2 className="size-5" />} tone="warning" />
+            <StatCard label="Viewing offices" value={stats.viewing} icon={<Eye className="size-5" />} tone="info" />
           </div>
 
-          <div className="overflow-auto">
-            {error ? <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div> : null}
-            {loading ? <div className="p-4 text-center text-sm text-slate-600">Loading offices...</div> : null}
-            <table className="w-full min-w-[1200px] text-center text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-              <thead className="bg-blue-600 text-white border-b border-blue-700">
-                <tr>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Office ID</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Office Name</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Description</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Email</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Office Head</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Office Head Designation</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Created</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Type</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Status</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Privileges</th>
-                  <th className="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-white">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visible.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 align-middle text-center font-medium text-slate-900">{r.id}</td>
-                    <td className="px-4 py-3 align-middle text-center font-medium text-slate-900">{r.name}</td>
-                    <td className="px-4 py-3 align-middle text-center text-slate-700">{r.description}</td>
-                    <td className="px-4 py-3 align-middle text-center text-slate-700">{r.email}</td>
-                    <td className="px-4 py-3 align-middle text-center text-slate-700">{r.head}</td>
-                    <td className="px-4 py-3 align-middle text-center text-slate-700">{r.headDesignation}</td>
-                    <td className="px-4 py-3 align-middle text-center text-slate-700">{r.createdAt}</td>
-                    <td className="px-4 py-3 align-middle text-center">
-                      <span
-                        className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${typeBadgeClass[r.type]}`}
-                      >
-                        {r.type}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 align-middle text-center">
-                      <span
-                        className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${statusBadgeClass[r.status]}`}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 align-middle text-center">
-                      <button
-                        type="button"
-                        className="inline-flex h-7 items-center justify-center rounded bg-sky-600 px-3 text-[11px] font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
-                        onClick={() => {
-                          setIsPrivilegesOpen(r)
-                        }}
-                      >
-                        Show Privileges
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 align-middle text-center">
-                      <div className="flex flex-wrap items-center justify-center gap-1.5 min-w-[240px]">
-                        <button
-                          type="button"
-                          className="inline-flex h-7 items-center justify-center rounded bg-indigo-600 px-3 text-[11px] font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus-visible:outline-none"
-                          onClick={() => {
-                            setEditOffice(r)
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex h-7 items-center justify-center rounded bg-slate-900 px-3 text-[11px] font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus-visible:outline-none"
-                          onClick={() => {
-                            setEmailOffice(r)
-                            setEmailValue(r.email)
-                          }}
-                        >
-                          Update Email
-                        </button>
-                        <button
-                          type="button"
-                          className={`inline-flex h-7 items-center justify-center rounded px-3 text-[11px] font-semibold text-white transition focus:outline-none focus-visible:outline-none ${r.status === "active"
-                              ? "bg-rose-600 hover:bg-rose-700"
-                              : "bg-emerald-600 hover:bg-emerald-700"
-                            }`}
-                          onClick={() => toggleArchive(r)}
-                        >
-                          {r.status === "active" ? "Archive" : "Activate"}
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex h-7 items-center justify-center rounded bg-red-700 px-3 text-[11px] font-semibold text-white transition hover:bg-red-800 focus:outline-none focus-visible:outline-none"
-                          onClick={() => deleteOffice(r)}
-                        >
-                          Delete
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex h-7 items-center justify-center rounded border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                          onClick={() => {
-                            setTasksOffice(r)
-                            setTaskQuery("")
-                            setTaskPageSize(10)
-                            setNewTaskName("")
-                            setNewTaskDurationValue("1")
-                            setNewTaskDurationUnit("hours")
-                          }}
-                        >
-                          View Tasks
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-                {visible.length === 0 ? (
-                  <tr>
-                    <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={11}>
-                      No results.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-          {isEditOfficeModalOpen ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setEditOffice(null)
-                  resetEditForm()
-                }
-              }}
-            >
-              <div className="flex max-h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">Edit Office</div>
-                    <div className="truncate text-xs text-slate-600">{editOffice?.name}</div>
-                  </div>
-                </div>
-
-                <form onSubmit={submitEditOffice} className="flex-1 space-y-4 overflow-auto p-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="editOfficeName">
-                      Office Name
-                    </label>
-                    <input
-                      id="editOfficeName"
-                      value={editForm.name}
-                      onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="editOfficeDesc">
-                      Office Description
-                    </label>
-                    <input
-                      id="editOfficeDesc"
-                      value={editForm.description}
-                      onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="editOfficeHead">
-                      Office Head
-                    </label>
-                    <input
-                      id="editOfficeHead"
-                      value={editForm.head}
-                      onChange={(e) => setEditForm((p) => ({ ...p, head: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="editOfficeHeadDesignation">
-                      Office Head Designation
-                    </label>
-                    <input
-                      id="editOfficeHeadDesignation"
-                      value={editForm.headDesignation}
-                      onChange={(e) => setEditForm((p) => ({ ...p, headDesignation: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="editOfficeType">
-                      Office Type
-                    </label>
-                    <select
-                      id="editOfficeType"
-                      value={editForm.type}
-                      onChange={(e) => setEditForm((p) => ({ ...p, type: e.target.value as OfficeType }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    >
-                      <option value="operating">operating</option>
-                      <option value="viewing">viewing</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditOffice(null)
-                        resetEditForm()
-                      }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </form>
+          <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-xs">
+            {/* Toolbar */}
+            <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative w-full lg:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <label className="sr-only" htmlFor="search">
+                  Search offices
+                </label>
+                <input
+                  id="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setPage(0)
+                  }}
+                  className={`${INPUT} pl-9`}
+                  placeholder="Search by ID, name, head, or email..."
+                />
               </div>
-            </div>
-          ) : null}
 
-          {emailOffice ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setEmailOffice(null)
-                  setEmailValue("")
-                }
-              }}
-            >
-              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">Update Office Email</div>
-                    <div className="truncate text-xs text-slate-600">{emailOffice.name}</div>
-                  </div>
-                </div>
-
-                <div className="space-y-3 p-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="officeEmail">
-                      Email
-                    </label>
-                    <input
-                      id="officeEmail"
-                      type="email"
-                      value={emailValue}
-                      onChange={(e) => setEmailValue(e.target.value)}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                      placeholder="name@domain.com"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter by status"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as "all" | OfficeStatus)
+                    setPage(0)
+                  }}
+                  className={`${INPUT} w-auto pr-8`}
+                >
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="archived">Archived</option>
+                </select>
+                <select
+                  aria-label="Filter by type"
+                  value={typeFilter}
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value as "all" | OfficeType)
+                    setPage(0)
+                  }}
+                  className={`${INPUT} w-auto pr-8`}
+                >
+                  <option value="all">All types</option>
+                  <option value="operating">Operating</option>
+                  <option value="viewing">Viewing</option>
+                </select>
+                {hasActiveFilters ? (
                   <button
                     type="button"
                     onClick={() => {
-                      setEmailOffice(null)
-                      setEmailValue("")
+                      setQuery("")
+                      setStatusFilter("all")
+                      setTypeFilter("all")
+                      setPage(0)
                     }}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
                   >
-                    Cancel
+                    <X className="size-3.5" />
+                    Clear
                   </button>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={submitOfficeEmail}
-                    className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
-                  >
-                    Save
-                  </button>
-                </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => fetchOffices()}
+                  disabled={loading}
+                  title="Refresh"
+                  aria-label="Refresh"
+                  className="inline-flex size-9 items-center justify-center rounded-md border border-input bg-card text-muted-foreground shadow-xs transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+                >
+                  <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+                </button>
               </div>
             </div>
-          ) : null}
 
-          {isNewOfficeModalOpen ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setIsNewOfficeOpen(false)
-                }
-              }}
-            >
-              <div className="flex max-h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">New Office</div>
-                  </div>
-                </div>
-
-                <form onSubmit={submitNewOffice} className="flex-1 space-y-4 overflow-auto p-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="officeName">
-                      Office Name
-                    </label>
-                    <input
-                      id="officeName"
-                      value={form.name}
-                      onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="officeDesc">
-                      Office Description
-                    </label>
-                    <input
-                      id="officeDesc"
-                      value={form.description}
-                      onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="officeHead">
-                      Office Head
-                    </label>
-                    <input
-                      id="officeHead"
-                      value={form.head}
-                      onChange={(e) => setForm((p) => ({ ...p, head: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="officeHeadDesignation">
-                      Office Head Designation
-                    </label>
-                    <input
-                      id="officeHeadDesignation"
-                      value={form.headDesignation}
-                      onChange={(e) => setForm((p) => ({ ...p, headDesignation: e.target.value }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="officeType">
-                      Office Type
-                    </label>
-                    <select
-                      id="officeType"
-                      value={form.type}
-                      onChange={(e) => setForm((p) => ({ ...p, type: e.target.value as OfficeType }))}
-                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    >
-                      <option value="operating">operating</option>
-                      <option value="viewing">viewing</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <button
-                      type="submit"
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:outline-none"
-                    >
-                      Submit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsNewOfficeOpen(false)
-                        resetForm()
-                      }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </form>
+            {error ? (
+              <div className="flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-4 py-2.5 text-sm text-destructive">
+                <TriangleAlert className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{error}</span>
+                <button
+                  type="button"
+                  onClick={() => fetchOffices()}
+                  className="shrink-0 text-xs font-semibold underline underline-offset-2"
+                >
+                  Retry
+                </button>
               </div>
-            </div>
-          ) : null}
+            ) : null}
 
-          {isDeleteOfficeModalOpen ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setOfficeToDelete(null)
-                }
-              }}
-            >
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="text-sm font-semibold text-slate-900">Delete Office</div>
-                </div>
-                <div className="px-4 py-4 text-sm text-slate-700">
-                  Are you sure you want to permanently delete office
-                  {" "}
-                  <span className="font-semibold">"{officeToDelete?.name}"</span>
-                  {" "}
-                  (ID {officeToDelete?.id})? This action cannot be undone.
-                </div>
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setOfficeToDelete(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={confirmDeleteOffice}
-                    className="inline-flex h-9 items-center justify-center rounded bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 focus:outline-none focus-visible:outline-none"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {isPrivilegesModalOpen ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setIsPrivilegesOpen(null)
-                }
-              }}
-            >
-              <div className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">Privileges</div>
-                    <div className="truncate text-xs text-slate-600">{isPrivilegesOpen?.name}</div>
-                  </div>
-                </div>
-
-                <div className="flex-1 space-y-3 overflow-auto p-4">
-                  <div className="overflow-auto rounded-md border border-slate-200 bg-white p-3">
-                    <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {allPrivilegeOptions.map((p) => {
-                        const checked = Boolean(isPrivilegesOpen?.privileges?.includes(p))
-                        return (
-                          <div key={p} className="flex items-center justify-between gap-3 text-sm text-slate-900">
-                            <span className="truncate">{p}</span>
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+                <thead className="border-b border-border bg-muted/50">
+                  <tr className="text-xs font-medium text-muted-foreground">
+                    <th className="h-10 px-4 font-medium">Office</th>
+                    <th className="h-10 px-4 font-medium">Office Head</th>
+                    <th className="h-10 px-4 font-medium">Email</th>
+                    <th className="h-10 px-4 font-medium">Type</th>
+                    <th className="h-10 px-4 font-medium">Status</th>
+                    <th className="h-10 px-4 font-medium">Privileges</th>
+                    <th className="h-10 px-4 font-medium">Created</th>
+                    <th className="h-10 px-4 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {loading && rows.length === 0
+                    ? Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={`sk-${i}`}>
+                        {Array.from({ length: 8 }).map((__, j) => (
+                          <td key={j} className="px-4 py-4">
+                            <div className="h-3.5 w-full max-w-[140px] animate-pulse rounded bg-muted" />
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                    : visible.map((r) => (
+                      <tr key={r.id} className={`transition-colors hover:bg-muted/40 ${r.status === "archived" ? "opacity-70" : ""}`}>
+                        <td className="px-4 py-3 align-middle">
+                          <div className="flex items-center gap-3">
+                            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                              {r.name.slice(0, 2).toUpperCase() || "—"}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="truncate font-medium text-foreground">{r.name}</span>
+                                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                  #{r.id}
+                                </span>
+                              </div>
+                              <div className="max-w-[280px] truncate text-xs text-muted-foreground" title={r.description}>
+                                {r.description || "—"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <div className="max-w-[220px] truncate font-medium text-foreground" title={r.head}>
+                            {r.head || "—"}
+                          </div>
+                          <div className="max-w-[220px] truncate text-xs text-muted-foreground" title={r.headDesignation}>
+                            {r.headDesignation || "No designation"}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          {r.email ? (
+                            <span className="block max-w-[220px] truncate text-foreground/80" title={r.email}>
+                              {r.email}
+                            </span>
+                          ) : (
                             <button
                               type="button"
                               onClick={() => {
-                                if (!isPrivilegesOpen) return
-                                requestPrivilegeChange(isPrivilegesOpen, p, !checked)
+                                setEmailOffice(r)
+                                setEmailValue("")
                               }}
-                              aria-label={`${checked ? 'Disable' : 'Enable'} ${p}`}
-                              title={`${checked ? 'Disable' : 'Enable'} ${p}`}
-                              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border text-xs font-medium transition-colors focus:outline-none focus-visible:outline-none ${checked
-                                  ? "border-emerald-500 bg-emerald-500"
-                                  : "border-slate-300 bg-slate-200"
-                                }`}
+                              className="text-xs font-medium text-primary hover:underline"
                             >
-                              <span
-                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${checked ? "translate-x-4" : "translate-x-1"
-                                  }`}
-                              />
+                              + Add email
                             </button>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <span
+                            className={`inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold ${typeBadgeClass[r.type]}`}
+                          >
+                            {typeLabel[r.type]}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <StatusBadge status={r.status} />
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <button
+                            type="button"
+                            onClick={() => setIsPrivilegesOpen(r)}
+                            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground shadow-xs transition hover:bg-muted"
+                          >
+                            <ShieldCheck className="size-3.5 text-primary" />
+                            {enabledPrivilegeCount(r)} / {allPrivilegeOptions.length}
+                          </button>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 align-middle text-xs text-muted-foreground">
+                          {r.createdAt || "—"}
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <div className="flex items-center justify-end gap-0.5">
+                            <IconAction label="Edit office" onClick={() => setEditOffice(r)}>
+                              <Pencil className="size-4" />
+                            </IconAction>
+                            <IconAction
+                              label="Update email"
+                              onClick={() => {
+                                setEmailOffice(r)
+                                setEmailValue(r.email)
+                              }}
+                            >
+                              <Mail className="size-4" />
+                            </IconAction>
+                            <IconAction label="View tasks" onClick={() => openTasks(r)}>
+                              <ListChecks className="size-4" />
+                            </IconAction>
+                            <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+                            {r.status === "active" ? (
+                              <IconAction label="Archive office" tone="danger" onClick={() => toggleArchive(r)}>
+                                <Archive className="size-4" />
+                              </IconAction>
+                            ) : (
+                              <IconAction label="Activate office" tone="success" onClick={() => toggleArchive(r)}>
+                                <ArchiveRestore className="size-4" />
+                              </IconAction>
+                            )}
+                            <IconAction label="Delete office" tone="danger" onClick={() => deleteOffice(r)}>
+                              <Trash2 className="size-4" />
+                            </IconAction>
                           </div>
-                        )
-                      })}
-                    </div>
-                  </div>
+                        </td>
+                      </tr>
+                    ))}
 
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setIsPrivilegesOpen(null)}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                    >
-                      Close
-                    </button>
-                  </div>
+                  {!loading && visible.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-14">
+                        <div className="flex flex-col items-center text-center">
+                          <span className="inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                            <Inbox className="size-5" />
+                          </span>
+                          <div className="mt-3 text-sm font-medium text-foreground">
+                            {hasActiveFilters ? "No offices match your filters" : "No offices yet"}
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {hasActiveFilters ? "Try a different search or clear the filters." : "Create the first office to get started."}
+                          </div>
+                          {!hasActiveFilters ? (
+                            <button type="button" className={`${BTN_PRIMARY} mt-4`} onClick={() => setIsNewOfficeOpen(true)}>
+                              <Plus className="size-4" />
+                              New Office
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                {filtered.length === 0 ? (
+                  "No offices"
+                ) : (
+                  <>
+                    Showing <span className="font-medium text-foreground">{safePage * pageSize + 1}</span>–
+                    <span className="font-medium text-foreground">{Math.min(filtered.length, (safePage + 1) * pageSize)}</span> of{" "}
+                    <span className="font-medium text-foreground">{filtered.length}</span> offices
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2" htmlFor="entries">
+                  Rows per page
+                  <select
+                    id="entries"
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value))
+                      setPage(0)
+                    }}
+                    className="h-8 rounded-md border border-input bg-card px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    {[10, 25, 50, 100].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.max(0, safePage - 1))}
+                    disabled={safePage === 0}
+                    className="inline-flex size-8 items-center justify-center rounded-md border border-input bg-card text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  <span className="min-w-16 text-center tabular-nums">
+                    Page {safePage + 1} of {pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.min(pageCount - 1, safePage + 1))}
+                    disabled={safePage >= pageCount - 1}
+                    className="inline-flex size-8 items-center justify-center rounded-md border border-input bg-card text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Next page"
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* ---------- Modals ---------- */}
+
+          {isNewOfficeModalOpen ? (
+            <Modal
+              title="New Office"
+              subtitle="Add an office to the document tracking directory."
+              icon={<Building2 className="size-4" />}
+              size="lg"
+              onClose={closeNewOffice}
+            >
+              <form onSubmit={submitNewOffice}>
+                <OfficeFormFields idPrefix="office" model={form} onChange={(patch) => setForm((p) => ({ ...p, ...patch }))} />
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-5 py-3">
+                  <button type="button" onClick={closeNewOffice} className={BTN_OUTLINE}>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading || !form.name.trim() || !form.description.trim() || !form.head.trim()}
+                    className={BTN_PRIMARY}
+                  >
+                    {loading ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                    Create Office
+                  </button>
+                </div>
+              </form>
+            </Modal>
+          ) : null}
+
+          {isEditOfficeModalOpen ? (
+            <Modal
+              title="Edit Office"
+              subtitle={editOffice?.name}
+              icon={<Pencil className="size-4" />}
+              size="lg"
+              onClose={closeEditOffice}
+            >
+              <form onSubmit={submitEditOffice}>
+                <OfficeFormFields
+                  idPrefix="editOffice"
+                  model={editForm}
+                  onChange={(patch) => setEditForm((p) => ({ ...p, ...patch }))}
+                />
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-5 py-3">
+                  <button type="button" onClick={closeEditOffice} className={BTN_OUTLINE}>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading || !editForm.name.trim() || !editForm.description.trim() || !editForm.head.trim()}
+                    className={BTN_PRIMARY}
+                  >
+                    {loading ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                    Save Changes
+                  </button>
+                </div>
+              </form>
+            </Modal>
+          ) : null}
+
+          {emailOffice ? (
+            <Modal
+              title="Update Office Email"
+              subtitle={emailOffice.name}
+              icon={<Mail className="size-4" />}
+              onClose={closeEmail}
+              footer={
+                <>
+                  <button type="button" onClick={closeEmail} className={BTN_OUTLINE}>
+                    Cancel
+                  </button>
+                  <button type="button" disabled={loading} onClick={submitOfficeEmail} className={BTN_PRIMARY}>
+                    {loading ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                    Save Email
+                  </button>
+                </>
+              }
+            >
+              <div className="space-y-1.5 p-5">
+                <label className={LABEL} htmlFor="officeEmail">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id="officeEmail"
+                    type="email"
+                    autoFocus
+                    value={emailValue}
+                    onChange={(e) => setEmailValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") submitOfficeEmail()
+                    }}
+                    className={`${INPUT} pl-9`}
+                    placeholder="office@bataan.gov.ph"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">Notifications for this office are sent to this address.</p>
+              </div>
+            </Modal>
+          ) : null}
+
+          {isDeleteOfficeModalOpen ? (
+            <Modal
+              title="Delete Office"
+              icon={<TriangleAlert className="size-4" />}
+              tone="danger"
+              size="sm"
+              onClose={() => setOfficeToDelete(null)}
+              footer={
+                <>
+                  <button type="button" onClick={() => setOfficeToDelete(null)} className={BTN_OUTLINE}>
+                    Cancel
+                  </button>
+                  <button type="button" disabled={loading} onClick={confirmDeleteOffice} className={BTN_DANGER}>
+                    <Trash2 className="size-4" />
+                    Delete Office
+                  </button>
+                </>
+              }
+            >
+              <div className="space-y-3 p-5 text-sm text-foreground/80">
+                <p>
+                  Are you sure you want to permanently delete{" "}
+                  <span className="font-semibold text-foreground">"{officeToDelete?.name}"</span> (ID {officeToDelete?.id})?
+                </p>
+                <div className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                  This action cannot be undone. Consider archiving the office instead.
+                </div>
+              </div>
+            </Modal>
+          ) : null}
+
+          {isPrivilegesModalOpen && isPrivilegesOpen ? (
+            <Modal
+              title="Office Privileges"
+              subtitle={`${isPrivilegesOpen.name} · ${enabledPrivilegeCount(isPrivilegesOpen)} of ${allPrivilegeOptions.length} enabled`}
+              icon={<ShieldCheck className="size-4" />}
+              size="lg"
+              onClose={() => setIsPrivilegesOpen(null)}
+              footer={
+                <button type="button" onClick={() => setIsPrivilegesOpen(null)} className={BTN_OUTLINE}>
+                  Done
+                </button>
+              }
+            >
+              <div className="p-5">
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Toggle what procurement users in this office are allowed to do. Each change asks for confirmation.
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {allPrivilegeOptions.map((p) => {
+                    const checked = isPrivilegesOpen.privileges.includes(p)
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        role="switch"
+                        aria-checked={checked}
+                        onClick={() => requestPrivilegeChange(isPrivilegesOpen, p, !checked)}
+                        className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition ${
+                          checked ? "border-success/30 bg-success/5" : "border-border hover:bg-muted/40"
+                        }`}
+                      >
+                        <span className="truncate text-sm font-medium text-foreground">{p}</span>
+                        <span
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                            checked ? "bg-success" : "bg-input"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block size-4 rounded-full bg-white shadow-sm transition-transform ${
+                              checked ? "translate-x-4.5" : "translate-x-0.5"
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </Modal>
           ) : null}
 
           {pendingPrivilegeChange ? (
-            <div
-              className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  cancelPrivilegeChange()
-                }
-              }}
-            >
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">Confirm Privilege Change</div>
-                    <div className="truncate text-xs text-slate-600">{pendingPrivilegeChange.officeName}</div>
-                  </div>
-                </div>
-
-                <div className="space-y-2 px-4 py-4 text-sm text-slate-700">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Action</div>
-                    <div className="mt-1 text-sm font-semibold text-slate-900">
-                      {pendingPrivilegeChange.nextChecked ? "Enable" : "Disable"} "{pendingPrivilegeChange.privilege}" privilege?
-                    </div>
-                    <div className="mt-1 text-xs text-slate-600">
-                      This will {pendingPrivilegeChange.nextChecked ? "allow" : "prevent"} procurement users in this office from using this feature.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={cancelPrivilegeChange}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                  >
+            <Modal
+              title="Confirm Privilege Change"
+              subtitle={pendingPrivilegeChange.officeName}
+              icon={<ShieldCheck className="size-4" />}
+              tone={pendingPrivilegeChange.nextChecked ? "success" : "danger"}
+              size="sm"
+              z="z-60"
+              onClose={cancelPrivilegeChange}
+              footer={
+                <>
+                  <button type="button" onClick={cancelPrivilegeChange} className={BTN_OUTLINE}>
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={confirmPrivilegeChange}
-                    className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:outline-none"
+                    className={pendingPrivilegeChange.nextChecked ? BTN_PRIMARY : BTN_DANGER}
                   >
-                    Confirm
+                    {pendingPrivilegeChange.nextChecked ? "Enable" : "Disable"}
                   </button>
+                </>
+              }
+            >
+              <div className="space-y-1 p-5">
+                <div className="text-sm font-semibold text-foreground">
+                  {pendingPrivilegeChange.nextChecked ? "Enable" : "Disable"} "{pendingPrivilegeChange.privilege}"?
                 </div>
+                <p className="text-sm text-muted-foreground">
+                  This will {pendingPrivilegeChange.nextChecked ? "allow" : "prevent"} procurement users in this office from using
+                  this feature.
+                </p>
               </div>
-            </div>
+            </Modal>
           ) : null}
 
           {privilegeChangeSuccess ? (
-            <div
-              className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setPrivilegeChangeSuccess(null)
-                }
-              }}
+            <Modal
+              title="Privilege Updated"
+              icon={<CircleCheck className="size-4" />}
+              tone="success"
+              size="sm"
+              z="z-60"
+              onClose={() => setPrivilegeChangeSuccess(null)}
+              footer={
+                <button type="button" autoFocus onClick={() => setPrivilegeChangeSuccess(null)} className={BTN_PRIMARY}>
+                  OK
+                </button>
+              }
             >
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-emerald-200 bg-emerald-50 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-emerald-800">Privilege Updated</div>
-                  </div>
-                </div>
-
-                <div className="px-4 py-4 text-sm text-emerald-800">{privilegeChangeSuccess}</div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-emerald-200 bg-emerald-50 px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setPrivilegeChangeSuccess(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus:outline-none focus-visible:outline-none"
-                  >
-                    OK
-                  </button>
-                </div>
-              </div>
-            </div>
+              <p className="p-5 text-sm text-foreground/80">{privilegeChangeSuccess}</p>
+            </Modal>
           ) : null}
 
-          {isTasksModalOpen ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setTasksOffice(null)
-                }
-              }}
+          {isTasksModalOpen && tasksOffice ? (
+            <Modal
+              title="Office Tasks"
+              subtitle={`${tasksOffice.name} · ${tasksForSelectedOffice.length} task${tasksForSelectedOffice.length === 1 ? "" : "s"}`}
+              icon={<ListChecks className="size-4" />}
+              size="xl"
+              onClose={() => setTasksOffice(null)}
+              footer={
+                <button type="button" onClick={() => setTasksOffice(null)} className={BTN_OUTLINE}>
+                  Close
+                </button>
+              }
             >
-              <div className="flex max-h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">Office Tasks</div>
-                  </div>
-                </div>
-
-                <div className="flex-1 space-y-4 overflow-auto p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-slate-600" htmlFor="taskEntries">
-                        Show
-                      </label>
-                      <select
-                        id="taskEntries"
-                        value={taskPageSize}
-                        onChange={(e) => setTaskPageSize(Number(e.target.value))}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                      >
-                        {[10, 25, 50, 100].map((n) => (
-                          <option key={n} value={n}>
-                            {n}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-sm text-slate-600">entries</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-slate-600" htmlFor="taskSearch">
-                        Search:
+              <div className="space-y-4 p-5">
+                {/* Add task */}
+                <form onSubmit={submitNewTask} className="rounded-lg border border-border bg-muted/30 p-4">
+                  <div className="mb-3 text-sm font-semibold text-foreground">Add New Task</div>
+                  <div className="grid gap-3 md:grid-cols-[1fr_260px_auto] md:items-end">
+                    <div className="space-y-1.5">
+                      <label className={LABEL} htmlFor="newTask">
+                        Task name <Required />
                       </label>
                       <input
-                        id="taskSearch"
-                        value={taskQuery}
-                        onChange={(e) => setTaskQuery(e.target.value)}
-                        className="h-9 w-full min-w-56 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        id="newTask"
+                        value={newTaskName}
+                        onChange={(e) => setNewTaskName(e.target.value)}
+                        placeholder="e.g. Process Document"
+                        className={INPUT}
                       />
                     </div>
-                  </div>
-
-                  <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
-                    <div className="overflow-auto">
-                      <table className="w-full table-fixed text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                        <thead className="bg-blue-600 text-white">
-                          <tr className="border-b border-blue-700">
-                            <th className="w-20 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">
-                              Task ID
-                            </th>
-                            <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">
-                              Task
-                            </th>
-                            <th className="w-40 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">
-                              Duration
-                            </th>
-                            <th className="w-28 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">
-                              Status
-                            </th>
-                            <th className="w-28 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">
-                              Action
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {visibleTasks.map((t) => (
-                            <tr key={t.id} className="hover:bg-slate-50">
-                              <td className="px-4 py-3 align-top text-center font-medium text-slate-900">{t.id}</td>
-                              <td className="px-4 py-3 align-top text-slate-700 wrap-break-word">{t.task}</td>
-                              <td className="px-4 py-3 align-top text-slate-700">{t.duration}</td>
-                              <td className="px-4 py-3 align-top text-center">
-                                <span
-                                  className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${t.status === "active" ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
-                                    }`}
-                                >
-                                  {t.status}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 align-top text-center">
-                                <div className="flex items-center justify-center gap-2">
-                                  <button
-                                    type="button"
-                                    className="inline-flex h-7 items-center justify-center rounded bg-sky-600 px-3 text-[11px] font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
-                                    onClick={() => {
-                                      if (!tasksOffice) return
-                                      const parsed = parseDurationParts(t.duration)
-                                      setEditTask({ officeId: tasksOffice.id, taskId: t.id })
-                                      setEditTaskName(t.task)
-                                      setEditTaskDurationValue(parsed.value)
-                                      setEditTaskDurationUnit(parsed.unit)
-                                    }}
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className={`inline-flex h-7 items-center justify-center rounded px-3 text-[11px] font-semibold text-white transition focus:outline-none focus-visible:outline-none ${t.status === "active"
-                                        ? "bg-rose-600 hover:bg-rose-700"
-                                        : "bg-emerald-600 hover:bg-emerald-700"
-                                      }`}
-                                    onClick={() => {
-                                      if (!tasksOffice) return
-                                      toggleTaskStatus(tasksOffice.id, t.id)
-                                    }}
-                                  >
-                                    {t.status === "active" ? "Archive" : "Activate"}
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-
-                          {visibleTasks.length === 0 ? (
-                            <tr>
-                              <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={5}>
-                                No results.
-                              </td>
-                            </tr>
-                          ) : null}
-                        </tbody>
-                      </table>
+                    <div className="space-y-1.5">
+                      <label className={LABEL} htmlFor="newDurationValue">
+                        Duration limit <Required />
+                      </label>
+                      <DurationFields
+                        idPrefix="new"
+                        value={newTaskDurationValue}
+                        unit={newTaskDurationUnit}
+                        onValueChange={setNewTaskDurationValue}
+                        onUnitChange={setNewTaskDurationUnit}
+                      />
                     </div>
+                    <button
+                      type="submit"
+                      disabled={loading || !newTaskName.trim() || !newTaskDurationValue.trim() || Number(newTaskDurationValue) <= 0}
+                      className={BTN_PRIMARY}
+                    >
+                      <Plus className="size-4" />
+                      Add Task
+                    </button>
                   </div>
+                </form>
 
-                  <div className="border-t border-slate-200 pt-4">
-                    <div className="text-sm font-semibold text-slate-900">Add New Task</div>
-                    <form onSubmit={submitNewTask} className="mt-3 space-y-3">
-                      <div className="space-y-1">
-                        <label className="text-sm text-slate-700" htmlFor="newTask">
-                          Add New Task
-                        </label>
-                        <input
-                          id="newTask"
-                          value={newTaskName}
-                          onChange={(e) => setNewTaskName(e.target.value)}
-                          placeholder="e.g. Process Document"
-                          className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-sm text-slate-700" htmlFor="newDurationValue">
-                          Duration
-                        </label>
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            id="newDurationValue"
-                            type="number"
-                            min="1"
-                            step="any"
-                            placeholder="e.g. 1"
-                            value={newTaskDurationValue}
-                            onChange={(e) => setNewTaskDurationValue(e.target.value)}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                          />
-                          <select
-                            id="newDurationUnit"
-                            value={newTaskDurationUnit}
-                            onChange={(e) => setNewTaskDurationUnit(e.target.value)}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                          >
-                            <option value="minutes">Minute(s)</option>
-                            <option value="hours">Hour(s)</option>
-                            <option value="days">Day(s)</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="submit"
-                          className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
-                        >
-                          Submit
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setTasksOffice(null)}
-                          className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                        >
-                          Close
-                        </button>
-                      </div>
-                    </form>
+                {/* Task list */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <label className="sr-only" htmlFor="taskSearch">
+                      Search tasks
+                    </label>
+                    <input
+                      id="taskSearch"
+                      value={taskQuery}
+                      onChange={(e) => setTaskQuery(e.target.value)}
+                      placeholder="Search tasks..."
+                      className={`${INPUT} pl-9`}
+                    />
                   </div>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground" htmlFor="taskEntries">
+                    Show
+                    <select
+                      id="taskEntries"
+                      value={taskPageSize}
+                      onChange={(e) => setTaskPageSize(Number(e.target.value))}
+                      className="h-8 rounded-md border border-input bg-card px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    >
+                      {[10, 25, 50, 100].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    of {filteredTasks.length}
+                  </label>
+                </div>
+
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <table className="w-full table-fixed border-collapse text-left text-sm">
+                    <thead className="border-b border-border bg-muted/50">
+                      <tr className="text-xs text-muted-foreground">
+                        <th className="h-10 w-20 px-4 font-medium">ID</th>
+                        <th className="h-10 px-4 font-medium">Task</th>
+                        <th className="h-10 w-40 px-4 font-medium">Duration</th>
+                        <th className="h-10 w-28 px-4 font-medium">Status</th>
+                        <th className="h-10 w-24 px-4 text-right font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {visibleTasks.map((t) => (
+                        <tr key={t.id} className={`transition-colors hover:bg-muted/40 ${t.status === "archived" ? "opacity-70" : ""}`}>
+                          <td className="px-4 py-3 align-middle font-mono text-xs text-muted-foreground">#{t.id}</td>
+                          <td className="px-4 py-3 align-middle font-medium text-foreground wrap-break-word">{t.task}</td>
+                          <td className="px-4 py-3 align-middle">
+                            <span className="inline-flex items-center gap-1.5 text-foreground/80">
+                              <Clock className="size-3.5 text-muted-foreground" />
+                              {t.duration}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 align-middle">
+                            <StatusBadge status={t.status} />
+                          </td>
+                          <td className="px-4 py-3 align-middle">
+                            <div className="flex items-center justify-end gap-0.5">
+                              <IconAction
+                                label="Edit task"
+                                onClick={() => {
+                                  const parsed = parseDurationParts(t.duration)
+                                  setEditTask({ officeId: tasksOffice.id, taskId: t.id })
+                                  setEditTaskName(t.task)
+                                  setEditTaskDurationValue(parsed.value)
+                                  setEditTaskDurationUnit(parsed.unit)
+                                }}
+                              >
+                                <Pencil className="size-4" />
+                              </IconAction>
+                              {t.status === "active" ? (
+                                <IconAction label="Archive task" tone="danger" onClick={() => toggleTaskStatus(tasksOffice.id, t.id)}>
+                                  <Archive className="size-4" />
+                                </IconAction>
+                              ) : (
+                                <IconAction label="Activate task" tone="success" onClick={() => toggleTaskStatus(tasksOffice.id, t.id)}>
+                                  <ArchiveRestore className="size-4" />
+                                </IconAction>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+
+                      {visibleTasks.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-10 text-center">
+                            <div className="text-sm font-medium text-foreground">
+                              {taskQuery.trim() ? "No tasks match your search" : "No tasks yet"}
+                            </div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {taskQuery.trim() ? "Try a different keyword." : "Add the first task using the form above."}
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            </div>
+            </Modal>
           ) : null}
 
           {isTasksModalOpen && editTask ? (
-            <div
-              className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 p-4"
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.currentTarget === e.target) {
-                  setEditTask(null)
-                }
-              }}
-            >
-              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">Edit Task</div>
-                  </div>
-                </div>
-
-                <div className="space-y-3 p-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="editTaskName">
-                      Task
-                    </label>
-                    <input
-                      id="editTaskName"
-                      value={editTaskName}
-                      onChange={(e) => setEditTaskName(e.target.value)}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="editDurationValue">
-                      Duration
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        id="editDurationValue"
-                        type="number"
-                        min="1"
-                        step="any"
-                        placeholder="e.g. 1"
-                        value={editTaskDurationValue}
-                        onChange={(e) => setEditTaskDurationValue(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                      />
-                      <select
-                        id="editDurationUnit"
-                        value={editTaskDurationUnit}
-                        onChange={(e) => setEditTaskDurationUnit(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
-                      >
-                        <option value="minutes">Minute(s)</option>
-                        <option value="hours">Hour(s)</option>
-                        <option value="days">Day(s)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setEditTask(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                  >
+            <Modal
+              title="Edit Task"
+              subtitle={tasksOffice?.name}
+              icon={<Pencil className="size-4" />}
+              z="z-60"
+              onClose={() => setEditTask(null)}
+              footer={
+                <>
+                  <button type="button" onClick={() => setEditTask(null)} className={BTN_OUTLINE}>
                     Cancel
                   </button>
                   <button
                     type="button"
                     disabled={loading || !editTaskName.trim() || !editTaskDurationValue.trim() || Number(editTaskDurationValue) <= 0}
                     onClick={submitEditTask}
-                    className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                    className={BTN_PRIMARY}
                   >
-                    Save
+                    {loading ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                    Save Changes
                   </button>
+                </>
+              }
+            >
+              <div className="space-y-4 p-5">
+                <div className="space-y-1.5">
+                  <label className={LABEL} htmlFor="editTaskName">
+                    Task name <Required />
+                  </label>
+                  <input
+                    id="editTaskName"
+                    autoFocus
+                    value={editTaskName}
+                    onChange={(e) => setEditTaskName(e.target.value)}
+                    className={INPUT}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className={LABEL} htmlFor="editDurationValue">
+                    Duration limit <Required />
+                  </label>
+                  <DurationFields
+                    idPrefix="edit"
+                    value={editTaskDurationValue}
+                    unit={editTaskDurationUnit}
+                    onValueChange={setEditTaskDurationValue}
+                    onUnitChange={setEditTaskDurationUnit}
+                  />
                 </div>
               </div>
-            </div>
+            </Modal>
           ) : null}
         </>
       ) : tab === "procurement-users" ? (

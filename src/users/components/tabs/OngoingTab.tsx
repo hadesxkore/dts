@@ -1,5 +1,7 @@
 import { Fragment } from "react"
-import { FileText, History, ChevronDown, ChevronRight, Printer, RotateCcw } from "lucide-react"
+import HistoryButton from "../../../components/HistoryButton"
+import { FileText, ChevronDown, ChevronRight, Printer, RotateCcw, Lock } from "lucide-react"
+import { APPROVED_LOCK_MESSAGE } from "../../../utils/documentLock"
 import { type DocumentRow, getSubDocAmount, getMainDocSupplierInfo } from "../../types/documentTypes"
 
 /**
@@ -85,6 +87,7 @@ type Props = {
   onRoutingSlip?: (doc: DocumentRow) => void
   onHistoryModal: (doc: DocumentRow) => void
   onEditDoc: (doc: DocumentRow) => void
+  isUpdateLocked?: (doc: DocumentRow) => boolean
   onEditMainSupplier: (doc: DocumentRow) => void
   onEditSubDoc: (parentDoc: DocumentRow, index: number, sub: NonNullable<DocumentRow["subDocuments"]>[number]) => void
   onCancelDoc: (doc: DocumentRow) => void
@@ -109,6 +112,7 @@ export default function OngoingTab({
   onRoutingSlip,
   onHistoryModal,
   onEditDoc,
+  isUpdateLocked,
   onEditMainSupplier,
   onEditSubDoc,
   onCancelDoc,
@@ -199,23 +203,23 @@ export default function OngoingTab({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+    <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-xs">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-          <thead className="bg-blue-600 text-white">
-            <tr className="border-b border-blue-700">
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Timestamp</th>
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Tracking #</th>
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Created By</th>
-              <th className="px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Purpose</th>
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Documents</th>
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Amount</th>
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Supplier</th>
+        <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr className="border-b">
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Timestamp</th>
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Tracking #</th>
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Created By</th>
+              <th className="px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Purpose</th>
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Documents</th>
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Amount</th>
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Supplier</th>
               {/* Ongoing tab: no Logs column */}
-              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Action</th>
+              <th className="w-[1%] whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-muted-foreground">Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {docs.map((doc) => {
               const isExpanded = expandedRows.has(doc.id)
               const hasSubDocs = Array.isArray(doc.subDocuments) && doc.subDocuments.length > 0
@@ -265,7 +269,7 @@ export default function OngoingTab({
                 return { isExceeded: false, elapsedText, taskFromLabel, officeOfTask }
               })()
 
-              const rowClass = deadlineStatus.isExceeded ? "bg-rose-50" : ""
+              const rowClass = deadlineStatus.isExceeded ? "bg-destructive/8" : ""
               // hasReprocessed should only hide buttons while the reprocess-transfer is still pending
               // (i.e. the document hasn't been received back). Once status is 'ongoing' again it means
               // the cycle completed → show the action buttons normally.
@@ -297,30 +301,30 @@ export default function OngoingTab({
               return (
                 <Fragment key={doc.id}>
                   <tr
-                    className={`hover:bg-slate-50 ${rowClass} ${hasSubDocs ? "cursor-pointer" : ""}`}
+                    className={`hover:bg-muted/50 ${rowClass} ${hasSubDocs ? "cursor-pointer" : ""}`}
                     onClick={() => hasSubDocs && onToggleRow(doc.id)}
                   >
-                    <td className="w-[1%] whitespace-nowrap border-r border-slate-200 px-3 py-3 text-xs text-slate-600 whitespace-pre-line">{doc.timestamp}</td>
-                    <td className="w-[1%] whitespace-nowrap border-r border-slate-200 px-3 py-3">
+                    <td className="w-[1%] whitespace-nowrap px-3 py-3 text-xs text-muted-foreground whitespace-pre-line">{doc.timestamp}</td>
+                    <td className="w-[1%] whitespace-nowrap px-3 py-3">
                       <div className="flex items-center gap-1.5">
                         {hasSubDocs && (
-                          <button type="button" className="rounded p-0.5 hover:bg-slate-200 transition-colors" onClick={(e) => { e.stopPropagation(); onToggleRow(doc.id) }}>
-                            {isExpanded ? <ChevronDown className="size-3 text-slate-500" /> : <ChevronRight className="size-3 text-slate-500" />}
+                          <button type="button" className="rounded p-0.5 hover:bg-muted transition-colors" onClick={(e) => { e.stopPropagation(); onToggleRow(doc.id) }}>
+                            {isExpanded ? <ChevronDown className="size-3 text-muted-foreground" /> : <ChevronRight className="size-3 text-muted-foreground" />}
                           </button>
                         )}
-                        <FileText className="size-3.5 text-slate-400" />
-                        <div className={`whitespace-nowrap text-xs font-bold ${deadlineStatus.isExceeded ? "text-rose-600" : "text-slate-900"}`} title={`${doc.trackingNo}${deadlineStatus.isExceeded ? " (EXCEEDED DEADLINE)" : ""}`}>
+                        <FileText className="size-3.5 text-muted-foreground/75" />
+                        <div className={`whitespace-nowrap text-xs font-semibold ${deadlineStatus.isExceeded ? "text-destructive" : "text-foreground"}`} title={`${doc.trackingNo}${deadlineStatus.isExceeded ? " (EXCEEDED DEADLINE)" : ""}`}>
                           {doc.trackingNo}
                           {deadlineStatus.elapsedText && <span className="ml-1 text-[10px] opacity-60 font-normal">({deadlineStatus.elapsedText})</span>}
                           {deadlineStatus.isExceeded && <span className="ml-1 animate-pulse">⚠️</span>}
                         </div>
                       </div>
                     </td>
-                    <td className="border-r border-slate-200 px-3 py-3 text-xs font-medium text-slate-900">{doc.createdBy}</td>
-                    <td className="border-r border-slate-200 px-3 py-3 text-xs text-slate-600 max-w-xs">
+                    <td className="px-3 py-3 text-xs font-medium text-foreground">{doc.createdBy}</td>
+                    <td className="px-3 py-3 text-xs text-muted-foreground max-w-xs">
                       <p className="line-clamp-3">{doc.purpose}</p>
                     </td>
-                    <td className="border-r border-slate-200 px-3 py-3 min-w-[140px]">
+                    <td className="px-3 py-3 min-w-[140px]">
                       <div className="grid grid-cols-2 gap-1">
                         {doc.particulars.map((p, idx) =>
                           p.label === "PR" ? (
@@ -335,7 +339,7 @@ export default function OngoingTab({
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onPreviewDV?.(doc) }}
-                            className="inline-flex items-center justify-center rounded bg-purple-600 px-1.5 py-1 text-[10px] font-medium text-white hover:bg-purple-700 focus:outline-none shadow-sm transition"
+                            className="inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none"
                             title="Preview DV"
                           >
                             DV
@@ -350,7 +354,7 @@ export default function OngoingTab({
                               target="_blank"
                               rel="noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center justify-center rounded border border-slate-200 bg-white px-1.5 py-1 text-[10px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                              className="inline-flex items-center justify-center rounded border border-border bg-card px-1.5 py-1 text-[10px] font-semibold text-foreground/80 shadow-sm transition hover:bg-muted/50"
                               title="Open link"
                             >
                               Link
@@ -364,7 +368,7 @@ export default function OngoingTab({
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); onRoutingSlip?.(doc) }}
-                                className={`col-span-2 inline-flex items-center justify-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium text-white whitespace-nowrap transition ${hasRoutingSlip ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-400 hover:bg-slate-500"}`}
+                                className={`col-span-2 inline-flex items-center justify-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium text-white whitespace-nowrap transition ${hasRoutingSlip ? "bg-success hover:bg-success/90" : "bg-input hover:bg-muted-foreground"}`}
                                 title={hasRoutingSlip ? `Routing Slip: ${doc.gsoRoutingSlip}` : "No routing slip assigned yet"}
                               >
                                 <Printer className="size-3" />
@@ -375,15 +379,15 @@ export default function OngoingTab({
                         )}
                       </div>
                     </td>
-                    <td className="border-r border-slate-200 px-3 py-3 text-xs font-medium text-slate-900">₱ {formatPeso(doc.amount)}</td>
-                    <td className="border-r border-slate-200 px-3 py-3 text-xs font-medium text-slate-900 whitespace-normal wrap-break-word">
+                    <td className="px-3 py-3 text-xs font-medium text-foreground">₱&nbsp;{formatPeso(doc.amount)}</td>
+                    <td className="px-3 py-3 text-xs font-medium text-foreground whitespace-normal wrap-break-word">
                       {(() => {
                         const { supplier, amount: amt } = getMainDocSupplierInfo(doc)
                         if (supplier) {
-                          return amt ? `${supplier} - ₱ ${formatPeso(amt)}` : supplier
+                          return amt ? `${supplier} - ₱\u00A0${formatPeso(amt)}` : supplier
                         }
                         if (amt) {
-                          return `₱ ${formatPeso(amt)}`
+                          return `₱\u00A0${formatPeso(amt)}`
                         }
                         if (!hasSubDocs) return "-"
                         const filled = (doc.subDocuments || []).filter((s) => s.supplier && String(s.supplier).trim() !== "").length
@@ -392,10 +396,7 @@ export default function OngoingTab({
                     </td>
                     <td className="px-3 py-3 min-w-[160px]">
                       <div className="grid grid-cols-2 gap-1">
-                        <button type="button" onClick={() => onHistoryModal(doc)} className="inline-flex items-center justify-center gap-1 rounded bg-amber-500 px-2 py-1 text-[10px] font-medium text-white hover:bg-amber-600">
-                          <History className="size-3" />
-                          History
-                        </button>
+                        <HistoryButton size="sm" onClick={() => onHistoryModal(doc)} />
                         <button
                           type="button"
                           disabled={doc.returnToApprovalsRequested || actionBusyId === doc.id}
@@ -404,8 +405,8 @@ export default function OngoingTab({
                             onRequestReturnToApprovals?.(doc)
                           }}
                           className={`inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition ${doc.returnToApprovalsRequested
-                            ? 'bg-amber-100 text-amber-800 border border-amber-300 cursor-not-allowed'
-                            : 'bg-amber-600 text-white hover:bg-amber-700'
+                            ? 'bg-warning/12 text-warning border border-warning/40 cursor-not-allowed'
+                            : 'bg-warning/10 text-warning hover:bg-warning/15 ring-1 ring-inset ring-warning/25'
                             }`}
                           title={doc.returnToApprovalsRequested ? `Return requested: ${doc.returnToApprovalsReason || 'Pending Admin review'}` : 'Request to return this document back to Approvals'}
                         >
@@ -414,18 +415,25 @@ export default function OngoingTab({
                         </button>
                         {docStatus === "ongoing" && !hasReprocessed && (
                           <>
-                            <button type="button" onClick={() => onEditDoc(doc)} className="inline-flex items-center justify-center gap-1 rounded bg-sky-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-sky-700">Update</button>
+                            {isUpdateLocked?.(doc) ? (
+                              <button type="button" disabled title={APPROVED_LOCK_MESSAGE} aria-label="Update (locked: request already approved)" className="inline-flex h-7 cursor-not-allowed items-center justify-center gap-1 whitespace-nowrap rounded-md border border-dashed bg-muted/50 px-2.5 text-xs font-medium text-muted-foreground">
+                                <Lock className="size-3" />
+                                Update
+                              </button>
+                            ) : (
+                              <button type="button" onClick={() => onEditDoc(doc)} className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none">Update</button>
+                            )}
 
                             <button
                               type="button"
                               disabled={actionBusyId === doc.id || (hasSubDocs && !allSubDocsTransferred)}
                               onClick={() => onReprocessDoc(doc)}
-                              className="inline-flex items-center justify-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[10px] font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:pointer-events-none"
                               title={hasSubDocs && !allSubDocsTransferred ? "Transfer all sub-documents to next office first" : ""}
                             >
                               Reprocess
                             </button>
-                            <button type="button" disabled={actionBusyId === doc.id} onClick={() => onCancelDoc(doc)} className="col-span-2 inline-flex items-center justify-center gap-1 rounded bg-rose-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
+                            <button type="button" disabled={actionBusyId === doc.id} onClick={() => onCancelDoc(doc)} className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none">Cancel</button>
                           </>
                         )}
                       </div>
@@ -451,39 +459,39 @@ export default function OngoingTab({
                     return (
                       <tr
                         key={`${doc.id}-sub-${sidx}`}
-                        className={subStatus === "completed" ? "bg-emerald-50" : "bg-slate-50/50"}
+                        className={subStatus === "completed" ? "bg-success/8" : "bg-muted/50"}
                       >
                         <td
                           className={
                             subStatus === "completed"
-                              ? "border-r border-emerald-200 px-3 py-2 text-[10px] font-semibold text-emerald-700"
-                              : "border-r border-slate-200 px-3 py-2 text-[10px] text-slate-400"
+                              ? "border-r border-success/25 px-3 py-2 text-[10px] font-semibold text-success"
+                              : "border-r border-border px-3 py-2 text-[10px] text-muted-foreground/75"
                           }
                         >
                           SUB-DOCUMENT ({sidx + 1})
                         </td>
-                        <td className="border-r border-slate-200 px-3 py-2">
+                        <td className="px-3 py-2">
                           <div className="flex items-center gap-2 pl-4">
-                            <div className="h-1.5 w-1.5 rounded-full bg-slate-300" />
-                            <span className="text-xs font-medium text-slate-700">{sub.trackingNo}</span>
+                            <div className="h-1.5 w-1.5 rounded-full bg-input" />
+                            <span className="text-xs font-medium text-foreground/80">{sub.trackingNo}</span>
                           </div>
                         </td>
-                        <td className="border-r border-slate-200 px-3 py-2 text-xs text-slate-500 whitespace-nowrap">Same as parent</td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap">Same as parent</td>
                         <td
-                          className="border-r border-slate-200 px-3 py-2 text-xs italic text-slate-600 whitespace-normal wrap-break-word"
+                          className="px-3 py-2 text-xs italic text-muted-foreground whitespace-normal wrap-break-word"
                           title={String(sub.purpose || "")}
                         >
                           {sub.purpose}
                         </td>
-                        <td className="border-r border-slate-200 px-3 py-2 text-xs text-slate-500">-</td>
-                        <td className="border-r border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">₱ {formatPeso(getSubDocAmount(doc, sidx))}</td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">-</td>
+                        <td className="px-3 py-2 text-xs font-semibold text-foreground/80">₱&nbsp;{formatPeso(getSubDocAmount(doc, sidx))}</td>
                         <td
-                          className="border-r border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 whitespace-normal wrap-break-word"
+                          className="px-3 py-2 text-xs font-medium text-foreground/80 whitespace-normal wrap-break-word"
                           title={sub.supplier || ""}
                         >
                           {sub.supplier || "-"}
                         </td>
-                        <td className="px-3 py-2 text-[10px] text-slate-400 italic">
+                        <td className="px-3 py-2 text-[10px] text-muted-foreground/75 italic">
                           {doc.status !== "approved" && doc.status !== "completed" && doc.status !== "discontinued" ? (
                             <div className="flex flex-wrap gap-1">
                               {subStatus === "completed" ? null : (
@@ -494,7 +502,7 @@ export default function OngoingTab({
                                     e.stopPropagation()
                                     onEditSubDoc(doc, sidx, sub)
                                   }}
-                                  className="inline-flex h-6 items-center rounded bg-emerald-600 px-2 text-[10px] font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:pointer-events-none"
                                   title={isLocked ? "Complete the previous sub-document first" : ""}
                                 >
                                   Edit Details
@@ -509,14 +517,14 @@ export default function OngoingTab({
                                     e.stopPropagation()
                                     onReprocessSubDoc(doc, sidx, sub)
                                   }}
-                                  className="inline-flex h-6 items-center rounded bg-sky-600 px-2 text-[10px] font-medium text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:pointer-events-none"
                                   title={isLocked ? "Complete the previous sub-document first" : ""}
                                 >
                                   {isLocked ? "🔒 Locked" : "Transfer to Next Office"}
                                 </button>
                               ) : (
                                 <span
-                                  className="inline-flex h-6 max-w-[200px] items-center truncate rounded border border-sky-200 bg-sky-100 px-2 text-[10px] font-medium text-sky-700"
+                                  className="inline-flex h-6 max-w-[200px] items-center truncate rounded border border-info/25 bg-info/12 px-2 text-[10px] font-medium text-info"
                                   title={getSubDocActionLabel(sub)}
                                 >
                                   {getSubDocActionLabel(sub)}
@@ -535,7 +543,7 @@ export default function OngoingTab({
             })}
             {docs.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-sm text-slate-500">No documents found.</td>
+                <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No documents found.</td>
               </tr>
             )}
           </tbody>

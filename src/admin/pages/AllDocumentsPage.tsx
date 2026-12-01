@@ -1,18 +1,23 @@
+import HistoryButton from "../../components/HistoryButton"
 import {
   AlertTriangle,
   CheckCircle2,
   Download,
   ExternalLink,
   History,
+  Link2,
   LogOut,
   Pencil,
   Plus,
   Printer,
+  QrCode,
   RotateCcw,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react"
-import Barcode from "react-barcode"
+import TrackingQrCode from "../../components/TrackingQrCode"
+import { buildTrackingUrl } from "../../lib/trackingUrl"
 import html2canvas from "html2canvas"
 import { jsPDF } from "jspdf"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -184,36 +189,36 @@ function StatusBlock({
   const phaseClass = useMemo(() => {
     switch (status.phase) {
       case "completed":
-        return "bg-emerald-600 shadow-xs"
+        return "bg-success shadow-xs"
       case "returned":
-        return "bg-rose-600 shadow-xs"
+        return "bg-destructive shadow-xs"
       default:
-        return "bg-blue-600 shadow-xs"
+        return "bg-primary shadow-xs"
     }
   }, [status.phase])
 
   return (
     <div className="w-64 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className={`inline-flex h-5 items-center rounded-full px-2.5 text-[10px] font-bold uppercase tracking-wider text-white ${phaseClass}`}>
+        <span className={`inline-flex h-5 items-center rounded-full px-2.5 text-[10px] font-semibold uppercase tracking-wider text-white ${phaseClass}`}>
           {status.phase === "completed" ? "completed" : status.phase === "returned" ? "returned" : "ongoing"}
         </span>
       </div>
 
       <div className="space-y-1.5">
-        <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs">
+        <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs">
           <span className="truncate">Current Location: {status.currentLocation}</span>
           <ExternalLink className="size-3 shrink-0" />
         </div>
 
-        <div className="text-xs text-slate-900">
+        <div className="text-xs text-foreground">
           <div className="flex items-start justify-between gap-2">
-            <span className="font-bold text-slate-700">Supplier:</span>
+            <span className="font-semibold text-foreground/80">Supplier:</span>
             {readOnly || !canEditSupplier ? null : (
               <button
                 type="button"
                 onClick={onEditSupplier}
-                className="ml-1 inline-flex items-center rounded p-0.5 text-blue-500 hover:bg-blue-50 hover:text-blue-700 transition-colors focus:outline-none focus-visible:outline-none"
+                className="ml-1 inline-flex items-center rounded p-0.5 text-primary hover:bg-primary/8 hover:text-primary transition-colors focus:outline-none focus-visible:outline-none"
                 title="Edit supplier"
               >
                 <Pencil className="size-3" />
@@ -227,7 +232,7 @@ function StatusBlock({
               : [{ name: 'Not Updated', amount: '' }]
             ).map((it, idx) => (
               <div key={idx} className="flex items-start justify-between gap-2">
-                <div className="min-w-0 whitespace-normal break-words text-slate-800">
+                <div className="min-w-0 whitespace-normal break-words text-foreground">
                   {idx + 1}. {it.name}
                 </div>
                 <div className="shrink-0 text-right tabular-nums">
@@ -238,13 +243,13 @@ function StatusBlock({
           </div>
         </div>
 
-        <div className="text-[11px] text-slate-900">
+        <div className="text-[11px] text-foreground">
           <span className="font-semibold">BAC Notes:</span> {status.bacNotes}
           {readOnly || !canEditBacNotes ? null : (
             <button
               type="button"
               onClick={onEditBacNotes}
-              className="ml-1 inline-flex items-center text-slate-700 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+              className="ml-1 inline-flex items-center text-foreground/80 hover:text-foreground focus:outline-none focus-visible:outline-none"
               title="Edit BAC notes"
             >
               <Pencil className="size-3" />
@@ -252,8 +257,8 @@ function StatusBlock({
           )}
         </div>
 
-        <div className="text-[11px] text-slate-600">Nothing to show</div>
-        <div className="text-[11px] text-slate-900">{status.runningTime}</div>
+        <div className="text-[11px] text-muted-foreground">Nothing to show</div>
+        <div className="text-[11px] text-foreground">{status.runningTime}</div>
       </div>
     </div>
   )
@@ -481,9 +486,9 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
     if (!finalize) {
       if (decPartRaw !== null) {
         const nextDec = decPartRaw.slice(0, 2)
-        return `₱ ${sign}${formattedInt}.${nextDec}`
+        return `₱\u00A0${sign}${formattedInt}.${nextDec}`
       }
-      return `₱ ${sign}${formattedInt}`
+      return `₱\u00A0${sign}${formattedInt}`
     }
 
     const n = Number.parseFloat(cleaned)
@@ -492,7 +497,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(n)
-    return `₱ ${sign}${finalVal}`
+    return `₱\u00A0${sign}${finalVal}`
   }
   const [statusConfirm, setStatusConfirm] = useState<
     | { kind: 'discontinue' | 'continue'; row: RequestRow }
@@ -759,15 +764,15 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
               if (lines.length <= 1) {
                 const cleanedSingle = rawText.replace(/[^0-9.,-]/g, '').trim()
-                return cleanedSingle ? `₱ ${cleanedSingle}` : ''
+                return cleanedSingle ? `₱\u00A0${cleanedSingle}` : ''
               }
 
               const sum = lines.reduce((acc, line) => acc + parseMoney(line), 0)
               if (!Number.isFinite(sum) || sum <= 0) {
                 const cleanedFallback = rawText.replace(/[^0-9.,-]/g, '').trim()
-                return cleanedFallback ? `₱ ${cleanedFallback}` : ''
+                return cleanedFallback ? `₱\u00A0${cleanedFallback}` : ''
               }
-              return `₱ ${formatMoney(sum)}`
+              return `₱\u00A0${formatMoney(sum)}`
             })(),
             duration: 'N/A',
             status: {
@@ -784,8 +789,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                   const cleaned = String(raw || '').replace(/[^0-9.,-]/g, '').trim()
                   if (!cleaned) return ''
                   const n = Number.parseFloat(cleaned.replace(/,/g, ''))
-                  if (!Number.isFinite(n)) return `₱ ${cleaned}`
-                  return `₱ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  if (!Number.isFinite(n)) return `₱\u00A0${cleaned}`
+                  return `₱\u00A0${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                 }
 
                 const subs = Array.isArray((d as any).subDocuments) ? ((d as any).subDocuments as any[]) : []
@@ -877,7 +882,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
   useEffect(() => {
     fetchRows()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
 
   useEffect(() => {
@@ -1672,13 +1677,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-inset ring-blue-700/10">
-              The Bunker &bull; Bataan Capitol DTS
-            </span>
-          </div>
-          <div className="mt-1 text-lg font-bold tracking-tight text-slate-900">{title}</div>
-          <div className="text-xs text-slate-500">Master database of all provincial documents & transaction logs</div>
+          <div className="text-2xl font-semibold tracking-tight text-foreground">{title}</div>
+          <div className="mt-1 text-sm text-muted-foreground">Master database of all provincial documents & transaction logs</div>
         </div>
 
         {!readOnly && (
@@ -1686,14 +1686,14 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             {/* <button
               type="button"
               onClick={() => setIsNewRequestModalOpen(true)}
-              className="relative inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-xs transition-all hover:bg-blue-700 hover:shadow-sm focus:outline-none"
+              className="relative inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-primary/90 hover:shadow-sm focus:outline-none"
               title={hasDraft ? "New Request (Draft available)" : "New Request"}
             >
               <Plus className="size-3.5" />
               New Request
               {hasDraft && (
                 <span
-                  className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white animate-pulse"
+                  className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-warning/10 px-1 text-[10px] font-semibold text-warning ring-2 ring-white animate-pulse ring-1 ring-inset ring-warning/25"
                   title="Saved Draft Available"
                 >
                   1
@@ -1712,12 +1712,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               type="button"
               onClick={() => setFundTab(name)}
               className={`h-8 rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none inline-flex items-center gap-1.5 ${fundTab === name
-                ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
-                : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200'
+                ? 'bg-primary text-white shadow-sm'
+                : 'bg-muted/80 text-foreground/80 hover:bg-muted'
                 }`}
             >
               <span>{name}</span>
-              <span className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${fundTab === name ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700'}`}>
+              <span className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold ${fundTab === name ? 'bg-card/25 text-white' : 'bg-muted text-foreground/80'}`}>
                 {fundCounts[name] || 0}
               </span>
             </button>
@@ -1734,8 +1734,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               setPhaseFilter('all')
             }}
             className={`h-8 rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${fundTab !== 'discontinued' && phaseFilter === 'all'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'bg-muted/80 text-foreground/80 hover:bg-muted'
               }`}
           >
             All
@@ -1749,8 +1749,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               setPhaseFilter('ongoing')
             }}
             className={`h-8 rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${fundTab !== 'discontinued' && phaseFilter === 'ongoing'
-              ? 'bg-sky-600 text-white shadow-sm'
-              : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200'
+              ? 'bg-info/10 text-info  ring-1 ring-inset ring-info/25'
+              : 'bg-muted/80 text-foreground/80 hover:bg-muted'
               }`}
           >
             Ongoing
@@ -1765,8 +1765,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               setPhaseFilter('completed')
             }}
             className={`h-8 rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${fundTab !== 'discontinued' && phaseFilter === 'completed'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200'
+              ? 'bg-success/10 text-success  ring-1 ring-inset ring-success/25'
+              : 'bg-muted/80 text-foreground/80 hover:bg-muted'
               }`}
           >
             Completed
@@ -1775,12 +1775,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             type="button"
             onClick={() => setFundTab('discontinued')}
             className={`h-8 rounded-lg px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none inline-flex items-center gap-1.5 ${fundTab === 'discontinued'
-              ? 'bg-rose-600 text-white shadow-sm'
-              : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200'
+              ? 'bg-destructive text-white shadow-sm'
+              : 'bg-muted/80 text-foreground/80 hover:bg-muted'
               }`}
           >
             <span>Discontinued</span>
-            <span className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${fundTab === 'discontinued' ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700'}`}>
+            <span className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold ${fundTab === 'discontinued' ? 'bg-card/25 text-white' : 'bg-muted text-foreground/80'}`}>
               {fundCounts['discontinued'] || 0}
             </span>
           </button>
@@ -1796,30 +1796,52 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             if (e.currentTarget === e.target) setPrintRow(null)
           }}
         >
-          <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div className="min-w-0">
-                <div className="truncate text-base font-semibold text-slate-900">Download Barcode</div>
-                <div className="truncate text-xs text-slate-600">{printRow.trackingNo}</div>
+          <div className="w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <QrCode className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-base font-semibold text-foreground">Download QR Code</div>
+                  <div className="truncate font-mono text-xs text-muted-foreground">{printRow.trackingNo}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrintRow(null)}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                aria-label="Close"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex justify-center bg-muted/40 px-5 py-6">
+              {/* Captured as the downloaded PNG — keep it white with black content. */}
+              <div ref={barcodeRef} className="flex flex-col items-center gap-2 rounded-lg bg-white px-6 pb-4 pt-5 text-black shadow-sm ring-1 ring-black/10">
+                <div style={{ fontFamily: "Arial, sans-serif", fontSize: 10, letterSpacing: "0.18em", fontWeight: 700 }}>BATAAN DTS</div>
+                <TrackingQrCode value={String(printRow.trackingNo || '').trim()} size={180} fontSize={13} />
+                <div style={{ fontFamily: "Arial, sans-serif", fontSize: 10, color: "#444" }}>Scan to view document history</div>
               </div>
             </div>
 
-            <div className="px-4 py-4">
-              <div ref={barcodeRef} className="flex justify-center bg-transparent">
-                <Barcode
-                  value={String(printRow.trackingNo || '').trim()}
-                  format="CODE128"
-                  width={1.35}
-                  height={60}
-                  displayValue={true}
-                  fontSize={12}
-                  margin={0}
-                  background="rgba(0,0,0,0)"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-t border-border bg-card px-5 py-3">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(buildTrackingUrl(String(printRow.trackingNo || '').trim()))
+                    toast.success('Tracking link copied to clipboard.')
+                  } catch {
+                    toast.error('Unable to copy the link.')
+                  }
+                }}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium text-foreground shadow-xs transition hover:bg-muted/60"
+              >
+                <Link2 className="size-4" />
+                Copy link
+              </button>
               <button
                 type="button"
                 onClick={async () => {
@@ -1827,32 +1849,26 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                   if (!el) return
                   try {
                     const canvas = await html2canvas(el, {
-                      scale: 2,
-                      backgroundColor: null,
+                      scale: 3,
+                      backgroundColor: '#ffffff',
                       useCORS: true,
                     })
                     const url = canvas.toDataURL('image/png')
                     const a = document.createElement('a')
                     a.href = url
-                    a.download = `${String(printRow.trackingNo || 'barcode').trim() || 'barcode'}.png`
+                    a.download = `${String(printRow.trackingNo || 'document').trim() || 'document'}-QR.png`
                     document.body.appendChild(a)
                     a.click()
                     a.remove()
+                    toast.success('QR code downloaded successfully.')
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : 'Failed to download barcode')
+                    setError(e instanceof Error ? e.message : 'Failed to download QR code')
                   }
                 }}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90"
               >
                 <Download className="size-4" />
-                Download Barcode
-              </button>
-              <button
-                type="button"
-                onClick={() => setPrintRow(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-              >
-                Close
+                Download QR Code
               </button>
             </div>
           </div>
@@ -1870,23 +1886,23 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-10">
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">Confirmation</div>
-                    <div className="truncate text-xs text-slate-600">{statusConfirm.row.trackingNo}</div>
+                    <div className="truncate text-base font-semibold text-foreground">Confirmation</div>
+                    <div className="truncate text-xs text-muted-foreground">{statusConfirm.row.trackingNo}</div>
                   </div>
                 </div>
 
-                <div className="space-y-2 px-4 py-4 text-sm text-slate-700">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Action</div>
-                    <div className="mt-1 text-sm font-semibold text-slate-900">
+                <div className="space-y-2 px-4 py-4 text-sm text-foreground/80">
+                  <div className="rounded-lg border border-border bg-muted/50 p-3">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Action</div>
+                    <div className="mt-1 text-sm font-semibold text-foreground">
                       {statusConfirm.kind === 'discontinue'
                         ? 'Discontinue this document?'
                         : 'Continue this document back to ongoing?'}
                     </div>
-                    <div className="mt-1 text-xs text-slate-600">
+                    <div className="mt-1 text-xs text-muted-foreground">
                       {statusConfirm.kind === 'discontinue'
                         ? 'This will move the document to Discontinued.'
                         : 'This will move the document back to Ongoing.'}
@@ -1894,11 +1910,11 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                   <button
                     type="button"
                     onClick={closeStatusConfirm}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   >
                     Cancel
                   </button>
@@ -1924,7 +1940,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         setActionBusyId(null)
                       }
                     }}
-                    className={`inline-flex h-9 items-center justify-center rounded px-4 text-sm font-semibold text-white transition focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${statusConfirm.kind === 'discontinue' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                    className={`inline-flex h-9 items-center justify-center rounded px-4 text-sm font-semibold text-white transition focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${statusConfirm.kind === 'discontinue' ? 'bg-destructive hover:bg-destructive/90' : 'bg-success hover:bg-success/90'
                       }`}
                   >
                     Confirm
@@ -1949,57 +1965,57 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-10">
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+              <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
                 {/* Header */}
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 bg-red-50/50">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 bg-destructive/8">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${deleteStep === 1 ? 'bg-red-100 text-red-600' : 'bg-red-600 text-white'}`}>
+                    <div className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${deleteStep === 1 ? 'bg-destructive/12 text-destructive' : 'bg-destructive text-white'}`}>
                       {deleteStep === 1 ? <Trash2 className="size-4" /> : <AlertTriangle className="size-4" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-red-900">
+                      <div className="truncate text-base font-semibold text-destructive">
                         {deleteStep === 1 ? 'Delete Document' : 'Final Confirmation: Delete'}
                       </div>
-                      <div className="truncate text-xs font-mono text-slate-600">{deleteConfirm.trackingNo}</div>
+                      <div className="truncate text-xs font-mono text-muted-foreground">{deleteConfirm.trackingNo}</div>
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-800">
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-destructive/12 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
                     Step {deleteStep} of 2
                   </span>
                 </div>
 
                 {deleteStep === 1 ? (
                   /* Step 1: Initial Warning & Document Overview */
-                  <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-red-800">Warning: Permanent Action</div>
-                      <div className="mt-1 text-xs text-red-700 leading-relaxed">
+                  <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                    <div className="rounded-lg border border-destructive/25 bg-destructive/8 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-destructive">Warning: Permanent Action</div>
+                      <div className="mt-1 text-xs text-destructive leading-relaxed">
                         Are you sure you want to permanently delete document <strong>#{deleteConfirm.trackingNo}</strong>? This action cannot be undone and will remove all history and logs for this entry.
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5 text-slate-600">
-                      <div><span className="font-semibold text-slate-700">Office / Requestor:</span> {deleteConfirm.officeRequestor || 'N/A'}</div>
+                    <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1.5 text-muted-foreground">
+                      <div><span className="font-semibold text-foreground/80">Office / Requestor:</span> {deleteConfirm.officeRequestor || 'N/A'}</div>
                       {deleteConfirm.purpose ? (
-                        <div className="line-clamp-2"><span className="font-semibold text-slate-700">Purpose:</span> {deleteConfirm.purpose}</div>
+                        <div className="line-clamp-2"><span className="font-semibold text-foreground/80">Purpose:</span> {deleteConfirm.purpose}</div>
                       ) : null}
                       {deleteConfirm.amount ? (
-                        <div><span className="font-semibold text-slate-700">Amount:</span> {deleteConfirm.amount}</div>
+                        <div><span className="font-semibold text-foreground/80">Amount:</span> {deleteConfirm.amount}</div>
                       ) : null}
                     </div>
                   </div>
                 ) : (
                   /* Step 2: Final Critical Confirmation */
-                  <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                    <div className="rounded-lg border-2 border-red-500 bg-red-50/80 p-4 shadow-xs">
-                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-red-900">
-                        <AlertTriangle className="size-4 text-red-600 shrink-0" />
+                  <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                    <div className="rounded-lg border-2 border-destructive bg-destructive/8 p-4 shadow-xs">
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-destructive">
+                        <AlertTriangle className="size-4 text-destructive shrink-0" />
                         Please Confirm One More Time
                       </div>
-                      <div className="mt-2 text-xs text-red-800 leading-relaxed">
+                      <div className="mt-2 text-xs text-destructive leading-relaxed">
                         Sigurado ka ba na gusto mong tuluyang i-delete ang document <strong>#{deleteConfirm.trackingNo}</strong>?
                       </div>
-                      <ul className="mt-2 space-y-1 text-[11px] text-red-700 list-disc list-inside">
+                      <ul className="mt-2 space-y-1 text-[11px] text-destructive list-disc list-inside">
                         <li>Lahat ng logs, tracking history, at audit records ay mabubura</li>
                         <li>Lahat ng attachments at records ay permanente nang mawawala</li>
                         <li>Hindi na ito mababawi o maibabalik kapag na-delete</li>
@@ -2009,14 +2025,14 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                 )}
 
                 {/* Footer */}
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                   {deleteStep === 1 ? (
                     <>
                       <button
                         type="button"
                         disabled={deleteBusy}
                         onClick={closeDeleteConfirm}
-                        className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none disabled:opacity-60"
+                        className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none disabled:opacity-60"
                       >
                         Cancel
                       </button>
@@ -2024,7 +2040,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         type="button"
                         disabled={deleteBusy}
                         onClick={() => setDeleteStep(2)}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition hover:bg-destructive/90 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Trash2 className="size-4" />
                         Delete Document
@@ -2036,7 +2052,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         type="button"
                         disabled={deleteBusy}
                         onClick={() => setDeleteStep(1)}
-                        className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3.5 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none disabled:opacity-60"
+                        className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3.5 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none disabled:opacity-60"
                       >
                         ← Back
                       </button>
@@ -2044,7 +2060,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         type="button"
                         disabled={deleteBusy}
                         onClick={closeDeleteConfirm}
-                        className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none disabled:opacity-60"
+                        className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none disabled:opacity-60"
                       >
                         Cancel
                       </button>
@@ -2067,7 +2083,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             setDeleteBusy(false)
                           }
                         }}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-red-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-red-800 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-destructive/90 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-destructive/90 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Trash2 className="size-4" />
                         {deleteBusy ? 'Deleting...' : 'Yes, Delete Permanently'}
@@ -2095,27 +2111,27 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-10">
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">Process Return Request</div>
-                    <div className="truncate text-xs text-slate-600">{returnToApprovalsConfirm.trackingNo}</div>
+                    <div className="truncate text-base font-semibold text-foreground">Process Return Request</div>
+                    <div className="truncate text-xs text-muted-foreground">{returnToApprovalsConfirm.trackingNo}</div>
                   </div>
                 </div>
 
-                <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">Return Workflow Action</div>
-                    <div className="mt-1 text-sm font-semibold text-slate-900">
+                <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                  <div className="rounded-lg border border-warning/25 bg-warning/8 p-3">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-warning">Return Workflow Action</div>
+                    <div className="mt-1 text-sm font-semibold text-foreground">
                       Process return for this document?
                     </div>
-                    <div className="mt-1 text-xs text-slate-600 leading-relaxed">
+                    <div className="mt-1 text-xs text-muted-foreground leading-relaxed">
                       The system automatically returns <strong>unreceived transfers</strong> back to <strong>Pre-Validation</strong>, and <strong>ongoing/received documents</strong> to the End User's <strong>Returned Documents</strong> to receive.
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="returnApprovalsRemarks">
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="returnApprovalsRemarks">
                       Remarks / Reason (optional)
                     </label>
                     <textarea
@@ -2123,12 +2139,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       value={returnToApprovalsRemarks}
                       onChange={(e) => setReturnToApprovalsRemarks(e.target.value)}
                       placeholder="Enter remarks or reason for returning..."
-                      className="min-h-20 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      className="min-h-20 w-full rounded-lg border border-input bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/75 focus:border-warning focus:outline-none focus:ring-1 focus:ring-warning/30"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                   <button
                     type="button"
                     disabled={returnToApprovalsBusy}
@@ -2136,7 +2152,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       setReturnToApprovalsConfirm(null)
                       setReturnToApprovalsRemarks("")
                     }}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none disabled:opacity-50"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none disabled:opacity-50"
                   >
                     Cancel
                   </button>
@@ -2164,7 +2180,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         setActionBusyId(null)
                       }
                     }}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-warning/10 px-4 text-sm font-semibold text-warning transition hover:bg-warning/15 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-warning/25"
                   >
                     {returnToApprovalsBusy ? "Returning…" : "Confirm Return"}
                   </button>
@@ -2177,14 +2193,14 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <label className="text-xs font-medium text-slate-500" htmlFor="entries">
+          <label className="text-xs font-medium text-muted-foreground" htmlFor="entries">
             Show
           </label>
           <select
             id="entries"
             value={pageSize}
             onChange={(e) => setPageSize(Number(e.target.value))}
-            className="h-9 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
           >
             {[10, 25, 50, 100].map((n) => (
               <option key={n} value={n}>
@@ -2192,31 +2208,31 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               </option>
             ))}
           </select>
-          <span className="text-xs font-medium text-slate-500">entries</span>
+          <span className="text-xs font-medium text-muted-foreground">entries</span>
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="text-xs font-medium text-slate-500" htmlFor="search">
+          <label className="sr-only" htmlFor="search">
             Search:
           </label>
           <input
             id="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-9 w-full min-w-56 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="h-9 w-full min-w-56 rounded-lg border border-border bg-card px-3 text-xs text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
             placeholder="Tracking, purpose, office..."
           />
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-sm">
         <div>
-          {error ? <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div> : null}
-          {loading ? <div className="p-4 text-center text-sm text-slate-600">Loading documents...</div> : null}
+          {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
+          {loading ? <div className="p-4 text-center text-sm text-muted-foreground">Loading documents...</div> : null}
 
           <div className="space-y-3 p-4 sm:hidden">
             {visible.length === 0 && !loading ? (
-              <div className="rounded-lg border border-slate-200 bg-white p-4 text-center text-sm text-slate-600">
+              <div className="rounded-lg border border-border bg-card p-4 text-center text-sm text-muted-foreground">
                 No documents found.
               </div>
             ) : null}
@@ -2224,17 +2240,17 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             {visible.map((r) => {
               const phaseClass =
                 r.status.phase === "completed"
-                  ? "bg-emerald-600"
+                  ? "bg-success"
                   : r.status.phase === "returned"
-                    ? "bg-rose-600"
-                    : "bg-sky-600"
+                    ? "bg-destructive"
+                    : "bg-info"
 
               return (
-                <div key={r.trackingNo} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div key={r.trackingNo} className="rounded-lg border border-border bg-card p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-600">Tracking #</div>
-                      <div className="truncate text-sm font-semibold text-slate-900">
+                      <div className="text-xs font-semibold text-muted-foreground">Tracking #</div>
+                      <div className="truncate text-sm font-semibold text-foreground">
                         {(() => {
                           const logs = Array.isArray(r.doc?.logs) ? [...(r.doc.logs as any[])].reverse() : [];
                           const lastReceivedLog = logs.find(l => {
@@ -2268,7 +2284,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                   if (isExceeded) {
                                     return (
                                       <div
-                                        className="text-rose-600 font-bold"
+                                        className="text-destructive font-semibold"
                                         title={`EXCEEDED DEADLINE for ${officeOfTask}: ${taskFromLabel}`}
                                       >
                                         {r.trackingNo}
@@ -2292,22 +2308,22 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                   <div className="mt-3 space-y-2 text-sm">
                     <div>
-                      <div className="text-xs font-semibold text-slate-600">Purpose</div>
-                      <div className="text-slate-900">{r.purpose || "—"}</div>
+                      <div className="text-xs font-semibold text-muted-foreground">Purpose</div>
+                      <div className="text-foreground">{r.purpose || "—"}</div>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <div>
-                        <div className="text-xs font-semibold text-slate-600">Source of Fund</div>
-                        <div className="text-slate-900">{r.sourceOfFund || "—"}</div>
+                        <div className="text-xs font-semibold text-muted-foreground">Source of Fund</div>
+                        <div className="text-foreground">{r.sourceOfFund || "—"}</div>
                       </div>
                       <div>
-                        <div className="text-xs font-semibold text-slate-600">Office (Requestor)</div>
-                        <div className="text-slate-900">{r.officeRequestor || "—"}</div>
+                        <div className="text-xs font-semibold text-muted-foreground">Office (Requestor)</div>
+                        <div className="text-foreground">{r.officeRequestor || "—"}</div>
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-slate-600">Current Location</div>
-                      <div className="text-slate-900">{r.status.currentLocation || "—"}</div>
+                      <div className="text-xs font-semibold text-muted-foreground">Current Location</div>
+                      <div className="text-foreground">{r.status.currentLocation || "—"}</div>
                     </div>
                   </div>
 
@@ -2315,25 +2331,21 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     <button
                       type="button"
                       onClick={() => setLogsDoc(r)}
-                      className="inline-flex h-8 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Logs
                     </button>
-                    <button
-                      type="button"
+                    <HistoryButton
                       onClick={() => {
                         setHistoryTab("transactions")
                         setLogsDoc(r)
                       }}
-                      className="inline-flex h-8 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
-                    >
-                      History
-                    </button>
+                    />
                     {r.particulars.pr ? (
                       <button
                         type="button"
                         onClick={() => setPreview({ type: "PR", row: r })}
-                        className="inline-flex h-8 items-center justify-center rounded-md bg-sky-600 px-3 text-xs font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-xs font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
                       >
                         PR
                       </button>
@@ -2342,7 +2354,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       <button
                         type="button"
                         onClick={() => setPreview({ type: "OBR", row: r })}
-                        className="inline-flex h-8 items-center justify-center rounded-md bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                       >
                         OBR
                       </button>
@@ -2351,7 +2363,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       <button
                         type="button"
                         onClick={() => setPreview({ type: "DV", row: r })}
-                        className="inline-flex h-8 items-center justify-center rounded-md bg-purple-600 px-3 text-xs font-semibold text-white transition hover:bg-purple-700 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-white transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                         title="Preview DV"
                       >
                         DV
@@ -2365,7 +2377,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           if (!url) return
                           window.open(url, '_blank', 'noopener,noreferrer')
                         }}
-                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-success/10 px-3 text-xs font-semibold text-success transition hover:bg-success/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                         title="Open Drive Link"
                       >
                         <ExternalLink className="size-3.5" />
@@ -2376,7 +2388,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       <button
                         type="button"
                         onClick={() => setRoutingSlipDoc(r.doc)}
-                        className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-success/10 px-3 text-xs font-semibold text-success transition hover:bg-success/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                       >
                         <Printer className="size-3.5" />
                         Routing Slip
@@ -2389,22 +2401,22 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           </div>
 
           <div className="hidden overflow-auto sm:block">
-            <table className="w-full min-w-[1200px] text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-              <thead className="bg-blue-600 text-white [&_th]:text-center">
-                <tr className="border-b border-blue-700">
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white first:text-left first:pl-5">Tracking #</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">References</th>
-                  <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Purpose</th>
-                  <th className="w-[160px] px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Source of Fund</th>
-                  <th className="w-[160px] px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Office (Requestor)</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Documents</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Amount</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Duration</th>
-                  <th className="w-[270px] min-w-[270px] px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Status</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white last:text-center last:pr-5">Action</th>
+            <table className="data-table w-full min-w-[1200px] text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+              <thead className="bg-muted/60 text-muted-foreground [&_th]:text-center">
+                <tr className="border-b">
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground first:text-left first:pl-5">Tracking #</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">References</th>
+                  <th className="px-4 py-3.5 text-xs font-medium text-muted-foreground">Purpose</th>
+                  <th className="w-[160px] px-4 py-3.5 text-xs font-medium text-muted-foreground">Source of Fund</th>
+                  <th className="w-[160px] px-4 py-3.5 text-xs font-medium text-muted-foreground">Office (Requestor)</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Documents</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Amount</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Duration</th>
+                  <th className="w-[270px] min-w-[270px] px-4 py-3.5 text-xs font-medium text-muted-foreground">Status</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground last:text-center last:pr-5">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {visible.map((r) => {
                   const canEditSupplier = !readOnly && (isAdminRole || (isProcurementRole && hasPrivilege('Update Supplier')))
                   const canEditBacNotes = !readOnly && (isAdminRole || (isProcurementRole && hasPrivilege('BAC Notes')))
@@ -2461,13 +2473,13 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                   })();
 
                   const isPrivileged = isAdminRole || isProcurementRole;
-                  const rowOverdueClass = (deadlineStatus.isExceeded && isPrivileged) ? "bg-rose-50" : "";
+                  const rowOverdueClass = (deadlineStatus.isExceeded && isPrivileged) ? "bg-destructive/8" : "";
 
                   return (
-                    <tr key={r.trackingNo} className={`hover:bg-slate-50 ${rowOverdueClass}`}>
-                      <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top font-medium text-slate-900">
+                    <tr key={r.trackingNo} className={`hover:bg-muted/50 ${rowOverdueClass}`}>
+                      <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top font-medium text-foreground">
                         <div
-                          className={`whitespace-nowrap text-sm font-bold ${deadlineStatus.isExceeded ? 'text-rose-600' : 'text-slate-900'}`}
+                          className={`whitespace-nowrap text-sm font-semibold ${deadlineStatus.isExceeded ? 'text-destructive' : 'text-foreground'}`}
                           title={`${r.trackingNo}${deadlineStatus.isExceeded ? ' (EXCEEDED DEADLINE)' : ''}${deadlineStatus.taskFromLabel ? ` - Task: ${deadlineStatus.taskFromLabel} at ${deadlineStatus.officeOfTask}` : ''}`}
                         >
                           {r.trackingNo}
@@ -2476,37 +2488,37 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         </div>
                         {Boolean(r.doc.returnToApprovalsRequested) && (
                           <div
-                            className="mt-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300"
+                            className="mt-1 inline-flex items-center gap-1 rounded bg-warning/12 px-1.5 py-0.5 text-[10px] font-semibold text-warning border border-warning/40"
                             title={`Reason: ${r.doc.returnToApprovalsReason || 'No reason provided'}`}
                           >
                             <span>⚠️</span> Return Requested
                           </div>
                         )}
                       </td>
-                      <td className="w-[1%] px-4 py-3 align-top text-slate-700">
+                      <td className="w-[1%] px-4 py-3 align-top text-foreground/80">
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1">
                             <button
                               type="button"
                               onClick={() => setPreview({ type: 'PR', row: r })}
-                              className="block whitespace-nowrap text-left text-xs font-semibold text-sky-700 hover:underline focus:outline-none focus-visible:outline-none"
+                              className="block whitespace-nowrap text-left text-xs font-semibold text-info hover:underline focus:outline-none focus-visible:outline-none"
                               title="Preview PR"
                             >
-                              PR No: <span className="font-normal text-slate-900">{prNo || '—'}</span>
+                              PR No: <span className="font-normal text-foreground">{prNo || '—'}</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setPreview({ type: 'OBR', row: r })}
-                              className="block whitespace-nowrap text-left text-xs font-semibold text-slate-900 hover:underline focus:outline-none focus-visible:outline-none"
+                              className="block whitespace-nowrap text-left text-xs font-semibold text-foreground hover:underline focus:outline-none focus-visible:outline-none"
                               title="Preview OBR"
                             >
-                              OBR No: <span className="font-normal text-slate-900">{obrNo || '—'}</span>
+                              OBR No: <span className="font-normal text-foreground">{obrNo || '—'}</span>
                             </button>
                             {(() => {
                               const contactNum = String(r.doc?.contactNumber || '').trim()
                               if (!contactNum) return null
                               return (
-                                <div className="whitespace-nowrap text-xs text-slate-900 pt-1">
+                                <div className="whitespace-nowrap text-xs text-foreground pt-1">
                                   <span className="font-semibold">Contact:</span> {contactNum}
                                 </div>
                               )
@@ -2520,7 +2532,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 setEditPrNoValue(String((r.doc as any)?.prNo || '').trim())
                                 setEditObrNoValue(String((r.doc as any)?.obrNo || '').trim())
                               }}
-                              className="mt-0.5 shrink-0 inline-flex items-center text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+                              className="mt-0.5 shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground focus:outline-none focus-visible:outline-none"
                               title="Edit references"
                             >
                               <Pencil className="size-3" />
@@ -2528,8 +2540,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           ) : null}
                         </div>
                       </td>
-                      <td className="min-w-[200px] max-w-md px-4 py-3 align-top text-slate-700 break-words whitespace-normal leading-relaxed">{r.purpose}</td>
-                      <td className="w-[160px] px-4 py-3 align-top text-slate-700 break-words">
+                      <td className="min-w-[200px] max-w-md px-4 py-3 align-top text-foreground/80 break-words whitespace-normal leading-relaxed">{r.purpose}</td>
+                      <td className="w-[160px] px-4 py-3 align-top text-foreground/80 break-words">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 break-words whitespace-normal" title={r.sourceOfFund}>
                             {r.sourceOfFund}
@@ -2541,7 +2553,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 setEditFundRow(r)
                                 setEditFundValue(String(r.doc?.fund || '').trim())
                               }}
-                              className="mt-0.5 shrink-0 inline-flex items-center text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+                              className="mt-0.5 shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground focus:outline-none focus-visible:outline-none"
                               title="Edit source of fund"
                             >
                               <Pencil className="size-3" />
@@ -2549,7 +2561,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           ) : null}
                         </div>
                       </td>
-                      <td className="w-[160px] px-4 py-3 align-top text-slate-700 break-words">
+                      <td className="w-[160px] px-4 py-3 align-top text-foreground/80 break-words">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 break-words whitespace-normal" title={r.officeRequestor}>
                             {r.officeRequestor}
@@ -2561,7 +2573,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 setEditOfficeRow(r)
                                 setEditOfficeValue(String(r.doc?.office || '').trim())
                               }}
-                              className="mt-0.5 shrink-0 inline-flex items-center text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+                              className="mt-0.5 shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground focus:outline-none focus-visible:outline-none"
                               title="Edit office requestor"
                             >
                               <Pencil className="size-3" />
@@ -2575,7 +2587,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             <button
                               type="button"
                               onClick={() => setPreview({ type: "PR", row: r })}
-                              className="inline-flex h-6 items-center justify-center rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white shadow-xs transition-all hover:bg-blue-700 active:scale-95 focus:outline-none"
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                             >
                               PR
                             </button>
@@ -2584,7 +2596,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             <button
                               type="button"
                               onClick={() => setPreview({ type: "OBR", row: r })}
-                              className="inline-flex h-6 items-center justify-center rounded-lg bg-slate-900 px-2.5 text-[11px] font-bold text-white shadow-xs transition-all hover:bg-slate-800 active:scale-95 focus:outline-none"
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                             >
                               OBR
                             </button>
@@ -2593,7 +2605,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             <button
                               type="button"
                               onClick={() => setPreview({ type: "DV", row: r })}
-                              className="inline-flex h-6 items-center justify-center gap-1 rounded-lg bg-purple-600 px-2.5 text-[11px] font-bold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-95 focus:outline-none"
+                              className="inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none"
                               title="Preview DV"
                             >
                               DV
@@ -2603,7 +2615,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             <button
                               type="button"
                               onClick={() => setPreview({ type: "PO", row: r })}
-                              className="inline-flex h-6 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-bold text-white shadow-xs transition-all hover:bg-emerald-700 active:scale-95 focus:outline-none"
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                               title="Preview PO"
                             >
                               PO
@@ -2617,7 +2629,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 if (!url) return
                                 window.open(url, '_blank', 'noopener,noreferrer')
                               }}
-                              className="inline-flex h-6 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-bold text-white shadow-xs transition-all hover:bg-emerald-700 active:scale-95 focus:outline-none"
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                               title="Open Drive Link"
                             >
                               <ExternalLink className="size-3" />
@@ -2628,16 +2640,16 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             <button
                               type="button"
                               onClick={() => setRoutingSlipDoc(r.doc)}
-                              className="inline-flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-teal-600 px-2.5 text-[11px] font-bold text-white shadow-xs transition-all hover:bg-teal-700 active:scale-95 focus:outline-none"
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                             >
                               Routing Slip
                             </button>
                           )}
                         </div>
                       </td>
-                      <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-slate-700">
+                      <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-foreground/80">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 font-semibold text-slate-900" title={r.amount}>
+                          <div className="min-w-0 font-semibold text-foreground" title={r.amount}>
                             {r.amount}
                           </div>
                           {canEditAmount ? (
@@ -2647,7 +2659,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 setEditAmountRow(r)
                                 setEditAmountValue(formatPesoInput(String(r.doc?.amount || '').trim(), true))
                               }}
-                              className="mt-0.5 inline-flex items-center rounded p-0.5 text-blue-500 hover:bg-blue-50 hover:text-blue-700 transition-colors focus:outline-none"
+                              className="mt-0.5 inline-flex items-center rounded p-0.5 text-primary hover:bg-primary/8 hover:text-primary transition-colors focus:outline-none"
                               title="Edit amount"
                             >
                               <Pencil className="size-3" />
@@ -2655,7 +2667,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           ) : null}
                         </div>
                       </td>
-                      <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-slate-700 whitespace-pre-line font-medium">{r.duration}</td>
+                      <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-foreground/80 whitespace-pre-line font-medium">{r.duration}</td>
                       <td className="w-[270px] min-w-[270px] px-4 py-3 align-top">
                         <StatusBlock
                           status={r.status}
@@ -2678,33 +2690,19 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       </td>
                       <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top last:text-center last:pr-5">
                         {readOnly ? (
-                          <button
-                            type="button"
-                            onClick={() => setLogsDoc(r)}
-                            className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 hover:border-slate-300 hover:text-blue-600 focus:outline-none"
-                          >
-                            <History className="size-3.5" />
-                            History
-                          </button>
+                          <HistoryButton size="sm" className="w-32" onClick={() => setLogsDoc(r)} />
                         ) : (
                           <div className="flex flex-col gap-1.5">
                             {isAdminRole && fundTab === 'discontinued' ? (
                               <>
-                                <button
-                                  type="button"
-                                  onClick={() => setLogsDoc(r)}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 hover:border-slate-300 hover:text-blue-600 focus:outline-none"
-                                >
-                                  <History className="size-3.5" />
-                                  History
-                                </button>
+                                <HistoryButton size="sm" className="w-32" onClick={() => setLogsDoc(r)} />
                                 <button
                                   type="button"
                                   disabled={actionBusyId === String(r.doc._id) || deleteBusy}
                                   onClick={async () => {
                                     setStatusConfirm({ kind: 'continue', row: r })
                                   }}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-emerald-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-success/10 px-3 text-xs font-semibold text-success transition-all hover:bg-success/15 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                                 >
                                   <CheckCircle2 className="size-3.5" />
                                   Continue
@@ -2713,7 +2711,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                   type="button"
                                   disabled={actionBusyId === String(r.doc._id) || deleteBusy}
                                   onClick={() => setDeleteConfirm(r)}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-red-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-destructive px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-destructive/90 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                   <Trash2 className="size-3.5" />
                                   Delete
@@ -2723,20 +2721,13 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                             {isAdminRole && fundTab === 'discontinued' ? null : r.status.phase === 'completed' ? (
                               <>
-                                <button
-                                  type="button"
-                                  onClick={() => setLogsDoc(r)}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 hover:border-slate-300 hover:text-blue-600 focus:outline-none"
-                                >
-                                  <History className="size-3.5" />
-                                  History
-                                </button>
+                                <HistoryButton size="sm" className="w-32" onClick={() => setLogsDoc(r)} />
                                 {isAdminRole ? (
                                   <button
                                     type="button"
                                     disabled={actionBusyId === String(r.doc._id) || deleteBusy}
                                     onClick={() => setDeleteConfirm(r)}
-                                    className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-red-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-destructive px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-destructive/90 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                                   >
                                     <Trash2 className="size-3.5" />
                                     Delete
@@ -2749,19 +2740,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                   type="button"
                                   disabled={actionBusyId === String(r.doc._id)}
                                   onClick={() => setPrintRow(r)}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-blue-700 focus:outline-none disabled:opacity-60"
+                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-primary/90 focus:outline-none disabled:opacity-60"
                                 >
                                   <Printer className="size-3.5" />
                                   Print
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setLogsDoc(r)}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-50 hover:border-slate-300 hover:text-blue-600 focus:outline-none"
-                                >
-                                  <History className="size-3.5" />
-                                  History
-                                </button>
+                                <HistoryButton size="sm" className="w-32" onClick={() => setLogsDoc(r)} />
                                 {isAdminRole ? (
                                   <button
                                     type="button"
@@ -2771,9 +2755,9 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       setReturnToApprovalsConfirm(r)
                                       setReturnToApprovalsRemarks(String(r.doc.returnToApprovalsReason || ''))
                                     }}
-                                    className={`inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold shadow-xs transition-all focus:outline-none ${r.doc.returnToApprovalsRequested
-                                      ? 'bg-amber-600 text-white ring-2 ring-amber-400 ring-offset-1 hover:bg-amber-700 animate-pulse cursor-pointer'
-                                      : 'border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                                    className={`inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold shadow-xs transition-all focus:outline-none ${r.doc.returnToApprovalsRequested
+                                      ? 'bg-warning/10 text-warning ring-2 ring-warning/30 ring-offset-1 hover:bg-warning/15 animate-pulse cursor-pointer ring-1 ring-inset ring-warning/25'
+                                      : 'border border-border bg-muted text-muted-foreground/75 cursor-not-allowed opacity-60'
                                       }`}
                                     title={
                                       r.doc.returnToApprovalsRequested
@@ -2803,7 +2787,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       setActionBusyId(null)
                                     }
                                   }}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-emerald-700 focus:outline-none disabled:opacity-60"
+                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-success/10 px-3 text-xs font-semibold text-success transition-all hover:bg-success/15 focus:outline-none disabled:opacity-60 ring-1 ring-inset ring-success/25"
                                 >
                                   <CheckCircle2 className="size-3.5" />
                                   Completed
@@ -2814,7 +2798,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                   onClick={async () => {
                                     setStatusConfirm({ kind: 'discontinue', row: r })
                                   }}
-                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-rose-700 focus:outline-none disabled:opacity-60"
+                                  className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-destructive px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-destructive/90 focus:outline-none disabled:opacity-60"
                                 >
                                   <LogOut className="size-3.5 rotate-180" />
                                   Discontinue
@@ -2824,7 +2808,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                     type="button"
                                     disabled={actionBusyId === String(r.doc._id) || deleteBusy}
                                     onClick={() => setDeleteConfirm(r)}
-                                    className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-red-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="inline-flex h-7 w-32 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-destructive px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-destructive/90 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                                   >
                                     <Trash2 className="size-3.5" />
                                     Delete
@@ -2841,7 +2825,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                 {visible.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={11}>
+                    <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={11}>
                       No results.
                     </td>
                   </tr>
@@ -2865,10 +2849,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             }
           }}
         >
-          <div className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <div className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">
+                <div className="truncate text-sm font-semibold text-foreground">
                   {preview.type} Preview - {preview.row.trackingNo}
                 </div>
               </div>
@@ -2876,7 +2860,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                 <button
                   type="button"
                   onClick={() => openEditPreview(preview)}
-                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   title="Edit PR/OBR fields"
                 >
                   <Pencil className="size-4" />
@@ -2888,7 +2872,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       type="button"
                       onClick={() => setPrActivePage((p) => Math.max(0, p - 1))}
                       disabled={prActivePage === 0}
-                      className="rounded border border-slate-200 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50 disabled:opacity-50"
                     >
                       Prev
                     </button>
@@ -2896,7 +2880,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     <button
                       type="button"
                       onClick={() => setPrActivePage((p) => p + 1)}
-                      className="rounded border border-slate-200 bg-white px-2 py-1 text-xs hover:bg-slate-50"
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50"
                     >
                       Next
                     </button>
@@ -2908,7 +2892,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     type="button"
                     onClick={() => capturePrPreviewToPdf(preview.row)}
                     disabled={prPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {prPdfBusy ? '...' : <Download className="size-4" />}
@@ -2920,7 +2904,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     type="button"
                     onClick={() => captureObrPreviewToPdf(preview.row)}
                     disabled={obrPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {obrPdfBusy ? '...' : <Download className="size-4" />}
@@ -2932,7 +2916,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     type="button"
                     onClick={() => captureDvPreviewToPdf(preview.row)}
                     disabled={dvPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {dvPdfBusy ? '...' : <Download className="size-4" />}
@@ -2944,7 +2928,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     type="button"
                     onClick={() => capturePoPreviewToPdf(preview.row)}
                     disabled={poPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {poPdfBusy ? '...' : <Download className="size-4" />}
@@ -2953,7 +2937,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto bg-slate-50 p-4">
+            <div className="flex-1 overflow-auto bg-muted/50 p-4">
               {preview.type === 'PR' ? (
                 <div
                   ref={prCaptureRef}
@@ -3206,16 +3190,16 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             if (e.currentTarget === e.target) closeEditPreview()
           }}
         >
-          <div className="mt-10 flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <div className="mt-10 flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-base font-semibold text-slate-900">Edit {preview.type} Fields</div>
-                <div className="truncate text-xs text-slate-600">{preview.row.trackingNo}</div>
+                <div className="truncate text-base font-semibold text-foreground">Edit {preview.type} Fields</div>
+                <div className="truncate text-xs text-muted-foreground">{preview.row.trackingNo}</div>
               </div>
               <button
                 type="button"
                 onClick={closeEditPreview}
-                className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground/80 shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 title="Close"
               >
                 ✕
@@ -3223,80 +3207,80 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-4">
-              {editPreviewError ? <div className="mb-4 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{editPreviewError}</div> : null}
+              {editPreviewError ? <div className="mb-4 rounded-md bg-destructive/8 px-3 py-2 text-sm text-destructive">{editPreviewError}</div> : null}
 
               {preview.type === 'PR' ? (
                 <div className="space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="prDepartment">Department</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="prDepartment">Department</label>
                       <input
                         id="prDepartment"
                         value={editPreviewDraft.department}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, department: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="prSection">Section</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="prSection">Section</label>
                       <input
                         id="prSection"
                         value={editPreviewDraft.section}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, section: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="prNo">PR No</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="prNo">PR No</label>
                       <input
                         id="prNo"
                         value={editPreviewDraft.prNo}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, prNo: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter PR No"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="prDate">Date</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="prDate">Date</label>
                       <input
                         id="prDate"
                         value={editPreviewDraft.prDate}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, prDate: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="e.g. 03/19/2026"
                       />
                     </div>
 
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="prFpp">FPP</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="prFpp">FPP</label>
                       <input
                         id="prFpp"
                         value={editPreviewDraft.fpp}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, fpp: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-700">Items</div>
-                    <div className="overflow-x-auto rounded-md border border-slate-200">
-                      <table className="w-full min-w-[720px] border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                        <thead className="bg-blue-600 text-white">
+                    <div className="text-xs font-semibold text-foreground/80">Items</div>
+                    <div className="overflow-x-auto rounded-md border border-border">
+                      <table className="data-table w-full min-w-[720px] border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                        <thead className="bg-muted/60 text-muted-foreground">
                           <tr className="text-left text-[11px] font-semibold text-white">
-                            <th className="border-b border-blue-700 px-2 py-2">Unit</th>
-                            <th className="border-b border-blue-700 px-2 py-2">Description</th>
-                            <th className="border-b border-blue-700 px-2 py-2">Qty</th>
-                            <th className="border-b border-blue-700 px-2 py-2">Unit Cost</th>
-                            <th className="border-b border-blue-700 px-2 py-2">Total Cost</th>
-                            <th className="border-b border-blue-700 px-2 py-2" />
+                            <th className="border-b border-border px-2 py-2">Unit</th>
+                            <th className="border-b border-border px-2 py-2">Description</th>
+                            <th className="border-b border-border px-2 py-2">Qty</th>
+                            <th className="border-b border-border px-2 py-2">Unit Cost</th>
+                            <th className="border-b border-border px-2 py-2">Total Cost</th>
+                            <th className="border-b border-border px-2 py-2" />
                           </tr>
                         </thead>
                         <tbody>
                           {(editPreviewDraft.prItems || []).map((it, idx) => (
                             <tr key={idx} className="text-sm">
-                              <td className="border-b border-slate-200 px-2 py-1 align-top">
+                              <td className="border-b border-border px-2 py-1 align-top">
                                 <input
                                   value={String(it?.unit || '')}
                                   onChange={(e) =>
@@ -3307,10 +3291,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       return { ...p, prItems: next }
                                     })
                                   }
-                                  className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                  className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                                 />
                               </td>
-                              <td className="border-b border-slate-200 px-2 py-1 align-top">
+                              <td className="border-b border-border px-2 py-1 align-top">
                                 <input
                                   value={String(it?.description || '')}
                                   onChange={(e) =>
@@ -3321,10 +3305,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       return { ...p, prItems: next }
                                     })
                                   }
-                                  className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                  className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                                 />
                               </td>
-                              <td className="border-b border-slate-200 px-2 py-1 align-top">
+                              <td className="border-b border-border px-2 py-1 align-top">
                                 <input
                                   value={String(it?.quantity || '')}
                                   onChange={(e) =>
@@ -3335,10 +3319,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       return { ...p, prItems: next }
                                     })
                                   }
-                                  className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                  className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                                 />
                               </td>
-                              <td className="border-b border-slate-200 px-2 py-1 align-top">
+                              <td className="border-b border-border px-2 py-1 align-top">
                                 <input
                                   value={String(it?.unitCost || '')}
                                   onChange={(e) =>
@@ -3349,10 +3333,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       return { ...p, prItems: next }
                                     })
                                   }
-                                  className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                  className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                                 />
                               </td>
-                              <td className="border-b border-slate-200 px-2 py-1 align-top">
+                              <td className="border-b border-border px-2 py-1 align-top">
                                 <input
                                   value={String(it?.totalCost || '')}
                                   onChange={(e) =>
@@ -3363,10 +3347,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       return { ...p, prItems: next }
                                     })
                                   }
-                                  className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                  className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                                 />
                               </td>
-                              <td className="border-b border-slate-200 px-2 py-1 align-top">
+                              <td className="border-b border-border px-2 py-1 align-top">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -3377,7 +3361,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                       return { ...p, prItems: next }
                                     })
                                   }
-                                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                  className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-2 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
                                   title="Remove row"
                                 >
                                   ✕
@@ -3396,80 +3380,80 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           return { ...p, prItems: [...(p.prItems || []), { unit: '', description: '', quantity: '', unitCost: '', totalCost: '' }] }
                         })
                       }
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
                     >
                       Add Row
                     </button>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="prPurpose">Purpose</label>
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="prPurpose">Purpose</label>
                     <textarea
                       id="prPurpose"
                       value={editPreviewDraft.purpose}
                       onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, purpose: e.target.value } : p))}
-                      className="min-h-20 w-full resize-y rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="min-h-20 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     />
                   </div>
 
-                  <div className="border-t border-slate-200 pt-4">
-                    <div className="mb-3 text-sm font-bold text-slate-800 uppercase tracking-wide">Signatories</div>
+                  <div className="border-t border-border pt-4">
+                    <div className="mb-3 text-sm font-semibold text-foreground uppercase tracking-wide">Signatories</div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="requestedByName">Requested By (Name)</label>
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="requestedByName">Requested By (Name)</label>
                         <input
                           id="requestedByName"
                           value={editPreviewDraft.requestedByName}
                           onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, requestedByName: e.target.value } : p))}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="requestedByDesignation">Requested By (Designation)</label>
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="requestedByDesignation">Requested By (Designation)</label>
                         <input
                           id="requestedByDesignation"
                           value={editPreviewDraft.requestedByDesignation}
                           onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, requestedByDesignation: e.target.value } : p))}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         />
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="cashAvailabilityName">Cash Availability (Name)</label>
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="cashAvailabilityName">Cash Availability (Name)</label>
                         <input
                           id="cashAvailabilityName"
                           value={editPreviewDraft.cashAvailabilityName}
                           onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, cashAvailabilityName: e.target.value } : p))}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="cashAvailabilityDesignation">Cash Availability (Designation)</label>
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="cashAvailabilityDesignation">Cash Availability (Designation)</label>
                         <input
                           id="cashAvailabilityDesignation"
                           value={editPreviewDraft.cashAvailabilityDesignation}
                           onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, cashAvailabilityDesignation: e.target.value } : p))}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         />
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="approvedByName">Approved By (Name)</label>
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="approvedByName">Approved By (Name)</label>
                         <input
                           id="approvedByName"
                           value={editPreviewDraft.approvedByName}
                           onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, approvedByName: e.target.value } : p))}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="approvedByDesignation">Approved By (Designation)</label>
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="approvedByDesignation">Approved By (Designation)</label>
                         <input
                           id="approvedByDesignation"
                           value={editPreviewDraft.approvedByDesignation}
                           onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, approvedByDesignation: e.target.value } : p))}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         />
                       </div>
                     </div>
@@ -3479,16 +3463,16 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                 <div className="space-y-4">
                   {/* OBR No */}
                   <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="obrNo">OBR No</label>
-                    <div className="flex overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
-                      <div className="flex items-center border-r border-slate-200 bg-slate-100 px-3 text-sm font-bold text-slate-700">
+                    <label className="text-sm font-semibold text-foreground/80" htmlFor="obrNo">OBR No</label>
+                    <div className="flex overflow-hidden rounded-md border border-border bg-card shadow-sm">
+                      <div className="flex items-center border-r border-border bg-muted px-3 text-sm font-semibold text-foreground/80">
                         NO.
                       </div>
                       <input
                         id="obrNo"
                         value={editPreviewDraft.obrNo}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, obrNo: e.target.value } : p))}
-                        className="h-10 w-full bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="e.g. 100-26-"
                       />
                     </div>
@@ -3496,23 +3480,23 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                   {/* Responsibility Center */}
                   <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="responsibilityCenter">Responsibility Center</label>
+                    <label className="text-sm font-semibold text-foreground/80" htmlFor="responsibilityCenter">Responsibility Center</label>
                     <input
                       id="responsibilityCenter"
                       value={editPreviewDraft.responsibilityCenter}
                       onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, responsibilityCenter: e.target.value } : p))}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     />
                   </div>
 
                   {/* Particulars */}
                   <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="obrParticulars">Particulars</label>
+                    <label className="text-sm font-semibold text-foreground/80" htmlFor="obrParticulars">Particulars</label>
                     <textarea
                       id="obrParticulars"
                       value={editPreviewDraft.obrParticulars}
                       onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, obrParticulars: e.target.value } : p))}
-                      className="min-h-32 w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="min-h-32 w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/75 focus:border-info focus:outline-none focus:ring-1 focus:ring-info/30"
                       placeholder="Enter particulars..."
                       style={{ minHeight: '128px' }}
                     />
@@ -3521,22 +3505,22 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                   {/* FPP and Account Code side by side */}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="text-sm font-semibold text-slate-700" htmlFor="fpp">FPP</label>
+                      <label className="text-sm font-semibold text-foreground/80" htmlFor="fpp">FPP</label>
                       <textarea
                         id="fpp"
                         value={editPreviewDraft.fpp}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, fpp: e.target.value } : p))}
-                        className="min-h-24 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="min-h-24 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="One per line"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-sm font-semibold text-slate-700" htmlFor="accountCode">Account Code</label>
+                      <label className="text-sm font-semibold text-foreground/80" htmlFor="accountCode">Account Code</label>
                       <textarea
                         id="accountCode"
                         value={editPreviewDraft.accountCode}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, accountCode: e.target.value } : p))}
-                        className="min-h-24 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="min-h-24 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="One per line"
                       />
                     </div>
@@ -3544,40 +3528,40 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                   {/* Amount */}
                   <div className="space-y-1">
-                    <label className="text-sm font-semibold text-slate-700" htmlFor="amount">Amount</label>
+                    <label className="text-sm font-semibold text-foreground/80" htmlFor="amount">Amount</label>
                     <textarea
                       id="amount"
                       value={editPreviewDraft.amount}
                       onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, amount: e.target.value } : p))}
-                      className="min-h-20 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="min-h-20 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       placeholder="One per line; TOTAL will be computed"
                     />
                   </div>
 
                   {/* Section: Signatories */}
-                  <div className="border-t border-slate-200 pt-4">
-                    <div className="mb-3 text-sm font-bold text-slate-800 uppercase tracking-wide">Signatories</div>
+                  <div className="border-t border-border pt-4">
+                    <div className="mb-3 text-sm font-semibold text-foreground uppercase tracking-wide">Signatories</div>
 
                     {/* Department Head */}
                     <div className="mb-3">
-                      <div className="mb-2 text-xs font-semibold text-slate-500">Department Head (Certified A)</div>
+                      <div className="mb-2 text-xs font-semibold text-muted-foreground">Department Head (Certified A)</div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
-                          <label className="text-xs text-slate-600" htmlFor="certifiedAName">Name</label>
+                          <label className="text-xs text-muted-foreground" htmlFor="certifiedAName">Name</label>
                           <input
                             id="certifiedAName"
                             value={editPreviewDraft.certifiedAName}
                             onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, certifiedAName: e.target.value } : p))}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-xs text-slate-600" htmlFor="certifiedAPosition">Position</label>
+                          <label className="text-xs text-muted-foreground" htmlFor="certifiedAPosition">Position</label>
                           <input
                             id="certifiedAPosition"
                             value={editPreviewDraft.certifiedAPosition}
                             onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, certifiedAPosition: e.target.value } : p))}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           />
                         </div>
                       </div>
@@ -3585,24 +3569,24 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                     {/* Provincial Budget Officer (Eduardo) */}
                     <div className="mb-3">
-                      <div className="mb-2 text-xs font-semibold text-slate-500">Provincial Budget Officer (Certified B)</div>
+                      <div className="mb-2 text-xs font-semibold text-muted-foreground">Provincial Budget Officer (Certified B)</div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
-                          <label className="text-xs text-slate-600" htmlFor="certifiedBName">Name</label>
+                          <label className="text-xs text-muted-foreground" htmlFor="certifiedBName">Name</label>
                           <input
                             id="certifiedBName"
                             value={editPreviewDraft.certifiedBName}
                             onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, certifiedBName: e.target.value } : p))}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-xs text-slate-600" htmlFor="certifiedBPosition">Position</label>
+                          <label className="text-xs text-muted-foreground" htmlFor="certifiedBPosition">Position</label>
                           <input
                             id="certifiedBPosition"
                             value={editPreviewDraft.certifiedBPosition}
                             onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, certifiedBPosition: e.target.value } : p))}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           />
                         </div>
                       </div>
@@ -3610,12 +3594,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
                     {/* Prepared By */}
                     <div className="space-y-1">
-                      <label className="text-sm font-semibold text-slate-700" htmlFor="preparedByName">Prepared By</label>
+                      <label className="text-sm font-semibold text-foreground/80" htmlFor="preparedByName">Prepared By</label>
                       <input
                         id="preparedByName"
                         value={editPreviewDraft.preparedByName}
                         onChange={(e) => setEditPreviewDraft((p) => (p ? { ...p, preparedByName: e.target.value } : p))}
-                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                   </div>
@@ -3623,11 +3607,11 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={closeEditPreview}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
               >
                 Cancel
               </button>
@@ -3758,7 +3742,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     setEditPreviewBusy(false)
                   }
                 }}
-                className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
               >
                 Save
               </button>
@@ -3778,23 +3762,23 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-6">
-              <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">Delete last history row?</div>
-                    <div className="truncate text-xs text-slate-600">{logsDoc.trackingNo}</div>
+                    <div className="truncate text-base font-semibold text-foreground">Delete last history row?</div>
+                    <div className="truncate text-xs text-muted-foreground">{logsDoc.trackingNo}</div>
                   </div>
                 </div>
 
-                <div className="px-4 py-4 text-sm text-slate-700">
+                <div className="px-4 py-4 text-sm text-foreground/80">
                   This will delete only the most recent history entry. Deletion must start from the last row.
                 </div>
 
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                   <button
                     type="button"
                     onClick={() => setDeleteLogConfirmOpen(false)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   >
                     Cancel
                   </button>
@@ -3817,7 +3801,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         setActionBusyId(null)
                       }
                     }}
-                    className="inline-flex h-9 items-center justify-center rounded bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex h-9 items-center justify-center rounded bg-destructive px-4 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Delete
                   </button>
@@ -3830,29 +3814,29 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
       {logsDoc ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
             if (e.currentTarget === e.target) closeLogs()
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
             {/* Modal header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <History className="size-4 text-emerald-600" />
-                  <h3 className="truncate text-base font-bold text-slate-900">Transaction History</h3>
+                  <History className="size-4 text-success" />
+                  <h3 className="truncate text-base font-semibold text-foreground">Transaction History</h3>
                 </div>
-                <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                  Tracking No: <span className="text-slate-900">{logsDoc.trackingNo}</span> — <span className="text-slate-700">{logsDoc.officeRequestor}</span>
+                <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                  Tracking No: <span className="text-foreground">{logsDoc.trackingNo}</span> — <span className="text-foreground/80">{logsDoc.officeRequestor}</span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeLogs}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
                 aria-label="Close"
               >
                 <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3864,18 +3848,18 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             {/* Modal body */}
             <div className="flex-1 overflow-auto p-6">
               {/* Overview card */}
-              <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50/50 p-6 shadow-sm">
+              <div className="mb-6 rounded-lg border border-border bg-muted/50 p-6 shadow-sm">
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <div className="space-y-4">
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Purpose</div>
-                      <div className="mt-1 text-sm font-bold text-slate-900 leading-relaxed uppercase">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">Purpose</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground leading-relaxed uppercase">
                         {String(logsDoc.doc.purpose || '-')}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Supplier</div>
-                      <div className="mt-0.5 text-sm font-bold text-emerald-700 uppercase">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">Supplier</div>
+                      <div className="mt-0.5 text-sm font-semibold text-success uppercase">
                         {String(logsDoc.doc.supplier || '-')}
                       </div>
                     </div>
@@ -3884,23 +3868,23 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fund</div>
-                        <div className="mt-0.5 text-xs font-bold text-slate-700">{String(logsDoc.doc.fund || '-')}</div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">Fund</div>
+                        <div className="mt-0.5 text-xs font-semibold text-foreground/80">{String(logsDoc.doc.fund || '-')}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Amount</div>
-                        <div className="mt-0.5 text-sm font-black text-slate-900">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">Amount</div>
+                        <div className="mt-0.5 text-sm font-semibold text-foreground">
                           {(() => {
                             const cleaned = String(logsDoc.doc.amount || '').replace(/[^0-9.,-]/g, '').trim()
-                            return cleaned ? `₱ ${cleaned}` : '-'
+                            return cleaned ? `₱\u00A0${cleaned}` : '-'
                           })()}
                         </div>
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Location</div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">Current Location</div>
                       <div className="mt-1">
-                        <span className="inline-flex rounded bg-sky-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                        <span className="inline-flex rounded bg-info/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-info ring-1 ring-inset ring-info/25">
                           {inferCurrentLocation(String(logsDoc.doc.status || ''), String(logsDoc.doc.office || ''), logsDoc.doc.logs)}
                         </span>
                       </div>
@@ -3911,16 +3895,16 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <div className="text-lg font-semibold text-slate-900">
+                  <div className="text-lg font-semibold text-foreground">
                     {historyTab === 'transactions' ? 'Transaction Logs' : historyTab === 'subdocuments' ? 'Sub-Document Transactions' : 'Pre-Validation'}
                   </div>
-                  <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
+                  <div className="inline-flex rounded-md border border-border bg-card p-0.5">
                     <button
                       type="button"
                       onClick={() => setHistoryTab('transactions')}
                       className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === 'transactions'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-transparent text-slate-700 hover:bg-slate-100'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-transparent text-foreground/80 hover:bg-muted'
                         }`}
                     >
                       Transactions
@@ -3930,8 +3914,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         type="button"
                         onClick={() => setHistoryTab('subdocuments')}
                         className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === 'subdocuments'
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-transparent text-slate-700 hover:bg-slate-100'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-transparent text-foreground/80 hover:bg-muted'
                           }`}
                       >
                         Sub-Documents
@@ -3941,8 +3925,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       type="button"
                       onClick={() => setHistoryTab('prevalidation')}
                       className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === 'prevalidation'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-transparent text-slate-700 hover:bg-slate-100'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-transparent text-foreground/80 hover:bg-muted'
                         }`}
                     >
                       Pre-Validation
@@ -3955,35 +3939,35 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     {Array.isArray((logsDoc.doc as any)?.subDocuments) && (logsDoc.doc as any)?.subDocuments.map((sub: any, sIdx: number) => {
                       const subLogs = Array.isArray(sub.logs) ? [...sub.logs].reverse() : []
                       return (
-                        <div key={sIdx} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                          <div className="bg-slate-100 px-4 py-3 border-b border-slate-200">
-                            <div className="font-semibold text-slate-800 text-sm">Tracking #: {sub.trackingNo}</div>
-                            <div className="text-xs text-slate-600 mt-1">
+                        <div key={sIdx} className="overflow-hidden rounded-lg border border-border bg-card">
+                          <div className="bg-muted px-4 py-3 border-b border-border">
+                            <div className="font-semibold text-foreground text-sm">Tracking #: {sub.trackingNo}</div>
+                            <div className="text-xs text-muted-foreground mt-1">
                               <span className="font-medium">Amount:</span> ₱ {sub.amount ? String(sub.amount).replace(/[^0-9.,-]/g, '').trim() : '-'}
                             </div>
-                            <div className="text-xs text-slate-600 mt-0.5">
+                            <div className="text-xs text-muted-foreground mt-0.5">
                               <span className="font-medium">Supplier:</span> {sub.supplier || '-'}
                             </div>
-                            <div className="text-xs text-slate-600 mt-0.5">
+                            <div className="text-xs text-muted-foreground mt-0.5">
                               <span className="font-medium">Purpose:</span> {sub.purpose || '-'}
                             </div>
                           </div>
-                          <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                            <thead className="bg-blue-600 text-white">
-                              <tr className="border-b border-blue-700">
-                                <th className="px-3 py-2 text-xs font-semibold text-white">Date</th>
-                                <th className="px-3 py-2 text-xs font-semibold text-white">Processed By</th>
-                                <th className="px-3 py-2 text-xs font-semibold text-white">Action</th>
-                                <th className="px-3 py-2 text-xs font-semibold text-white">Remarks</th>
+                          <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                            <thead className="bg-muted/60 text-muted-foreground">
+                              <tr className="border-b">
+                                <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Date</th>
+                                <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Processed By</th>
+                                <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Action</th>
+                                <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Remarks</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200">
+                            <tbody className="divide-y divide-border">
                               {subLogs.length > 0 ? subLogs.map((l: any, i: number) => {
                                 const date = formatLogDate(l.createdAt)
                                 const processedBy = String(l.byUser || l.byOffice || '-')
                                 const { action, remarks } = splitActionAndRemarks(String(l.label || ''), l.byOffice)
                                 return (
-                                  <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                  <tr key={i} className={i % 2 === 0 ? 'bg-card' : 'bg-muted/50'}>
                                     <td className="px-3 py-2 text-xs">{date}</td>
                                     <td className="px-3 py-2 text-xs whitespace-pre-line">{processedBy}</td>
                                     <td className="px-3 py-2 text-xs font-medium">{action}</td>
@@ -3992,7 +3976,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 )
                               }) : (
                                 <tr>
-                                  <td className="px-3 py-4 text-center text-xs text-slate-500" colSpan={4}>No logs found</td>
+                                  <td className="px-3 py-4 text-center text-xs text-muted-foreground" colSpan={4}>No logs found</td>
                                 </tr>
                               )}
                             </tbody>
@@ -4002,19 +3986,19 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     })}
                   </div>
                 ) : (
-                  <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
-                    <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                      <thead className="bg-blue-600 text-white">
-                        <tr className="border-b border-blue-700">
-                          <th className="px-3 py-2 text-xs font-semibold text-white">Date</th>
-                          <th className="px-3 py-2 text-xs font-semibold text-white">Processed By</th>
-                          <th className="px-3 py-2 text-xs font-semibold text-white">Action</th>
-                          <th className="px-3 py-2 text-xs font-semibold text-white">Remarks</th>
-                          <th className="px-3 py-2 text-xs font-semibold text-white">Days</th>
-                          <th className="px-3 py-2 text-xs font-semibold text-white">Duration</th>
+                  <div className="mt-3 overflow-hidden rounded-lg border border-border">
+                    <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                      <thead className="bg-muted/60 text-muted-foreground">
+                        <tr className="border-b">
+                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Date</th>
+                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Processed By</th>
+                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Action</th>
+                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Remarks</th>
+                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Days</th>
+                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Duration</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200">
+                      <tbody className="divide-y divide-border">
                         {(() => {
                           const logs = Array.isArray(logsDoc.doc.logs) ? [...logsDoc.doc.logs] : []
                           const sorted = logs
@@ -4163,7 +4147,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           if (count === 0) {
                             return (
                               <tr>
-                                <td className="px-3 py-6 text-center text-sm text-slate-500" colSpan={6}>
+                                <td className="px-3 py-6 text-center text-sm text-muted-foreground" colSpan={6}>
                                   No logs yet.
                                 </td>
                               </tr>
@@ -4185,10 +4169,10 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 const isCovered = coveredIdx.has(idx)
 
                                 return (
-                                  <tr key={`${l.createdAt}-${idx}`} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                    <td className="px-3 py-2 text-xs text-slate-700">{formatLogDate(l.createdAt)}</td>
-                                    <td className="px-3 py-2 text-xs text-slate-700 whitespace-pre-line">{processedBy}</td>
-                                    <td className="px-3 py-2 text-xs text-slate-700">
+                                  <tr key={`${l.createdAt}-${idx}`} className={idx % 2 === 0 ? 'bg-card' : 'bg-muted/50'}>
+                                    <td className="px-3 py-2 text-xs text-foreground/80">{formatLogDate(l.createdAt)}</td>
+                                    <td className="px-3 py-2 text-xs text-foreground/80 whitespace-pre-line">{processedBy}</td>
+                                    <td className="px-3 py-2 text-xs text-foreground/80">
                                       <div className="flex items-center justify-between gap-2">
                                         <span className="min-w-0">{action}</span>
                                         {allowDeleteThisLog ? (
@@ -4196,32 +4180,32 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                             type="button"
                                             disabled={actionBusyId === String(logsDoc.doc._id)}
                                             onClick={() => setDeleteLogConfirmOpen(true)}
-                                            className="inline-flex h-6 items-center justify-center rounded bg-rose-600 px-2 text-[10px] font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                            className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60 disabled:pointer-events-none"
                                           >
                                             Delete
                                           </button>
                                         ) : null}
                                       </div>
                                     </td>
-                                    <td className="px-3 py-2 text-xs text-slate-700">{remarks}</td>
+                                    <td className="px-3 py-2 text-xs text-foreground/80">{remarks}</td>
                                     {isCovered ? null : span ? (
-                                      <td className="px-3 py-2 text-xs text-slate-700" rowSpan={span.rowSpan}>
+                                      <td className="px-3 py-2 text-xs text-foreground/80" rowSpan={span.rowSpan}>
                                         {formatDays(span.durationMs)}
                                       </td>
                                     ) : (
-                                      <td className="px-3 py-2 text-xs text-slate-700">-</td>
+                                      <td className="px-3 py-2 text-xs text-foreground/80">-</td>
                                     )}
                                     {isCovered ? null : span ? (
-                                      <td className="px-3 py-2 text-xs text-slate-700" rowSpan={span.rowSpan}>
+                                      <td className="px-3 py-2 text-xs text-foreground/80" rowSpan={span.rowSpan}>
                                         {formatDuration(span.durationMs)}
                                       </td>
                                     ) : (
-                                      <td className="px-3 py-2 text-xs text-slate-700">-</td>
+                                      <td className="px-3 py-2 text-xs text-foreground/80">-</td>
                                     )}
                                   </tr>
                                 )
                               })}
-                              <tr className="bg-emerald-600">
+                              <tr className="bg-success">
                                 <td className="px-3 py-3 text-right text-sm font-semibold text-white" colSpan={5}>
                                   Total Duration
                                 </td>
@@ -4242,31 +4226,31 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
       {commentDoc ? (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
             if (e.currentTarget === e.target) closeComment()
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
             {/* Modal header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <div className="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-info/8 text-info">
                     <History className="size-4" />
                   </div>
-                  <h3 className="truncate text-base font-bold text-slate-900">Add Remark</h3>
+                  <h3 className="truncate text-base font-semibold text-foreground">Add Remark</h3>
                 </div>
-                <div className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Tracking No: <span className="text-slate-600 font-medium">{commentDoc.trackingNo}</span>
+                <div className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                  Tracking No: <span className="text-muted-foreground font-medium">{commentDoc.trackingNo}</span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeComment}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
                 aria-label="Close"
               >
                 <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -4278,28 +4262,28 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
             {/* Modal body */}
             <div className="flex-1 space-y-4 overflow-auto p-6">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="comment-text">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" htmlFor="comment-text">
                   Your Remark
                 </label>
                 <textarea
                   id="comment-text"
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
-                  className="min-h-32 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-emerald-500/50 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-500/10"
+                  className="min-h-32 w-full rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/75 transition focus:border-success/50 focus:bg-card focus:outline-none focus:ring-4 focus:ring-success/10"
                   placeholder="Enter any additional notes or details here..."
                 />
-                <p className="text-[10px] text-slate-400 italic font-medium leading-relaxed">
+                <p className="text-[10px] text-muted-foreground/75 italic font-medium leading-relaxed">
                   This remark will be added to the transaction history for tracking purposes.
                 </p>
               </div>
             </div>
 
             {/* Modal footer */}
-            <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
+            <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/60 px-6 py-4">
               <button
                 type="button"
                 onClick={closeComment}
-                className="inline-flex h-10 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-slate-600 shadow-sm border border-slate-200 ring-1 ring-slate-200/50 transition hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98]"
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-card px-5 text-sm font-semibold text-muted-foreground shadow-sm border border-border ring-1 ring-border/50 transition hover:bg-muted/50 hover:text-foreground active:scale-[0.98]"
               >
                 Cancel
               </button>
@@ -4322,7 +4306,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     setActionBusyId(null)
                   }
                 }}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-500/30 transition hover:bg-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-success/10 px-6 text-sm font-semibold text-success transition hover:bg-success/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
               >
                 {actionBusyId === String(commentDoc.doc._id) ? (
                   <svg className="h-4 w-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
@@ -4352,11 +4336,11 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit Supplier</div>
-                      <div className="truncate text-xs text-slate-600">{editSupplierRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit Supplier</div>
+                      <div className="truncate text-xs text-muted-foreground">{editSupplierRow.trackingNo}</div>
                     </div>
                   </div>
 
@@ -4364,20 +4348,20 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     {Array.isArray(editSupplierRow.doc?.subDocuments) && editSupplierRow.doc.subDocuments.length > 0 ? (
                       <>
                         <div className="space-y-1">
-                          <label className="text-xs font-semibold text-slate-700" htmlFor="supplier-main">
+                          <label className="text-xs font-semibold text-foreground/80" htmlFor="supplier-main">
                             1. Main Document Supplier
                           </label>
                           <input
                             id="supplier-main"
                             value={editSupplierValue}
                             onChange={(e) => setEditSupplierValue(e.target.value)}
-                            className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                             placeholder="Enter main document supplier"
                           />
                         </div>
                         {editSupplierRow.doc.subDocuments.map((s: any, idx: number) => (
                           <div key={idx} className="space-y-1">
-                            <label className="text-xs font-semibold text-slate-700" htmlFor={`supplier-sub-${idx}`}>
+                            <label className="text-xs font-semibold text-foreground/80" htmlFor={`supplier-sub-${idx}`}>
                               {idx + 2}. Sub-Document #{idx + 1} Supplier ({s?.trackingNo || `Item ${idx + 2}`})
                             </label>
                             <input
@@ -4391,7 +4375,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                   return copy
                                 })
                               }}
-                              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                              className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                               placeholder={`Enter supplier for Sub-Document #${idx + 1}`}
                             />
                           </div>
@@ -4399,21 +4383,21 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       </>
                     ) : (
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-700" htmlFor="supplier">
+                        <label className="text-xs font-semibold text-foreground/80" htmlFor="supplier">
                           Supplier
                         </label>
                         <input
                           id="supplier"
                           value={editSupplierValue}
                           onChange={(e) => setEditSupplierValue(e.target.value)}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                          className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                           placeholder="Enter supplier"
                         />
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -4421,7 +4405,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         setEditSupplierValue("")
                         setEditSubDocSuppliers([])
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4453,7 +4437,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           setEditSupplierBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>
@@ -4479,37 +4463,37 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit BAC Notes</div>
-                      <div className="truncate text-xs text-slate-600">{editBacNotesRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit BAC Notes</div>
+                      <div className="truncate text-xs text-muted-foreground">{editBacNotesRow.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="space-y-3 px-4 py-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="bacNotes">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="bacNotes">
                         BAC Notes
                       </label>
                       <textarea
                         id="bacNotes"
                         value={editBacNotesValue}
                         onChange={(e) => setEditBacNotesValue(e.target.value)}
-                        className="min-h-24 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="min-h-24 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter BAC notes"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setEditBacNotesRow(null)
                         setEditBacNotesValue("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4532,7 +4516,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           setEditBacNotesBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>
@@ -4559,42 +4543,42 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit References</div>
-                      <div className="truncate text-xs text-slate-600">{editRefsRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit References</div>
+                      <div className="truncate text-xs text-muted-foreground">{editRefsRow.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="space-y-3 px-4 py-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="prNo">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="prNo">
                         PR No
                       </label>
                       <input
                         id="prNo"
                         value={editPrNoValue}
                         onChange={(e) => setEditPrNoValue(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter PR No"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="obrNo">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="obrNo">
                         OBR No
                       </label>
                       <input
                         id="obrNo"
                         value={editObrNoValue}
                         onChange={(e) => setEditObrNoValue(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter OBR No"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -4602,7 +4586,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         setEditPrNoValue("")
                         setEditObrNoValue("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4627,7 +4611,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           setEditRefsBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>
@@ -4653,24 +4637,24 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit Source of Fund</div>
-                      <div className="truncate text-xs text-slate-600">{editFundRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit Source of Fund</div>
+                      <div className="truncate text-xs text-muted-foreground">{editFundRow.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="space-y-3 px-4 py-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="fund">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="fund">
                         Source of Fund
                       </label>
                       <select
                         id="fund"
                         value={editFundValue}
                         onChange={(e) => setEditFundValue(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       >
                         {[
                           'General Fund',
@@ -4697,14 +4681,14 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setEditFundRow(null)
                         setEditFundValue("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4725,7 +4709,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           setEditFundBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>
@@ -4751,24 +4735,24 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit Office Requestor</div>
-                      <div className="truncate text-xs text-slate-600">{editOfficeRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit Office Requestor</div>
+                      <div className="truncate text-xs text-muted-foreground">{editOfficeRow.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="space-y-3 px-4 py-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="office">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="office">
                         Office (Requestor)
                       </label>
                       <select
                         id="office"
                         value={editOfficeValue}
                         onChange={(e) => setEditOfficeValue(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       >
                         {officeOptions.map((opt) => (
                           <option key={opt} value={opt}>
@@ -4782,14 +4766,14 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setEditOfficeRow(null)
                         setEditOfficeValue("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4810,7 +4794,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           setEditOfficeBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>
@@ -4836,17 +4820,17 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit Amount</div>
-                      <div className="truncate text-xs text-slate-600">{editAmountRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit Amount</div>
+                      <div className="truncate text-xs text-muted-foreground">{editAmountRow.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="space-y-3 px-4 py-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="amount">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="amount">
                         Amount
                       </label>
                       <input
@@ -4854,20 +4838,20 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                         value={editAmountValue}
                         onChange={(e) => setEditAmountValue(formatPesoInput(e.target.value, false))}
                         onBlur={() => setEditAmountValue((prev) => formatPesoInput(prev, true))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter amount"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setEditAmountRow(null)
                         setEditAmountValue("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -4888,7 +4872,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                           setEditAmountBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>

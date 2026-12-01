@@ -1,5 +1,7 @@
-import { Download, History, Pencil, Plus } from "lucide-react"
+import { CircleCheck, Download, History, Pencil, Plus, Route, TriangleAlert, Undo2 } from "lucide-react"
+import HistoryButton from "../../components/HistoryButton"
 import html2canvas from "html2canvas"
+import TrackingQrCode from "../../components/TrackingQrCode"
 import { jsPDF } from "jspdf"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
@@ -94,6 +96,14 @@ function inferCurrentLocation(
   const office = String(officeRaw || "").trim()
   return office ? office.toUpperCase() : "N/A"
 }
+
+/** GSO routing slip categories. A category must be set before GSO can approve a document. */
+const ROUTING_SLIP_OPTIONS = [
+  "IT AND EQUIPMENT",
+  "MEALS AND EVENTS",
+  "GOODS & SERVICES",
+  "REPAIR & MAINTENANCE OF MOTOR VEHICLES AND EQUIPMENT",
+] as const
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -294,15 +304,15 @@ function LogBar({ label, tone }: { label: string; tone: ApprovalRow["logs"][numb
   const className = useMemo(() => {
     switch (tone) {
       case "ok":
-        return "bg-emerald-600 text-white"
+        return "bg-success text-white"
       case "danger":
-        return "bg-rose-500 text-white"
+        return "bg-destructive text-white"
       case "warn":
-        return "bg-amber-400 text-slate-900"
+        return "bg-warning/70 text-foreground"
       case "muted":
-        return "bg-slate-200 text-slate-900"
+        return "bg-muted text-foreground"
       default:
-        return "bg-sky-500 text-white"
+        return "bg-info text-white"
     }
   }, [tone])
 
@@ -370,6 +380,16 @@ export default function ApprovalsPage({
     row: ApprovalRow
   } | null>(null)
   const [isUpdatingRoutingSlip, setIsUpdatingRoutingSlip] = useState(false)
+  const [reviewSuccess, setReviewSuccess] = useState<{
+    action: "approve" | "return"
+    trackingNo: string
+    nextStatus?: string
+    remarks: string
+    routingSlip: string
+    at: number
+    processedBy: string
+    office: string
+  } | null>(null)
 
   const checkDraft = useCallback(() => {
     try {
@@ -414,7 +434,11 @@ export default function ApprovalsPage({
         row.gsoRoutingSlip = newVal
         if (row.doc) row.doc.gsoRoutingSlip = newVal
         const trackNo = confirmRoutingSlipModal.trackingNo || row.trackingNo || ""
-        toast.success(`Routing slip updated for #${trackNo}`)
+        toast.success(
+          newVal
+            ? `The routing slip for Tracking No. ${trackNo} has been successfully set to "${newVal}".`
+            : `The routing slip for Tracking No. ${trackNo} has been successfully cleared.`
+        )
         setConfirmRoutingSlipModal(null)
       }
     } catch {
@@ -603,6 +627,11 @@ export default function ApprovalsPage({
   const actionIsGso = actionOfficeLower.includes('gso') || actionOfficeLower.includes('general services')
   const actionIsBac =
     actionOfficeLower.includes('bac') || actionOfficeLower.includes('bids') || actionOfficeLower.includes('awards')
+
+  // GSO (and admin) set the routing slip; they cannot approve until one is selected.
+  const routingSlipRequiredForApproval = actionIsGso || actionIsAdmin
+  const getRowRoutingSlip = (r: ApprovalRow | null) =>
+    r ? String(routingSlipMap[r.doc._id] ?? r.gsoRoutingSlip ?? "").trim() : ""
 
   const hasPrivilege = (name: string) => {
     const needle = String(name || "").trim().toLowerCase()
@@ -1393,7 +1422,7 @@ export default function ApprovalsPage({
                 const cleaned = String(rawAmt)
                   .replace(/[^0-9.,-]/g, '')
                   .trim()
-                return cleaned ? `₱ ${cleaned}` : ''
+                return cleaned ? `₱\u00A0${cleaned}` : ''
               })(),
               currentStatus: String(item.status || ''),
               status,
@@ -2267,46 +2296,44 @@ export default function ApprovalsPage({
   return (
     <div className="w-full space-y-4">
       {shouldShowHeader ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-inset ring-blue-700/10">
-                The Bunker &bull; Bataan Capitol DTS
-              </span>
-            </div>
-            <div className="mt-1 text-lg font-bold tracking-tight text-slate-900">{title}</div>
-            <div className="text-xs text-slate-500">Official document approvals & workflow queue</div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Official document approvals & workflow queue</p>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {actionIsAdmin && (
               <button
                 type="button"
                 onClick={() => setIsNewRequestModalOpen(true)}
-                className="relative inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-xs transition-all hover:bg-blue-700 hover:shadow-sm focus:outline-none"
+                className="relative inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-primary/90 hover:shadow-sm focus:outline-none"
                 title={hasDraft ? "New Request (Draft available)" : "New Request"}
               >
                 <Plus className="size-3.5" />
                 New Request
                 {hasDraft && (
                   <span
-                    className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white animate-pulse"
+                    className="pointer-events-none absolute -top-2 -right-2 inline-flex items-center rounded-full bg-warning px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide text-warning-foreground shadow-sm ring-2 ring-background"
                     title="Saved Draft Available"
                   >
-                    1
+                    Draft
                   </span>
                 )}
               </button>
             )}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-500" htmlFor="entries">
+              <label className="text-xs font-medium text-muted-foreground" htmlFor="entries">
                 Show
               </label>
               <select
                 id="entries"
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
-                className="h-9 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
               >
                 {[10, 25, 50, 100].map((n) => (
                   <option key={n} value={n}>
@@ -2314,18 +2341,18 @@ export default function ApprovalsPage({
                   </option>
                 ))}
               </select>
-              <span className="text-xs font-medium text-slate-500">entries</span>
+              <span className="text-xs font-medium text-muted-foreground">entries</span>
             </div>
 
             <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-500" htmlFor="search">
+              <label className="sr-only" htmlFor="search">
                 Search:
               </label>
               <input
                 id="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="h-9 w-full min-w-56 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="h-9 w-full min-w-56 rounded-lg border border-border bg-card px-3 text-xs text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                 placeholder="Tracking, requestor, purpose..."
               />
             </div>
@@ -2334,14 +2361,14 @@ export default function ApprovalsPage({
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-500" htmlFor="entries">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="entries">
               Show
             </label>
             <select
               id="entries"
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              className="h-9 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
             >
               {[10, 25, 50, 100].map((n) => (
                 <option key={n} value={n}>
@@ -2349,51 +2376,51 @@ export default function ApprovalsPage({
                 </option>
               ))}
             </select>
-            <span className="text-xs font-medium text-slate-500">entries</span>
+            <span className="text-xs font-medium text-muted-foreground">entries</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-500" htmlFor="search">
+            <label className="sr-only" htmlFor="search">
               Search:
             </label>
             <input
               id="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-full min-w-56 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="h-9 w-full min-w-56 rounded-lg border border-border bg-card px-3 text-xs text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
               placeholder="Tracking, requestor, purpose..."
             />
           </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-sm">
         <div className="overflow-auto">
-          {error ? <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div> : null}
-          {loading ? <div className="p-4 text-center text-sm text-slate-600">Loading documents...</div> : null}
-          <table className="w-full min-w-[1200px] table-auto text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-            <thead className="sticky top-0 z-10 bg-blue-600 text-white [&_th]:text-center">
-              <tr className="border-b border-blue-700">
-                <th className="w-[120px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Timestamp</th>
-                <th className="w-[1%] whitespace-nowrap px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Tracking #</th>
-                <th className="w-[90px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Requestor</th>
-                <th className="w-[90px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">References</th>
-                <th className="w-[110px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Created By</th>
-                <th className="w-[190px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Purpose</th>
-                <th className="w-[140px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Supplier</th>
-                <th className="w-[90px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Attachments</th>
-                <th className="w-[110px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Source of Fund</th>
+          {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
+          {loading ? <div className="p-4 text-center text-sm text-muted-foreground">Loading documents...</div> : null}
+          <table className="data-table w-full min-w-[1200px] table-auto text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+            <thead className="sticky top-0 z-10 bg-muted/60 text-muted-foreground [&_th]:text-center">
+              <tr className="border-b">
+                <th className="w-[120px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Timestamp</th>
+                <th className="w-[1%] whitespace-nowrap px-3 py-3.5 text-xs font-medium text-muted-foreground">Tracking #</th>
+                <th className="w-[90px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Requestor</th>
+                <th className="w-[90px] px-3 py-3.5 text-xs font-medium text-muted-foreground">References</th>
+                <th className="w-[110px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Created By</th>
+                <th className="w-[190px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Purpose</th>
+                <th className="w-[140px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Supplier</th>
+                <th className="w-[90px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Attachments</th>
+                <th className="w-[110px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Source of Fund</th>
                 {(actionIsGso || actionIsAdmin) ? (
-                  <th className="w-[200px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Routing Slip</th>
+                  <th className="w-[200px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Routing Slip</th>
                 ) : null}
-                <th className="w-[90px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Amount</th>
+                <th className="w-[90px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Amount</th>
                 {actionMode === "logsOnly" ? null : (
-                  <th className="w-[140px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Logs</th>
+                  <th className="w-[140px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Logs</th>
                 )}
-                <th className="w-[110px] px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Action</th>
+                <th className="w-[140px] px-3 py-3.5 text-xs font-medium text-muted-foreground">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-border">
               {visible.map((r) => {
                 const deadlineStatus = (() => {
                   const logs = Array.isArray(r.doc?.logs) ? [...(r.doc.logs as any[])].reverse() : [];
@@ -2528,15 +2555,15 @@ export default function ApprovalsPage({
 
                 const isProcurementUser = actionIsGso || actionIsBac || actionIsBudget || actionIsPto;
                 const rowClass = (deadlineStatus.isExceeded && isProcurementUser)
-                  ? "bg-rose-600 text-white transition-colors"
-                  : "hover:bg-slate-50 transition-colors";
+                  ? "bg-destructive text-white transition-colors"
+                  : "hover:bg-muted/50 transition-colors";
 
                 return (
                   <tr key={r.trackingNo} className={rowClass}>
-                    <td className={`px-3 py-3 align-top text-xs whitespace-pre-line ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>{r.timestamp}</td>
+                    <td className={`px-3 py-3 align-top text-xs whitespace-pre-line ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>{r.timestamp}</td>
                     <td className={`w-[1%] whitespace-nowrap px-3 py-3 align-top text-xs font-medium`}>
                       <div
-                        className={`whitespace-nowrap ${deadlineStatus.isExceeded ? 'text-white font-bold' : 'text-slate-900 font-bold'}`}
+                        className={`whitespace-nowrap ${deadlineStatus.isExceeded ? 'text-white font-semibold' : 'text-foreground font-semibold'}`}
                         title={`${r.trackingNo}${deadlineStatus.isExceeded ? ' (EXCEEDED DEADLINE)' : ''}${deadlineStatus.taskFromLabel ? ` - Task: ${deadlineStatus.taskFromLabel} at ${deadlineStatus.officeOfTask}` : ''}`}
                       >
                         {r.trackingNo}
@@ -2544,25 +2571,25 @@ export default function ApprovalsPage({
                           <span className={`ml-1 text-[10px] opacity-80 font-normal ${deadlineStatus.isExceeded ? 'text-white' : ''}`}>({deadlineStatus.elapsedText})</span>
                         )}
                         {deadlineStatus.isExceeded && (
-                          <span className="ml-1 inline-flex items-center rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold text-white ring-1 ring-inset ring-white/50 animate-pulse">
+                          <span className="ml-1 inline-flex items-center rounded-full bg-card/20 px-1.5 py-0.5 text-[9px] font-semibold text-white ring-1 ring-inset ring-white/50 animate-pulse">
                             EXCEEDED
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>
+                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>
                       <div className="truncate" title={r.requestor}>
                         {r.requestor}
                       </div>
                     </td>
                     <td className="w-[1%] whitespace-nowrap px-3 py-3 align-top">
                       <div className="space-y-1 text-[11px]">
-                        <div className={`whitespace-nowrap font-medium ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-900'}`} title={r.references.pr}>
+                        <div className={`whitespace-nowrap font-medium ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground'}`} title={r.references.pr}>
                           {r.references.pr}
                         </div>
                         <div className="flex items-center gap-1">
                           <div
-                            className={`whitespace-nowrap font-medium ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-900'}`}
+                            className={`whitespace-nowrap font-medium ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground'}`}
                             title={r.references.obr}
                           >
                             {r.referenceNos.obrNo.trim() ? `OBR No: ${r.referenceNos.obrNo}` : r.references.obr}
@@ -2575,7 +2602,7 @@ export default function ApprovalsPage({
                                 setEditObrRow(r)
                                 setEditObrValue(String(r.referenceNos.obrNo || '').trim())
                               }}
-                              className={`inline-flex items-center ${deadlineStatus.isExceeded ? 'text-white hover:text-rose-100' : 'text-slate-600 hover:text-slate-900'} focus:outline-none focus-visible:outline-none`}
+                              className={`inline-flex items-center ${deadlineStatus.isExceeded ? 'text-white hover:text-destructive-foreground' : 'text-muted-foreground hover:text-foreground'} focus:outline-none focus-visible:outline-none`}
                               title="Edit OBR No"
                             >
                               <Pencil className="size-3" />
@@ -2584,17 +2611,17 @@ export default function ApprovalsPage({
                         </div>
                       </div>
                     </td>
-                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>
+                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>
                       <div className="truncate" title={r.createdBy}>
                         {r.createdBy}
                       </div>
                     </td>
-                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>
+                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>
                       <div className="whitespace-pre-wrap break-words min-w-[200px]" title={r.purpose}>
                         {r.purpose}
                       </div>
                     </td>
-                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>
+                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>
                       <div
                         className="whitespace-pre-wrap break-words min-w-[160px]"
                         title={String(r.supplier || (r.doc as any)?.supplier || '-')}
@@ -2608,7 +2635,7 @@ export default function ApprovalsPage({
                           <button
                             type="button"
                             onClick={() => setPreview({ type: "OBR", row: r })}
-                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-white text-rose-600 hover:bg-rose-50' : 'bg-slate-900 text-white hover:bg-slate-800'}`}
+                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
                             title="Preview OBR"
                           >
                             OBR
@@ -2618,7 +2645,7 @@ export default function ApprovalsPage({
                           <button
                             type="button"
                             onClick={() => setPreview({ type: "PR", row: r })}
-                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-white text-rose-600 hover:bg-rose-50' : 'bg-sky-600 text-white hover:bg-sky-700'}`}
+                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
                             title="Preview PR"
                           >
                             PR
@@ -2628,7 +2655,7 @@ export default function ApprovalsPage({
                           <button
                             type="button"
                             onClick={() => setPreview({ type: "DV", row: r })}
-                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-white text-rose-600 hover:bg-rose-50' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
+                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
                             title="Preview DV"
                           >
                             DV
@@ -2638,7 +2665,7 @@ export default function ApprovalsPage({
                           <button
                             type="button"
                             onClick={() => setPreview({ type: "PO", row: r })}
-                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-white text-rose-600 hover:bg-rose-50' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}
+                            className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'bg-success/10 text-success hover:bg-success/15 ring-1 ring-inset ring-success/25'}`}
                             title="Preview PO"
                           >
                             PO
@@ -2646,13 +2673,13 @@ export default function ApprovalsPage({
                         )}
                         <a
                           href={r.attachments.driveLink ?? "#"}
-                          className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-amber-400 text-slate-900 hover:bg-amber-300' : 'bg-amber-400 text-slate-900 hover:bg-amber-300'}`}
+                          className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'border bg-card text-foreground shadow-xs hover:bg-muted' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
                         >
                           Link
                         </a>
                       </div>
                     </td>
-                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>
+                    <td className={`px-3 py-3 align-top text-xs ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>
                       <div className="truncate" title={r.sourceOfFund}>
                         {r.sourceOfFund}
                       </div>
@@ -2673,17 +2700,18 @@ export default function ApprovalsPage({
                               row: r,
                             })
                           }}
-                          className="h-8 w-full min-w-[180px] rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:outline-none focus-visible:outline-none cursor-pointer"
+                          className="h-8 w-full min-w-[180px] rounded-md border border-border bg-card px-2 text-xs text-foreground focus:outline-none focus-visible:outline-none cursor-pointer"
                         >
                           <option value="">— Select —</option>
-                          <option value="IT AND EQUIPMENT">IT AND EQUIPMENT</option>
-                          <option value="MEALS AND EVENTS">MEALS AND EVENTS</option>
-                          <option value="GOODS & SERVICES">GOODS &amp; SERVICES</option>
-                          <option value="REPAIR & MAINTENANCE OF MOTOR VEHICLES AND EQUIPMENT">REPAIR &amp; MAINTENANCE OF MOTOR VEHICLES AND EQUIPMENT</option>
+                          {ROUTING_SLIP_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
                         </select>
                       </td>
                     ) : null}
-                    <td className={`px-3 py-3 align-top text-right text-xs tabular-nums ${deadlineStatus.isExceeded ? 'text-white' : 'text-slate-700'}`}>{r.amount}</td>
+                    <td className={`px-3 py-3 align-top text-right text-xs tabular-nums ${deadlineStatus.isExceeded ? 'text-white' : 'text-foreground/80'}`}>{r.amount}</td>
                     {actionMode === "logsOnly" ? null : (
                       <td className="px-3 py-3 align-top">
                         <div className="w-full space-y-1">
@@ -2696,7 +2724,7 @@ export default function ApprovalsPage({
                               onClick={() => {
                                 setLogsRow(r)
                               }}
-                              className={`text-left text-[11px] font-medium ${deadlineStatus.isExceeded ? 'text-rose-100 hover:text-white' : 'text-slate-500 hover:text-slate-700'}`}
+                              className={`text-left text-[11px] font-medium ${deadlineStatus.isExceeded ? 'text-destructive-foreground hover:text-white' : 'text-muted-foreground hover:text-foreground/80'}`}
                             >
                               +{r.logs.length - 3} more
                             </button>
@@ -2705,7 +2733,7 @@ export default function ApprovalsPage({
                       </td>
                     )}
                     <td className="px-3 py-3 align-top">
-                      <div className="flex flex-col gap-2">
+                      <div className="flex w-[116px] flex-col gap-1.5 [&_button]:w-full [&_button]:whitespace-nowrap [&_button]:px-3">
                         {actionMode === "logsOnly" ? (
                           <>
                             {logsOnlyActionMode === "historyOnly" ? (
@@ -2764,8 +2792,8 @@ export default function ApprovalsPage({
                                   return false;
                                 })();
 
-                                let approvalRemark = matchedLog ? String(matchedLog.label || '') : null
-                                let approvedBy = matchedLog ? String(matchedLog.byUser || '') : null
+                                const approvalRemark = matchedLog ? String(matchedLog.label || '') : null
+                                const approvedBy = matchedLog ? String(matchedLog.byUser || '') : null
 
                                 const isReturn = approvalRemark?.toLowerCase().includes('returned')
 
@@ -2774,7 +2802,7 @@ export default function ApprovalsPage({
                                     {approvalRemark ? (
                                       <div className="flex w-full flex-col gap-1">
                                         <div
-                                          className={`w-full rounded px-2 py-1 text-center text-[10px] font-semibold leading-tight ${isReturn ? 'bg-rose-500 text-white' : isExceededProcessed ? 'bg-rose-600 text-white shadow-sm ring-1 ring-rose-400' : 'bg-emerald-600 text-white'
+                                          className={`w-full rounded px-2 py-1 text-center text-[10px] font-semibold leading-tight ${isReturn ? 'bg-destructive text-white' : isExceededProcessed ? 'bg-destructive text-white shadow-sm ring-1 ring-destructive/30' : 'bg-success/10 text-success ring-1 ring-inset ring-success/25'
                                             }`}
                                           title={approvalRemark}
                                         >
@@ -2783,29 +2811,27 @@ export default function ApprovalsPage({
                                           </span>
                                         </div>
                                         {approvedBy ? (
-                                          <div className={`w-full truncate text-center text-[9px] italic leading-tight ${deadlineStatus.isExceeded ? 'text-rose-100' : 'text-slate-500'}`} title={`by: ${approvedBy}`}>
+                                          <div className={`w-full truncate text-center text-[9px] italic leading-tight ${deadlineStatus.isExceeded ? 'text-destructive-foreground' : 'text-muted-foreground'}`} title={`by: ${approvedBy}`}>
                                             by: {approvedBy}
                                           </div>
                                         ) : null}
                                       </div>
                                     ) : (
-                                      <span className={`text-[10px] font-medium italic ${deadlineStatus.isExceeded ? 'text-rose-100' : 'text-slate-400'}`}>No remarks</span>
+                                      <span className={`text-[10px] font-medium italic ${deadlineStatus.isExceeded ? 'text-destructive-foreground' : 'text-muted-foreground/75'}`}>No remarks</span>
                                     )}
                                   </>
                                 )
                               })()
                             ) : (
                               <>
-                                <button
-                                  type="button"
+                                <HistoryButton
+                                  label={logsOnlyActionMode === "reviewLogsOnly" ? "Review Logs" : "History"}
+                                  inverted={deadlineStatus.isExceeded}
                                   onClick={() => {
                                     setLogsRow(r)
                                     setHistoryTab("prevalidation")
                                   }}
-                                  className={`inline-flex h-8 items-center justify-center rounded-md border text-xs font-semibold shadow-sm transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'border-white/40 bg-white/20 text-white hover:bg-white/30' : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50'}`}
-                                >
-                                  {logsOnlyActionMode === "reviewLogsOnly" ? "Review Logs" : "History"}
-                                </button>
+                                />
                                 {(logsOnlyActionMode === "reviewLogsOnly" || logsOnlyActionMode === "viewOnly") ? null : (
                                   <>
                                     {hasPrivilege("Complete Request") &&
@@ -2819,7 +2845,7 @@ export default function ApprovalsPage({
                                           setCompleteConfirmRow(r)
                                           setCompleteConfirmRemarks("")
                                         }}
-                                        className="inline-flex h-8 items-center justify-center rounded-md bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                        className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                                       >
                                         Complete
                                       </button>
@@ -2831,7 +2857,7 @@ export default function ApprovalsPage({
                                         onClick={async () => {
                                           setCancelTransferConfirmRow(r)
                                         }}
-                                        className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none bg-amber-500 text-white hover:bg-amber-600`}
+                                        className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none bg-warning text-white hover:bg-warning`}
                                         title={isTransferReceivedByDestination(r) ? "Cannot cancel. Document already received or processed by destination." : "Cancel Transfer"}
                                       >
                                         Cancel Transfer
@@ -2854,10 +2880,10 @@ export default function ApprovalsPage({
                                           setReceiveConfirmMessage(`Mark ${r.trackingNo} as received?`)
                                         }}
                                         className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded
-                                          ? 'bg-white text-rose-600 hover:bg-rose-50'
+                                          ? 'bg-card text-destructive hover:bg-destructive/8'
                                           : hasReceivedForCurrentOffice(r)
-                                            ? 'bg-sky-600 text-white hover:bg-sky-700'
-                                            : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                            ? 'bg-info/10 text-info hover:bg-info/15 ring-1 ring-inset ring-info/25'
+                                            : 'bg-success/10 text-success hover:bg-success/15 ring-1 ring-inset ring-success/25'
                                           }`}
                                       >
                                         {hasTransferredFromCurrentOffice(r) ? "Transferred" : hasReceivedForCurrentOffice(r) ? "Transfer" : "Received"}
@@ -2874,7 +2900,7 @@ export default function ApprovalsPage({
                             onClick={() => {
                               setLogsRow(r)
                             }}
-                            className={`inline-flex h-8 items-center justify-center rounded-md border text-xs font-semibold shadow-sm transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'border-white/40 bg-white/20 text-white hover:bg-white/30' : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50'}`}
+                            className={`inline-flex h-8 items-center justify-center rounded-md border text-xs font-semibold shadow-sm transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'border-white/40 bg-card/20 text-white hover:bg-card/30' : 'border-border bg-card text-foreground hover:bg-muted/50'}`}
                           >
                             Review Logs
                           </button>
@@ -2888,7 +2914,7 @@ export default function ApprovalsPage({
                                 setApproveRow(r)
                                 setApproveDestOffice("BUDGET")
                               }}
-                              className={`inline-flex h-8 items-center justify-center rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none`}
+                              className={`inline-flex h-8 items-center justify-center rounded-md bg-success px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none`}
                             >
                               Approve
                             </button>
@@ -2900,7 +2926,7 @@ export default function ApprovalsPage({
                                 setReturnConfirmMessage("Returned")
                                 setReturnConfirmRemarks("")
                               }}
-                              className={`inline-flex h-8 items-center justify-center rounded-md bg-rose-600 px-3 text-xs font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none`}
+                              className={`inline-flex h-8 items-center justify-center rounded-md border border-destructive/30 bg-card px-3 text-xs font-semibold text-destructive shadow-xs transition hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none`}
                             >
                               Return
                             </button>
@@ -2914,7 +2940,7 @@ export default function ApprovalsPage({
 
               {visible.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={actionMode === "logsOnly" ? ((actionIsGso || actionIsAdmin) ? 12 : 11) : ((actionIsGso || actionIsAdmin) ? 13 : 12)}>
+                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={actionMode === "logsOnly" ? ((actionIsGso || actionIsAdmin) ? 12 : 11) : ((actionIsGso || actionIsAdmin) ? 13 : 12)}>
                     No results.
                   </td>
                 </tr>
@@ -2937,10 +2963,10 @@ export default function ApprovalsPage({
             }
           }}
         >
-          <div className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <div className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">
+                <div className="truncate text-sm font-semibold text-foreground">
                   {preview.type} Preview - {preview.row.trackingNo}
                 </div>
               </div>
@@ -2951,7 +2977,7 @@ export default function ApprovalsPage({
                       type="button"
                       onClick={() => setPrActivePage((p) => Math.max(0, p - 1))}
                       disabled={prActivePage === 0}
-                      className="rounded border border-slate-200 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50 disabled:opacity-50"
                     >
                       Prev
                     </button>
@@ -2959,7 +2985,7 @@ export default function ApprovalsPage({
                     <button
                       type="button"
                       onClick={() => setPrActivePage((p) => p + 1)}
-                      className="rounded border border-slate-200 bg-white px-2 py-1 text-xs hover:bg-slate-50"
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50"
                     >
                       Next
                     </button>
@@ -2971,7 +2997,7 @@ export default function ApprovalsPage({
                     type="button"
                     onClick={() => capturePrPreviewToPdf(preview.row)}
                     disabled={prPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {prPdfBusy ? '...' : <Download className="size-4" />}
@@ -2983,7 +3009,7 @@ export default function ApprovalsPage({
                     type="button"
                     onClick={() => captureObrPreviewToPdf(preview.row)}
                     disabled={obrPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {obrPdfBusy ? '...' : <Download className="size-4" />}
@@ -2995,7 +3021,7 @@ export default function ApprovalsPage({
                     type="button"
                     onClick={() => captureDvPreviewToPdf(preview.row)}
                     disabled={dvPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                     title="Download PDF"
                   >
                     {dvPdfBusy ? '...' : <Download className="size-4" />}
@@ -3008,17 +3034,17 @@ export default function ApprovalsPage({
                       <button
                         type="button"
                         onClick={() => setIsEditPoModalOpen(true)}
-                        className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                        className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                         title="Edit PO"
                       >
-                        <Pencil className="size-4 text-blue-600" />
+                        <Pencil className="size-4 text-primary" />
                       </button>
                     ) : null}
                     <button
                       type="button"
                       onClick={() => capturePoPreviewToPdf(preview.row)}
                       disabled={poPdfBusy}
-                      className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                      className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
                       title="Download PDF"
                     >
                       {poPdfBusy ? '...' : <Download className="size-4" />}
@@ -3028,7 +3054,7 @@ export default function ApprovalsPage({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto bg-slate-50 p-4">
+            <div className="flex-1 overflow-auto bg-muted/50 p-4">
               {preview.type === 'PR' ? (
                 <div
                   ref={prCaptureRef}
@@ -3289,16 +3315,16 @@ export default function ApprovalsPage({
             if (e.currentTarget === e.target) closeEditPrPreview()
           }}
         >
-          <div className="mt-10 flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <div className="mt-10 flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-base font-semibold text-slate-900">Edit PR Fields</div>
-                <div className="truncate text-xs text-slate-600">{preview.row.trackingNo}</div>
+                <div className="truncate text-base font-semibold text-foreground">Edit PR Fields</div>
+                <div className="truncate text-xs text-muted-foreground">{preview.row.trackingNo}</div>
               </div>
               <button
                 type="button"
                 onClick={closeEditPrPreview}
-                className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-foreground/80 shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 title="Close"
               >
                 ✕
@@ -3307,80 +3333,80 @@ export default function ApprovalsPage({
 
             <div className="flex-1 overflow-y-auto px-6 py-4">
               {editPrPreviewError ? (
-                <div className="mb-4 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{editPrPreviewError}</div>
+                <div className="mb-4 rounded-md bg-destructive/8 px-3 py-2 text-sm text-destructive">{editPrPreviewError}</div>
               ) : null}
 
               <div className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="prDepartment">Department</label>
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="prDepartment">Department</label>
                     <input
                       id="prDepartment"
                       value={editPrPreviewDraft.department}
                       onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, department: e.target.value } : p))}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="prSection">Section</label>
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="prSection">Section</label>
                     <input
                       id="prSection"
                       value={editPrPreviewDraft.section}
                       onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, section: e.target.value } : p))}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="prNo">PR No</label>
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="prNo">PR No</label>
                     <input
                       id="prNo"
                       value={editPrPreviewDraft.prNo}
                       onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, prNo: e.target.value } : p))}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       placeholder="Enter PR No"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="prDate">Date</label>
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="prDate">Date</label>
                     <input
                       id="prDate"
                       value={editPrPreviewDraft.prDate}
                       onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, prDate: e.target.value } : p))}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       placeholder="e.g. 03/19/2026"
                     />
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="text-xs font-semibold text-slate-700" htmlFor="prFpp">FPP</label>
+                    <label className="text-xs font-semibold text-foreground/80" htmlFor="prFpp">FPP</label>
                     <input
                       id="prFpp"
                       value={editPrPreviewDraft.fpp}
                       onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, fpp: e.target.value } : p))}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-700">Items</div>
-                  <div className="overflow-x-auto rounded-md border border-slate-200">
-                    <table className="w-full min-w-[720px] border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                      <thead className="bg-blue-600 text-white">
+                  <div className="text-xs font-semibold text-foreground/80">Items</div>
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <table className="data-table w-full min-w-[720px] border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                      <thead className="bg-muted/60 text-muted-foreground">
                         <tr className="text-left text-[11px] font-semibold text-white">
-                          <th className="border-b border-blue-700 px-2 py-2">Unit</th>
-                          <th className="border-b border-blue-700 px-2 py-2">Description</th>
-                          <th className="border-b border-blue-700 px-2 py-2">Qty</th>
-                          <th className="border-b border-blue-700 px-2 py-2">Unit Cost</th>
-                          <th className="border-b border-blue-700 px-2 py-2">Total Cost</th>
-                          <th className="border-b border-blue-700 px-2 py-2" />
+                          <th className="border-b border-border px-2 py-2">Unit</th>
+                          <th className="border-b border-border px-2 py-2">Description</th>
+                          <th className="border-b border-border px-2 py-2">Qty</th>
+                          <th className="border-b border-border px-2 py-2">Unit Cost</th>
+                          <th className="border-b border-border px-2 py-2">Total Cost</th>
+                          <th className="border-b border-border px-2 py-2" />
                         </tr>
                       </thead>
                       <tbody>
                         {(editPrPreviewDraft.prItems || []).map((it, idx) => (
                           <tr key={idx} className="text-sm">
-                            <td className="border-b border-slate-200 px-2 py-1 align-top">
+                            <td className="border-b border-border px-2 py-1 align-top">
                               <input
                                 value={String(it?.unit || '')}
                                 onChange={(e) =>
@@ -3391,10 +3417,10 @@ export default function ApprovalsPage({
                                     return { ...p, prItems: next }
                                   })
                                 }
-                                className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                               />
                             </td>
-                            <td className="border-b border-slate-200 px-2 py-1 align-top">
+                            <td className="border-b border-border px-2 py-1 align-top">
                               <input
                                 value={String(it?.description || '')}
                                 onChange={(e) =>
@@ -3405,10 +3431,10 @@ export default function ApprovalsPage({
                                     return { ...p, prItems: next }
                                   })
                                 }
-                                className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                               />
                             </td>
-                            <td className="border-b border-slate-200 px-2 py-1 align-top">
+                            <td className="border-b border-border px-2 py-1 align-top">
                               <input
                                 value={String(it?.quantity || '')}
                                 onChange={(e) =>
@@ -3419,10 +3445,10 @@ export default function ApprovalsPage({
                                     return { ...p, prItems: next }
                                   })
                                 }
-                                className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                               />
                             </td>
-                            <td className="border-b border-slate-200 px-2 py-1 align-top">
+                            <td className="border-b border-border px-2 py-1 align-top">
                               <input
                                 value={String(it?.unitCost || '')}
                                 onChange={(e) =>
@@ -3433,10 +3459,10 @@ export default function ApprovalsPage({
                                     return { ...p, prItems: next }
                                   })
                                 }
-                                className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                               />
                             </td>
-                            <td className="border-b border-slate-200 px-2 py-1 align-top">
+                            <td className="border-b border-border px-2 py-1 align-top">
                               <input
                                 value={String(it?.totalCost || '')}
                                 onChange={(e) =>
@@ -3447,10 +3473,10 @@ export default function ApprovalsPage({
                                     return { ...p, prItems: next }
                                   })
                                 }
-                                className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-sm focus:outline-none focus-visible:outline-none"
+                                className="h-9 w-full rounded border border-border bg-card px-2 text-sm focus:outline-none focus-visible:outline-none"
                               />
                             </td>
-                            <td className="border-b border-slate-200 px-2 py-1 align-top">
+                            <td className="border-b border-border px-2 py-1 align-top">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -3461,7 +3487,7 @@ export default function ApprovalsPage({
                                     return { ...p, prItems: next }
                                   })
                                 }
-                                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-2 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
                                 title="Remove row"
                               >
                                 ✕
@@ -3480,80 +3506,80 @@ export default function ApprovalsPage({
                         return { ...p, prItems: [...(p.prItems || []), { unit: '', description: '', quantity: '', unitCost: '', totalCost: '' }] }
                       })
                     }
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
                   >
                     Add Row
                   </button>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="prPurpose">Purpose</label>
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="prPurpose">Purpose</label>
                   <textarea
                     id="prPurpose"
                     value={editPrPreviewDraft.purpose}
                     onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, purpose: e.target.value } : p))}
-                    className="min-h-20 w-full resize-y rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="min-h-20 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
 
-                <div className="border-t border-slate-200 pt-4">
-                  <div className="mb-3 text-sm font-bold text-slate-800 uppercase tracking-wide">Signatories</div>
+                <div className="border-t border-border pt-4">
+                  <div className="mb-3 text-sm font-semibold text-foreground uppercase tracking-wide">Signatories</div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="requestedByName">Requested By (Name)</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="requestedByName">Requested By (Name)</label>
                       <input
                         id="requestedByName"
                         value={editPrPreviewDraft.requestedByName}
                         onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, requestedByName: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="requestedByDesignation">Requested By (Designation)</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="requestedByDesignation">Requested By (Designation)</label>
                       <input
                         id="requestedByDesignation"
                         value={editPrPreviewDraft.requestedByDesignation}
                         onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, requestedByDesignation: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="cashAvailabilityName">Cash Availability (Name)</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="cashAvailabilityName">Cash Availability (Name)</label>
                       <input
                         id="cashAvailabilityName"
                         value={editPrPreviewDraft.cashAvailabilityName}
                         onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, cashAvailabilityName: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="cashAvailabilityDesignation">Cash Availability (Designation)</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="cashAvailabilityDesignation">Cash Availability (Designation)</label>
                       <input
                         id="cashAvailabilityDesignation"
                         value={editPrPreviewDraft.cashAvailabilityDesignation}
                         onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, cashAvailabilityDesignation: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="approvedByName">Approved By (Name)</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="approvedByName">Approved By (Name)</label>
                       <input
                         id="approvedByName"
                         value={editPrPreviewDraft.approvedByName}
                         onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, approvedByName: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="approvedByDesignation">Approved By (Designation)</label>
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="approvedByDesignation">Approved By (Designation)</label>
                       <input
                         id="approvedByDesignation"
                         value={editPrPreviewDraft.approvedByDesignation}
                         onChange={(e) => setEditPrPreviewDraft((p) => (p ? { ...p, approvedByDesignation: e.target.value } : p))}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                       />
                     </div>
                   </div>
@@ -3561,11 +3587,11 @@ export default function ApprovalsPage({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={closeEditPrPreview}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
               >
                 Cancel
               </button>
@@ -3654,7 +3680,7 @@ export default function ApprovalsPage({
                     setEditPrPreviewBusy(false)
                   }
                 }}
-                className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
               >
                 Save
               </button>
@@ -3678,21 +3704,21 @@ export default function ApprovalsPage({
             <div className="flex min-h-full items-start justify-center py-6">
               {actionMode === "logsOnly" ? (
                 logsOnlyActionMode === "reviewLogsOnly" ? (
-                  <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-5 py-4">
+                  <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                    <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <History className="size-4 text-emerald-600" />
-                          <h3 className="truncate text-base font-bold text-slate-900">Review Logs</h3>
+                          <History className="size-4 text-success" />
+                          <h3 className="truncate text-base font-semibold text-foreground">Review Logs</h3>
                         </div>
-                        <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                          Tracking No: <span className="text-slate-900">{logsRow?.trackingNo}</span>
+                        <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                          Tracking No: <span className="text-foreground">{logsRow?.trackingNo}</span>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setLogsRow(null)}
-                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
                         aria-label="Close"
                       >
                         <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3702,14 +3728,14 @@ export default function ApprovalsPage({
                     </div>
 
                     <div className="flex-1 overflow-auto p-5">
-                      <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-                        <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                          <thead className="bg-blue-600 text-white border-b border-blue-700">
+                      <div className="overflow-hidden rounded-lg border border-border shadow-sm">
+                        <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                          <thead className="bg-muted/60 text-muted-foreground border-b border-border">
                             <tr>
-                              <th className="w-32 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Timestamp</th>
-                              <th className="w-40 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">User</th>
-                              <th className="px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Remarks</th>
-                              <th className="w-24 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white text-right">Office</th>
+                              <th className="w-32 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Timestamp</th>
+                              <th className="w-40 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">User</th>
+                              <th className="px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Remarks</th>
+                              <th className="w-24 px-4 py-2.5 text-[10px] font-medium text-muted-foreground text-right">Office</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/10">
@@ -3729,7 +3755,7 @@ export default function ApprovalsPage({
                               if (visibleItems.length === 0) {
                                 return (
                                   <tr>
-                                    <td className="px-4 py-10 text-center text-sm text-slate-400" colSpan={4}>
+                                    <td className="px-4 py-10 text-center text-sm text-muted-foreground/75" colSpan={4}>
                                       No activity logs found.
                                     </td>
                                   </tr>
@@ -3750,18 +3776,18 @@ export default function ApprovalsPage({
                                   <tr key={`${l.label}-${idx}`} className={`${l.color} text-white`}>
                                     <td className="px-4 py-3 align-top">
                                       <div className="flex flex-col gap-0.5">
-                                        <span className="font-bold tracking-tight">{dateText}</span>
+                                        <span className="font-semibold tracking-tight">{dateText}</span>
                                         <span className="text-[10px] opacity-80 font-medium uppercase">{timeText}</span>
                                       </div>
                                     </td>
                                     <td className="px-4 py-3 align-top">
-                                      <div className="text-xs font-bold leading-tight uppercase">{processedBy}</div>
+                                      <div className="text-xs font-semibold leading-tight uppercase">{processedBy}</div>
                                     </td>
                                     <td className="px-4 py-3 align-top text-xs font-medium leading-relaxed">
                                       {formatLogRemarks(l.label)}
                                     </td>
                                     <td className="px-4 py-3 align-top text-right">
-                                      <span className="inline-flex rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                                      <span className="inline-flex rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
                                         {String(l.byOffice || '-').toUpperCase()}
                                       </span>
                                     </td>
@@ -3774,31 +3800,31 @@ export default function ApprovalsPage({
                       </div>
 
                       {/* Legends */}
-                      <div className="mt-6 flex items-center justify-end gap-5 border-t border-slate-100 pt-4">
-                        <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          <span className="size-2.5 rounded-full bg-emerald-600" />
+                      <div className="mt-6 flex items-center justify-end gap-5 border-t border-border pt-4">
+                        <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                          <span className="size-2.5 rounded-full bg-success" />
                           Approved
                         </div>
-                        <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          <span className="size-2.5 rounded-full bg-rose-600" />
+                        <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                          <span className="size-2.5 rounded-full bg-destructive" />
                           Returned
                         </div>
-                        <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          <span className="size-2.5 rounded-full bg-sky-600" />
+                        <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                          <span className="size-2.5 rounded-full bg-info" />
                           Process
                         </div>
                       </div>
 
                       {/* Action Section */}
-                      <div className="mt-8 space-y-6 border-t border-slate-100 pt-6">
+                      <div className="mt-8 space-y-6 border-t border-border pt-6">
                         <div className="grid gap-6 md:grid-cols-2">
                           <div className="space-y-2">
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Remarks Type</div>
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Remarks Type</div>
                             <select
                               value={reviewRemarksType}
                               onChange={(e) => setReviewRemarksType(e.target.value as any)}
                               aria-label="Remarks Type"
-                              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground/80 shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none"
                             >
                               <option value="return">Return to End-User</option>
                               <option value="approve">Approve Document</option>
@@ -3806,32 +3832,101 @@ export default function ApprovalsPage({
                           </div>
 
                           <div className="space-y-2">
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Remarks</div>
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Remarks</div>
                             <input
                               value={reviewRemarks}
                               onChange={(e) => setReviewRemarks(e.target.value)}
                               aria-label="Remarks"
                               placeholder="Enter remarks..."
-                              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none placeholder:text-slate-400"
+                              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground/80 shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none placeholder:text-muted-foreground/75"
                             />
                           </div>
                         </div>
+
+                        {/* Routing Slip (required before GSO can approve) */}
+                        {routingSlipRequiredForApproval && logsRow ? (() => {
+                          const currentSlip = getRowRoutingSlip(logsRow)
+                          const missing = reviewRemarksType === "approve" && !currentSlip
+                          return (
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                <Route className="size-3.5" />
+                                Routing Slip
+                                {reviewRemarksType === "approve" ? <span className="text-destructive">*</span> : null}
+                              </div>
+                              <select
+                                value={currentSlip}
+                                aria-label="Routing Slip"
+                                aria-invalid={missing || undefined}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  if (val === currentSlip) return
+                                  setConfirmRoutingSlipModal({
+                                    docId: logsRow.doc._id,
+                                    trackingNo: logsRow.trackingNo,
+                                    newVal: val,
+                                    prevVal: currentSlip,
+                                    row: logsRow,
+                                  })
+                                }}
+                                className={`h-10 w-full rounded-lg border bg-card px-3 text-sm font-medium text-foreground/80 shadow-sm transition focus:outline-none focus:ring-2 ${
+                                  missing
+                                    ? "border-destructive/50 focus:border-destructive focus:ring-destructive/20"
+                                    : "border-input focus:border-success focus:ring-success/20"
+                                }`}
+                              >
+                                <option value="">— Select routing slip category —</option>
+                                {ROUTING_SLIP_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                              {missing ? (
+                                <div
+                                  role="alert"
+                                  className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                                >
+                                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                                  <span>
+                                    A routing slip category must be selected before this document can be approved.
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
+                          )
+                        })() : null}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 p-5">
+                    <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/50 p-5">
                       <button
                         type="button"
                         onClick={() => setLogsRow(null)}
-                        className="h-10 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 active:scale-95"
+                        className="h-10 rounded-lg border border-input bg-card px-5 text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
                       >
                         Close
                       </button>
                       <button
                         type="button"
-                        disabled={!logsRow || rowActionBusy === String(logsRow?.doc?._id || "")}
+                        disabled={
+                          !logsRow ||
+                          rowActionBusy === String(logsRow?.doc?._id || "") ||
+                          (reviewRemarksType === "approve" && routingSlipRequiredForApproval && !getRowRoutingSlip(logsRow))
+                        }
+                        title={
+                          reviewRemarksType === "approve" && routingSlipRequiredForApproval && !getRowRoutingSlip(logsRow)
+                            ? "Select a routing slip category before approving."
+                            : undefined
+                        }
                         onClick={async () => {
                           if (!logsRow) return
+
+                          const routingSlip = getRowRoutingSlip(logsRow)
+                          if (reviewRemarksType === "approve" && routingSlipRequiredForApproval && !routingSlip) {
+                            toast.error("Please select a routing slip category before approving this document.")
+                            return
+                          }
 
                           const trimmed = reviewRemarks.trim()
                           const prefix = reviewRemarksType === "approve" ? "Approved" : "Returned"
@@ -3857,44 +3952,69 @@ export default function ApprovalsPage({
                                     : undefined
                                 : undefined
 
-                          await submitRowLog(logsRow, { label, color }, nextStatus)
+                          try {
+                            await submitRowLog(logsRow, { label, color }, nextStatus)
+                          } catch {
+                            // submitRowLog already reports the error; keep the modal open so the user can retry.
+                            return
+                          }
+                          setReviewSuccess({
+                            action: reviewRemarksType,
+                            trackingNo: String(logsRow.trackingNo || ""),
+                            nextStatus,
+                            remarks: trimmed,
+                            routingSlip,
+                            at: Date.now(),
+                            processedBy: actionUserLabel,
+                            office: (() => {
+                              try {
+                                const raw = localStorage.getItem('user')
+                                const parsed = raw ? (JSON.parse(raw) as { office?: string } | null) : null
+                                return String(parsed?.office || '').trim()
+                              } catch {
+                                return ""
+                              }
+                            })(),
+                          })
                           setReviewRemarks("")
+                          setReviewRemarksType("return")
+                          setLogsRow(null)
                         }}
-                        className="h-10 rounded-xl bg-emerald-600 px-8 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-95 disabled:scale-100 disabled:opacity-50"
+                        className="h-10 rounded-lg bg-success/10 px-8 text-sm font-semibold text-success transition hover:bg-success/15 active:scale-95 disabled:scale-100 disabled:opacity-50 ring-1 ring-inset ring-success/25"
                       >
                         {rowActionBusy === String(logsRow?.doc?._id || "") ? "Submitting…" : "Submit Action"}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                  <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                    <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                       <div className="min-w-0">
-                        <div className="truncate text-base font-semibold text-slate-900">
+                        <div className="truncate text-base font-semibold text-foreground">
                           Transaction History of {logsRow?.trackingNo}
                         </div>
-                        <div className="truncate text-xs text-slate-500">
+                        <div className="truncate text-xs text-muted-foreground">
                           Document Current Location: {inferCurrentLocation(String(logsRow?.doc?.status || ""), String(logsRow?.doc?.office || ""), logsRow?.doc?.logs)}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setLogsRow(null)}
-                        className="ml-2 shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="ml-2 shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none"
                         aria-label="Close"
                       >
                         ✕
                       </button>
                     </div>
 
-                    <div className="flex-1 overflow-auto bg-slate-50 p-4">
-                      <div className="print-area w-full bg-white">
-                        <div className="border-b border-slate-200 px-6 py-5 text-center">
-                          <div className="text-2xl font-semibold text-slate-900">Bataan Capitol Document Tracking System</div>
-                          <div className="text-base text-slate-700">Transaction History</div>
+                    <div className="flex-1 overflow-auto bg-muted/50 p-4">
+                      <div className="print-area w-full bg-card">
+                        <div className="border-b border-border px-6 py-5 text-center">
+                          <div className="text-2xl font-semibold text-foreground">Bataan Capitol Document Tracking System</div>
+                          <div className="text-base text-foreground/80">Transaction History</div>
                         </div>
 
-                        <div className="space-y-3 px-6 py-5 text-sm text-slate-800">
+                        <div className="space-y-3 px-6 py-5 text-sm text-foreground">
                           <div className="text-sm font-semibold">
                             Document Current Location: {inferCurrentLocation(String(logsRow?.doc?.status || ""), String(logsRow?.doc?.office || ""), logsRow?.doc?.logs)}
                           </div>
@@ -3927,29 +4047,29 @@ export default function ApprovalsPage({
                                   const list = [
                                     {
                                       name: mainSupplier || 'Not Updated',
-                                      amount: mainAmt ? `₱ ${mainAmt}` : '',
+                                      amount: mainAmt ? `₱\u00A0${mainAmt}` : '',
                                     },
                                     ...subs.map((s: any, sidx: number) => ({
                                       name: String(s?.supplier || '').trim() || 'Not Updated',
                                       amount: (() => {
                                         const a = s?.amount || getSubDocAmount(d, sidx)
-                                        return a ? `₱ ${a}` : ''
+                                        return a ? `₱\u00A0${a}` : ''
                                       })(),
                                     })),
                                   ]
                                   return (
                                     <div className="mt-1 space-y-0.5 pl-3 text-xs">
                                       {list.map((it, idx) => (
-                                        <div key={idx} className="text-slate-800">
+                                        <div key={idx} className="text-foreground">
                                           <span className="font-medium">{idx + 1}. {it.name}</span>
-                                          {it.amount ? <span className="text-slate-600 font-medium"> - {it.amount}</span> : ''}
+                                          {it.amount ? <span className="text-muted-foreground font-medium"> - {it.amount}</span> : ''}
                                         </div>
                                       ))}
                                     </div>
                                   )
                                 }
                                 const { supplier, amount: amt } = getMainDocSupplierInfo(d)
-                                if (supplier && amt) return `${supplier} - ₱ ${amt}`
+                                if (supplier && amt) return `${supplier} - ₱\u00A0${amt}`
                                 return supplier || String(d?.supplier || '-')
                               })()}
                             </div>
@@ -3962,7 +4082,7 @@ export default function ApprovalsPage({
                                 const cleaned = String(logsRow?.doc?.amount || '')
                                   .replace(/[^0-9.,-]/g, '')
                                   .trim()
-                                return cleaned ? `₱ ${cleaned}` : '-'
+                                return cleaned ? `₱\u00A0${cleaned}` : '-'
                               })()}
                             </div>
                             <div>
@@ -3971,18 +4091,18 @@ export default function ApprovalsPage({
                           </div>
                         </div>
 
-                        <div className="border-t border-slate-200 px-6 py-4">
+                        <div className="border-t border-border px-6 py-4">
                           <div className="flex items-center justify-between gap-3">
-                            <div className="text-sm font-semibold text-slate-900">
+                            <div className="text-sm font-semibold text-foreground">
                               {historyTab === "transactions" ? "Transaction Logs" : historyTab === "subdocuments" ? "Sub-Document Transactions" : "Pre-Validation"}
                             </div>
-                            <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
+                            <div className="inline-flex rounded-md border border-border bg-card p-0.5">
                               <button
                                 type="button"
                                 onClick={() => setHistoryTab("transactions")}
                                 className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === "transactions"
-                                  ? "bg-slate-900 text-white"
-                                  : "bg-transparent text-slate-700 hover:bg-slate-100"
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-transparent text-foreground/80 hover:bg-muted"
                                   }`}
                               >
                                 Transactions
@@ -3992,8 +4112,8 @@ export default function ApprovalsPage({
                                   type="button"
                                   onClick={() => setHistoryTab("subdocuments")}
                                   className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === "subdocuments"
-                                    ? "bg-slate-900 text-white"
-                                    : "bg-transparent text-slate-700 hover:bg-slate-100"
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-transparent text-foreground/80 hover:bg-muted"
                                     }`}
                                 >
                                   Sub-Documents
@@ -4003,8 +4123,8 @@ export default function ApprovalsPage({
                                 type="button"
                                 onClick={() => setHistoryTab("prevalidation")}
                                 className={`h-8 rounded px-3 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${historyTab === "prevalidation"
-                                  ? "bg-slate-900 text-white"
-                                  : "bg-transparent text-slate-700 hover:bg-slate-100"
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-transparent text-foreground/80 hover:bg-muted"
                                   }`}
                               >
                                 Pre-Validation
@@ -4036,29 +4156,29 @@ export default function ApprovalsPage({
                                     .map((x) => x.l)
                                   : []
                                 return (
-                                  <div key={sIdx} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                                    <div className="bg-slate-100 px-4 py-3 border-b border-slate-200">
-                                      <div className="font-semibold text-slate-800 text-sm">Tracking #: {sub.trackingNo}</div>
-                                      <div className="text-xs text-slate-600 mt-1">
+                                  <div key={sIdx} className="overflow-hidden rounded-lg border border-border bg-card">
+                                    <div className="bg-muted px-4 py-3 border-b border-border">
+                                      <div className="font-semibold text-foreground text-sm">Tracking #: {sub.trackingNo}</div>
+                                      <div className="text-xs text-muted-foreground mt-1">
                                         <span className="font-medium">Amount:</span> ₱ {sub.amount ? String(sub.amount).replace(/[^0-9.,-]/g, '').trim() : '-'}
                                       </div>
-                                      <div className="text-xs text-slate-600 mt-0.5">
+                                      <div className="text-xs text-muted-foreground mt-0.5">
                                         <span className="font-medium">Supplier:</span> {sub.supplier || '-'}
                                       </div>
-                                      <div className="text-xs text-slate-600 mt-0.5">
+                                      <div className="text-xs text-muted-foreground mt-0.5">
                                         <span className="font-medium">Purpose:</span> {sub.purpose || '-'}
                                       </div>
                                     </div>
-                                    <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                                      <thead className="bg-blue-600 text-white">
-                                        <tr className="border-b border-blue-700">
-                                          <th className="px-3 py-2 text-xs font-semibold text-white">Date</th>
-                                          <th className="px-3 py-2 text-xs font-semibold text-white">Processed By</th>
-                                          <th className="px-3 py-2 text-xs font-semibold text-white">Action</th>
-                                          <th className="px-3 py-2 text-xs font-semibold text-white">Remarks</th>
+                                    <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                                      <thead className="bg-muted/60 text-muted-foreground">
+                                        <tr className="border-b">
+                                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Date</th>
+                                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Processed By</th>
+                                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Action</th>
+                                          <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Remarks</th>
                                         </tr>
                                       </thead>
-                                      <tbody className="divide-y divide-slate-200">
+                                      <tbody className="divide-y divide-border">
                                         {subLogs.length > 0 ? subLogs.map((l: any, i: number) => {
                                           const date = l.createdAt ? new Date(l.createdAt).toLocaleString() : '-'
                                           const processedBy = l.byUser || l.byOffice || '-'
@@ -4066,7 +4186,7 @@ export default function ApprovalsPage({
                                           const action = parsed.action
                                           const remarks = parsed.remarks
                                           return (
-                                            <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                            <tr key={i} className={i % 2 === 0 ? 'bg-card' : 'bg-muted/50'}>
                                               <td className="px-3 py-2 text-xs">{date}</td>
                                               <td className="px-3 py-2 text-xs whitespace-pre-line">{processedBy}</td>
                                               <td className="px-3 py-2 text-xs font-medium">{action}</td>
@@ -4075,7 +4195,7 @@ export default function ApprovalsPage({
                                           )
                                         }) : (
                                           <tr>
-                                            <td className="px-3 py-4 text-center text-xs text-slate-500" colSpan={4}>No logs found</td>
+                                            <td className="px-3 py-4 text-center text-xs text-muted-foreground" colSpan={4}>No logs found</td>
                                           </tr>
                                         )}
                                       </tbody>
@@ -4085,19 +4205,19 @@ export default function ApprovalsPage({
                               })}
                             </div>
                           ) : (
-                            <div className="mt-3 overflow-hidden rounded-lg border border-slate-200">
-                              <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                                <thead className="bg-blue-600 text-white">
-                                  <tr className="border-b border-blue-700">
-                                    <th className="px-3 py-2 text-xs font-semibold text-white">Date</th>
-                                    <th className="px-3 py-2 text-xs font-semibold text-white">Processed By</th>
-                                    <th className="px-3 py-2 text-xs font-semibold text-white">Action</th>
-                                    <th className="px-3 py-2 text-xs font-semibold text-white">Remarks</th>
-                                    <th className="px-3 py-2 text-xs font-semibold text-white">Days</th>
-                                    <th className="px-3 py-2 text-xs font-semibold text-white">Duration</th>
+                            <div className="mt-3 overflow-hidden rounded-lg border border-border">
+                              <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                                <thead className="bg-muted/60 text-muted-foreground">
+                                  <tr className="border-b">
+                                    <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Date</th>
+                                    <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Processed By</th>
+                                    <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Action</th>
+                                    <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Remarks</th>
+                                    <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Days</th>
+                                    <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">Duration</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-200">
+                                <tbody className="divide-y divide-border">
                                   {(() => {
                                     const rawAsc = Array.isArray(logsRow?.doc?.logs) ? [...(logsRow?.doc?.logs as any[])] : []
                                     const isTransactionsStartLog = (labelRaw: string) => {
@@ -4281,7 +4401,7 @@ export default function ApprovalsPage({
                                     if (!transactionFilteredSelected.length) {
                                       return (
                                         <tr>
-                                          <td className="px-3 py-6 text-center text-sm text-slate-600" colSpan={6}>
+                                          <td className="px-3 py-6 text-center text-sm text-muted-foreground" colSpan={6}>
                                             No Record Found
                                           </td>
                                         </tr>
@@ -4312,15 +4432,15 @@ export default function ApprovalsPage({
                                           return (
                                             <tr
                                               key={`${l.label}-${idx}`}
-                                              className={`${isExceededProcessed ? 'bg-rose-600 text-white font-medium' : (idx % 2 === 0 ? 'bg-white' : 'bg-slate-50')}`}
+                                              className={`${isExceededProcessed ? 'bg-destructive text-white font-medium' : (idx % 2 === 0 ? 'bg-card' : 'bg-muted/50')}`}
                                             >
                                               <td className="px-3 py-2 text-xs">{l.createdAt ? new Date(l.createdAt).toLocaleString() : '-'}</td>
                                               <td className="px-3 py-2 text-xs whitespace-pre-line">{processedBy}</td>
                                               <td className="px-3 py-2 text-xs">
                                                 <div className="flex items-center gap-2">
-                                                  <span className={isExceededProcessed ? 'font-bold' : ''}>{action || '-'}</span>
+                                                  <span className={isExceededProcessed ? 'font-semibold' : ''}>{action || '-'}</span>
                                                   {isExceededProcessed && isTerminalAction && (
-                                                    <span className="inline-flex items-center rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold text-white ring-1 ring-inset ring-white/50">
+                                                    <span className="inline-flex items-center rounded-full bg-card/20 px-1.5 py-0.5 text-[9px] font-semibold text-white ring-1 ring-inset ring-white/50">
                                                       EXCEEDED
                                                     </span>
                                                   )}
@@ -4335,7 +4455,7 @@ export default function ApprovalsPage({
                                                   })()}
                                                 </td>
                                               ) : (
-                                                <td className="px-3 py-2 text-xs text-slate-700">-</td>
+                                                <td className="px-3 py-2 text-xs text-foreground/80">-</td>
                                               )}
                                               {isCovered ? null : span ? (
                                                 <td className={`px-3 py-2 text-xs font-semibold ${isExceededProcessed ? 'bg-rose-700/50' : ''}`} rowSpan={span.rowSpan}>
@@ -4347,7 +4467,7 @@ export default function ApprovalsPage({
                                                   })()}
                                                 </td>
                                               ) : (
-                                                <td className="px-3 py-2 text-xs text-slate-700">-</td>
+                                                <td className="px-3 py-2 text-xs text-foreground/80">-</td>
                                               )}
                                             </tr>
                                           )
@@ -4380,42 +4500,42 @@ export default function ApprovalsPage({
                   </div>
                 )
               ) : (
-                <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Review Logs</div>
-                      <div className="truncate text-sm text-slate-600">{logsRow?.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Review Logs</div>
+                      <div className="truncate text-sm text-muted-foreground">{logsRow?.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="flex-1 overflow-auto p-4">
-                    <div className="overflow-hidden rounded-lg border border-slate-200">
-                      <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                        <thead className="bg-blue-600 text-white">
-                          <tr className="border-b border-blue-700">
-                            <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">User</th>
-                            <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">Remarks</th>
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                        <thead className="bg-muted/60 text-muted-foreground">
+                          <tr className="border-b">
+                            <th className="px-4 py-3 text-xs font-medium text-muted-foreground">User</th>
+                            <th className="px-4 py-3 text-xs font-medium text-muted-foreground">Remarks</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody className="divide-y divide-border">
                           {logsModalItems.map((l, idx) => {
                             const tone = mapLogToneFromColor(l.color)
                             const badge =
                               tone === "ok"
-                                ? "bg-emerald-600 text-white"
+                                ? "bg-success/10 text-success ring-1 ring-inset ring-success/25"
                                 : tone === "danger"
-                                  ? "bg-rose-600 text-white"
+                                  ? "bg-destructive text-white"
                                   : tone === "warn"
-                                    ? "bg-amber-400 text-slate-900"
+                                    ? "bg-warning/70 text-foreground"
                                     : tone === "muted"
-                                      ? "bg-slate-200 text-slate-900"
-                                      : "bg-sky-600 text-white"
+                                      ? "bg-muted text-foreground"
+                                      : "bg-info/10 text-info ring-1 ring-inset ring-info/25"
 
                             const userLabel = l.byUser || l.byOffice || "-"
 
                             return (
                               <tr key={`${l.label}-${idx}`} className="align-top">
-                                <td className="px-4 py-3 text-xs text-slate-700">{userLabel}</td>
+                                <td className="px-4 py-3 text-xs text-foreground/80">{userLabel}</td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-start gap-3">
                                     <span
@@ -4423,7 +4543,7 @@ export default function ApprovalsPage({
                                     >
                                       {tone === "ok" ? "Approved" : tone === "danger" ? "Returned" : "Info"}
                                     </span>
-                                    <div className="min-w-0 text-sm text-slate-700">{formatLogRemarks(l.label)}</div>
+                                    <div className="min-w-0 text-sm text-foreground/80">{formatLogRemarks(l.label)}</div>
                                   </div>
                                 </td>
                               </tr>
@@ -4431,7 +4551,7 @@ export default function ApprovalsPage({
                           })}
                           {logsModalItems.length === 0 ? (
                             <tr>
-                              <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={2}>
+                              <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={2}>
                                 No Record Found
                               </td>
                             </tr>
@@ -4441,13 +4561,13 @@ export default function ApprovalsPage({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setLogsRow(null)
                       }}
-                      className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Close
                     </button>
@@ -4472,30 +4592,30 @@ export default function ApprovalsPage({
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-6">
-              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">Confirm Received</div>
-                    <div className="truncate text-xs text-slate-600">{receiveConfirmRow.trackingNo}</div>
+                    <div className="truncate text-base font-semibold text-foreground">Confirm Received</div>
+                    <div className="truncate text-xs text-muted-foreground">{receiveConfirmRow.trackingNo}</div>
                   </div>
                 </div>
 
-                <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Document Details</div>
-                    <div className="mt-2 grid gap-1 text-xs text-slate-700">
+                <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                  <div className="rounded-lg border border-border bg-muted/50 p-3">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Document Details</div>
+                    <div className="mt-2 grid gap-1 text-xs text-foreground/80">
                       <div>
                         <span className="font-semibold">Supplier:</span> {String(receiveConfirmRow.supplier || (receiveConfirmRow.doc as any)?.supplier || '-')}
                       </div>
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <div className="text-sm font-semibold text-slate-700">Task</div>
+                    <div className="text-sm font-semibold text-foreground/80">Task</div>
                     <select
                       value={receiveTask}
                       onChange={(e) => setReceiveTask(e.target.value)}
                       aria-label="Task"
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     >
                       {currentOfficeTasks.length ? (
                         currentOfficeTasks.map((t, idx) => {
@@ -4514,11 +4634,11 @@ export default function ApprovalsPage({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                   <button
                     type="button"
                     onClick={() => setReceiveConfirmRow(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   >
                     Cancel
                   </button>
@@ -4532,7 +4652,7 @@ export default function ApprovalsPage({
                       setReceiveConfirmRow(null)
                       await submitRowLog(row, { label, color: 'bg-sky-600' })
                     }}
-                    className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                   >
                     Confirm
                   </button>
@@ -4555,19 +4675,19 @@ export default function ApprovalsPage({
           }}
         >
           <div className="mx-auto w-full max-w-lg">
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+            <div className="overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                 <div className="min-w-0">
-                  <div className="truncate text-base font-semibold text-slate-900">Confirm Complete</div>
-                  <div className="truncate text-xs text-slate-600">{completeConfirmRow.trackingNo}</div>
+                  <div className="truncate text-base font-semibold text-foreground">Confirm Complete</div>
+                  <div className="truncate text-xs text-muted-foreground">{completeConfirmRow.trackingNo}</div>
                 </div>
               </div>
 
               <div className="space-y-3 p-4">
-                <div className="text-sm text-slate-700">Mark this request as completed?</div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Document Details</div>
-                  <div className="mt-2 grid gap-1 text-xs text-slate-700">
+                <div className="text-sm text-foreground/80">Mark this request as completed?</div>
+                <div className="rounded-lg border border-border bg-muted/50 p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Document Details</div>
+                  <div className="mt-2 grid gap-1 text-xs text-foreground/80">
                     <div>
                       <span className="font-semibold">Supplier:</span> {String(completeConfirmRow.supplier || (completeConfirmRow.doc as any)?.supplier || '-')}
                     </div>
@@ -4578,23 +4698,23 @@ export default function ApprovalsPage({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Remarks</label>
+                  <label className="text-xs font-semibold text-foreground/80">Remarks</label>
                   <textarea
                     rows={3}
                     value={completeConfirmRemarks}
                     onChange={(e) => setCompleteConfirmRemarks(e.target.value)}
                     placeholder="(Optional)"
-                    className="w-full resize-none rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                    className="w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm focus:border-info focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                 <button
                   type="button"
                   onClick={() => setCompleteConfirmRow(null)}
                   disabled={rowActionBusy === String(completeConfirmRow.doc._id)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 >
                   Cancel
                 </button>
@@ -4613,7 +4733,7 @@ export default function ApprovalsPage({
                       // submitRowLog already reports error; keep modal open so user can retry.
                     }
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
                 >
                   Complete
                 </button>
@@ -4634,19 +4754,19 @@ export default function ApprovalsPage({
             }
           }}
         >
-          <div className="w-full max-w-sm mx-auto overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <div className="font-semibold text-slate-900">Cancel Transfer</div>
+          <div className="w-full max-w-sm mx-auto overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <div className="font-semibold text-foreground">Cancel Transfer</div>
             </div>
-            <div className="p-4 text-sm text-slate-700">
+            <div className="p-4 text-sm text-foreground/80">
               Are you sure you want to cancel the transfer for <span className="font-semibold">{cancelTransferConfirmRow.trackingNo}</span>?
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setCancelTransferConfirmRow(null)}
                 disabled={rowActionBusy === String(cancelTransferConfirmRow.doc._id)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 disabled:opacity-50"
               >
                 Keep Request
               </button>
@@ -4687,7 +4807,7 @@ export default function ApprovalsPage({
                     setRowActionBusy(null)
                   }
                 }}
-                className="inline-flex h-9 items-center justify-center rounded-md bg-rose-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-destructive/90 disabled:opacity-50"
               >
                 Yes, Discontinue
               </button>
@@ -4712,22 +4832,22 @@ export default function ApprovalsPage({
         >
           <div className="min-h-full w-full">
             <div className="flex min-h-full items-start justify-center py-6">
-              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-slate-900">Transfer Document</div>
-                    <div className="truncate text-xs text-slate-600">{transferRow.trackingNo}</div>
+                    <div className="truncate text-base font-semibold text-foreground">Transfer Document</div>
+                    <div className="truncate text-xs text-muted-foreground">{transferRow.trackingNo}</div>
                   </div>
                 </div>
 
                 <div className="space-y-3 px-4 py-4">
                   <div className="space-y-2">
-                    <div className="text-sm font-semibold text-slate-700">Destination Office</div>
+                    <div className="text-sm font-semibold text-foreground/80">Destination Office</div>
                     <select
                       value={transferDest}
                       onChange={(e) => setTransferDest(e.target.value as any)}
                       aria-label="Destination Office"
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                     >
                       <option value="" disabled>
                         Select destination office
@@ -4742,7 +4862,7 @@ export default function ApprovalsPage({
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="text-sm font-semibold text-slate-700">Task / Remarks</div>
+                    <div className="text-sm font-semibold text-foreground/80">Task / Remarks</div>
                     {(() => {
                       const DEFAULT_TRANSFER_TASKS = [
                         "For PR number",
@@ -4789,16 +4909,16 @@ export default function ApprovalsPage({
                                 }
                               }}
                               className={[
-                                "flex h-10 w-full items-center justify-between rounded-md border bg-white px-4 py-2 text-left text-sm focus:outline-none focus:ring-1 focus:ring-sky-500",
+                                "flex h-10 w-full items-center justify-between rounded-md border bg-card px-4 py-2 text-left text-sm focus:outline-none focus:ring-1 focus:ring-info/30",
                                 isDisabled
-                                  ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
-                                  : "cursor-pointer border-slate-200 hover:border-sky-400",
-                                !transferTask ? "text-slate-400" : "text-slate-900",
+                                  ? "cursor-not-allowed border-border bg-muted/50 opacity-60"
+                                  : "cursor-pointer border-border hover:border-info/60",
+                                !transferTask ? "text-muted-foreground/75" : "text-foreground",
                               ].join(" ")}
                             >
                               <span className="truncate">{transferTask || "Select Task / Remarks"}</span>
                               <svg
-                                className={`ml-2 h-4 w-4 flex-shrink-0 text-slate-500 transition-transform ${transferTaskDropdownOpen ? "rotate-180" : ""}`}
+                                className={`ml-2 h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform ${transferTaskDropdownOpen ? "rotate-180" : ""}`}
                                 fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
                               >
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
@@ -4823,7 +4943,7 @@ export default function ApprovalsPage({
                                     overflowY: 'auto',
                                     zIndex: 1000,
                                   }}
-                                  className="rounded-md border border-slate-200 bg-white shadow-xl"
+                                  className="rounded-md border border-border bg-card shadow-lg"
                                 >
                                   {displayTasks.map((t, i) => (
                                     <div
@@ -4833,8 +4953,8 @@ export default function ApprovalsPage({
                                       className={[
                                         "cursor-pointer px-4 py-2.5 text-sm leading-snug",
                                         transferTask === t
-                                          ? "bg-sky-600 text-white font-medium"
-                                          : "text-slate-800 hover:bg-sky-50 hover:text-sky-700",
+                                          ? "bg-info/10 text-info font-medium ring-1 ring-inset ring-info/25"
+                                          : "text-foreground hover:bg-info/8 hover:text-info",
                                       ].join(" ")}
                                     >
                                       {t}
@@ -4850,10 +4970,10 @@ export default function ApprovalsPage({
                   </div>
 
                   {currentOfficeKey === 'GSO' && transferDest.toUpperCase() === 'RETURNED' && (
-                    <div className="space-y-3 p-3 border border-slate-200 rounded-md bg-slate-50">
-                      <div className="text-sm font-semibold text-slate-800">Split into Sub-Documents</div>
+                    <div className="space-y-3 p-3 border border-border rounded-md bg-muted/50">
+                      <div className="text-sm font-semibold text-foreground">Split into Sub-Documents</div>
                       <div className="space-y-2">
-                        <div className="text-xs font-medium text-slate-600">Number of Sub-Documents</div>
+                        <div className="text-xs font-medium text-muted-foreground">Number of Sub-Documents</div>
                         <input
                           type="number"
                           min="0"
@@ -4878,34 +4998,34 @@ export default function ApprovalsPage({
                               return next
                             })
                           }}
-                          className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                          className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm"
                         />
                       </div>
 
                       <div className="max-h-60 overflow-y-auto space-y-3 pr-1">
                         {subDocItems.map((item, idx) => (
-                          <div key={idx} className="p-2 border border-slate-200 rounded bg-white space-y-2 shadow-sm opacity-80">
-                            <div className="text-[10px] font-bold text-slate-400">SUB-DOCUMENT #{idx + 1}</div>
+                          <div key={idx} className="p-2 border border-border rounded bg-card space-y-2 shadow-sm opacity-80">
+                            <div className="text-[10px] font-semibold text-muted-foreground/75">SUB-DOCUMENT #{idx + 1}</div>
                             <input
                               type="text"
                               disabled
                               placeholder="Tracking Number"
                               value={item.trackingNo}
-                              className="h-8 w-full rounded border border-slate-200 bg-slate-50 px-2 text-xs cursor-not-allowed"
+                              className="h-8 w-full rounded border border-border bg-muted/50 px-2 text-xs cursor-not-allowed"
                             />
                             <input
                               type="text"
                               disabled
                               placeholder="Purpose"
                               value={item.purpose}
-                              className="h-8 w-full rounded border border-slate-200 bg-slate-50 px-2 text-xs cursor-not-allowed"
+                              className="h-8 w-full rounded border border-border bg-muted/50 px-2 text-xs cursor-not-allowed"
                             />
                             <input
                               type="text"
                               disabled
                               placeholder="Amount"
                               value={item.amount}
-                              className="h-8 w-full rounded border border-slate-200 bg-slate-50 px-2 text-xs cursor-not-allowed"
+                              className="h-8 w-full rounded border border-border bg-muted/50 px-2 text-xs cursor-not-allowed"
                             />
                           </div>
                         ))}
@@ -4916,11 +5036,11 @@ export default function ApprovalsPage({
 
                 </div>
 
-                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                   <button
                     type="button"
                     onClick={() => { setTransferRow(null); setTransferTask(""); setTransferRemarks(""); setTransferTaskDropdownOpen(false); }}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   >
                     Cancel
                   </button>
@@ -4977,7 +5097,7 @@ export default function ApprovalsPage({
                         )
                       }
                     }}
-                    className="inline-flex h-9 items-center justify-center rounded-md bg-sky-600 px-4 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                    className="inline-flex h-9 items-center justify-center rounded-md bg-info/10 px-4 text-sm font-semibold text-info transition hover:bg-info/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
                   >
                     {transferDest.toUpperCase() === 'RETURNED' ? 'Confirm Transfer' : 'Transfer'}
                   </button>
@@ -5003,19 +5123,19 @@ export default function ApprovalsPage({
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Confirm Transfer</div>
-                      <div className="truncate text-xs text-slate-600">{returnConfirmRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Confirm Transfer</div>
+                      <div className="truncate text-xs text-muted-foreground">{returnConfirmRow.trackingNo}</div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 px-4 py-4 text-sm text-slate-700">
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Return Details</div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">{returnConfirmMessage}</div>
-                      <div className="mt-2 grid gap-1 text-xs text-slate-700">
+                  <div className="space-y-3 px-4 py-4 text-sm text-foreground/80">
+                    <div className="rounded-lg border border-border bg-muted/50 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Return Details</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">{returnConfirmMessage}</div>
+                      <div className="mt-2 grid gap-1 text-xs text-foreground/80">
                         <div>
                           <span className="font-semibold">Return to Office:</span> {String(returnConfirmRow?.doc?.office || "").trim() || "-"}
                         </div>
@@ -5023,28 +5143,28 @@ export default function ApprovalsPage({
                           <span className="font-semibold">Processed By:</span> {actionUserLabel || "-"}
                         </div>
                       </div>
-                      <div className="mt-1 text-xs text-slate-600">This will send the document back to the end user.</div>
+                      <div className="mt-1 text-xs text-muted-foreground">This will send the document back to the end user.</div>
                     </div>
 
                     <div className="space-y-2">
-                      <div className="text-sm font-semibold text-slate-700">Remarks</div>
+                      <div className="text-sm font-semibold text-foreground/80">Remarks</div>
                       <input
                         value={returnConfirmRemarks}
                         onChange={(e) => setReturnConfirmRemarks(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter remarks..."
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setReturnConfirmRow(null)
                         setReturnConfirmRemarks("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -5059,7 +5179,7 @@ export default function ApprovalsPage({
                         setReturnConfirmRemarks("")
                         await submitRowLog(row, { label, color: 'bg-rose-600' }, 'returned')
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-4 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
                     >
                       Confirm Transfer
                     </button>
@@ -5085,26 +5205,26 @@ export default function ApprovalsPage({
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-6">
-                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
                   {/* Header */}
-                  <div className="flex items-center gap-3 border-b border-slate-200 bg-emerald-600 px-4 py-3">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/20">
+                  <div className="flex items-center gap-3 border-b border-border bg-success px-4 py-3">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card/20">
                       <svg className="size-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-base font-semibold text-white">Approve Document</div>
-                      <div className="truncate text-xs text-emerald-100">{approveRow.trackingNo}</div>
+                      <div className="truncate text-xs text-success-foreground">{approveRow.trackingNo}</div>
                     </div>
                   </div>
 
                   {/* Body */}
                   <div className="space-y-4 px-4 py-5">
                     {/* Document info summary */}
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Document Details</div>
-                      <div className="grid gap-1 text-xs text-slate-700">
+                    <div className="rounded-lg border border-border bg-muted/50 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Document Details</div>
+                      <div className="grid gap-1 text-xs text-foreground/80">
                         <div>
                           <span className="font-semibold">Tracking No:</span> {approveRow.trackingNo}
                         </div>
@@ -5122,63 +5242,63 @@ export default function ApprovalsPage({
 
                     {/* Office selection */}
                     <div className="space-y-2">
-                      <div className="text-sm font-semibold text-slate-700">Transfer To Office</div>
-                      <p className="text-xs text-slate-500">Select which office will receive this approved document.</p>
+                      <div className="text-sm font-semibold text-foreground/80">Transfer To Office</div>
+                      <p className="text-xs text-muted-foreground">Select which office will receive this approved document.</p>
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <button
                           type="button"
                           onClick={() => setApproveDestOffice("BUDGET")}
                           className={`relative flex flex-col gap-1.5 rounded-lg border-2 p-3 text-left transition focus:outline-none focus-visible:outline-none ${approveDestOffice === "BUDGET"
-                            ? "border-emerald-600 bg-emerald-50"
-                            : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                            ? "border-success bg-success/8"
+                            : "border-border bg-card hover:border-input hover:bg-muted/50"
                             }`}
                         >
                           {approveDestOffice === "BUDGET" ? (
-                            <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-emerald-600">
+                            <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-success">
                               <svg className="size-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
                             </span>
                           ) : null}
-                          <div className="flex size-8 items-center justify-center rounded-md bg-sky-100">
-                            <svg className="size-4 text-sky-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                          <div className="flex size-8 items-center justify-center rounded-md bg-info/12">
+                            <svg className="size-4 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M3 6h18M9 14h6M9 18h6" />
                             </svg>
                           </div>
-                          <div className="text-xs font-bold text-slate-900">Budget Office</div>
-                          <div className="text-[10px] leading-snug text-slate-500">For OBR Signing</div>
+                          <div className="text-xs font-semibold text-foreground">Budget Office</div>
+                          <div className="text-[10px] leading-snug text-muted-foreground">For OBR Signing</div>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setApproveDestOffice("PTO")}
                           className={`relative flex flex-col gap-1.5 rounded-lg border-2 p-3 text-left transition focus:outline-none focus-visible:outline-none ${approveDestOffice === "PTO"
-                            ? "border-emerald-600 bg-emerald-50"
-                            : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                            ? "border-success bg-success/8"
+                            : "border-border bg-card hover:border-input hover:bg-muted/50"
                             }`}
                         >
                           {approveDestOffice === "PTO" ? (
-                            <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-emerald-600">
+                            <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-success">
                               <svg className="size-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
                             </span>
                           ) : null}
-                          <div className="flex size-8 items-center justify-center rounded-md bg-violet-100">
-                            <svg className="size-4 text-violet-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                          <div className="flex size-8 items-center justify-center rounded-md bg-primary/12">
+                            <svg className="size-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                           </div>
-                          <div className="text-xs font-bold text-slate-900">PTO</div>
-                          <div className="text-[10px] leading-snug text-slate-500">For PR Signing</div>
+                          <div className="text-xs font-semibold text-foreground">PTO</div>
+                          <div className="text-[10px] leading-snug text-muted-foreground">For PR Signing</div>
                         </button>
                       </div>
                     </div>
 
                     {/* Selected summary */}
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5">
-                      <div className="flex items-center gap-2 text-xs text-emerald-800">
-                        <svg className="size-3.5 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <div className="rounded-lg border border-success/25 bg-success/8 px-3 py-2.5">
+                      <div className="flex items-center gap-2 text-xs text-success">
+                        <svg className="size-3.5 shrink-0 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <span>
@@ -5190,11 +5310,11 @@ export default function ApprovalsPage({
                   </div>
 
                   {/* Footer */}
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => setApproveRow(null)}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -5262,7 +5382,7 @@ export default function ApprovalsPage({
                           setRowActionBusy(null)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                     >
                       Confirm Approval
                     </button>
@@ -5289,37 +5409,37 @@ export default function ApprovalsPage({
           >
             <div className="min-h-full w-full">
               <div className="flex min-h-full items-start justify-center py-10">
-                <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-base font-semibold text-slate-900">Edit OBR No</div>
-                      <div className="truncate text-xs text-slate-600">{editObrRow.trackingNo}</div>
+                      <div className="truncate text-base font-semibold text-foreground">Edit OBR No</div>
+                      <div className="truncate text-xs text-muted-foreground">{editObrRow.trackingNo}</div>
                     </div>
                   </div>
 
                   <div className="space-y-3 px-4 py-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700" htmlFor="obrNo">
+                      <label className="text-xs font-semibold text-foreground/80" htmlFor="obrNo">
                         OBR No
                       </label>
                       <input
                         id="obrNo"
                         value={editObrValue}
                         onChange={(e) => setEditObrValue(e.target.value)}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                        className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                         placeholder="Enter OBR No"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
                         setEditObrRow(null)
                         setEditObrValue("")
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                     >
                       Cancel
                     </button>
@@ -5355,7 +5475,7 @@ export default function ApprovalsPage({
                           setEditObrBusy(false)
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                      className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                     >
                       Save
                     </button>
@@ -5387,7 +5507,7 @@ export default function ApprovalsPage({
       {/* Confirm Routing Slip Modal */}
       {confirmRoutingSlipModal ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
@@ -5396,36 +5516,36 @@ export default function ApprovalsPage({
             }
           }}
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div className="text-base font-semibold text-slate-900">Confirm Routing Slip Update</div>
+          <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="text-base font-semibold text-foreground">Confirm Routing Slip Update</div>
             </div>
-            <div className="px-5 py-4 text-sm text-slate-700 space-y-3">
+            <div className="px-5 py-4 text-sm text-foreground/80 space-y-3">
               <p>
                 Are you sure you want to update the routing slip for tracking number{" "}
-                <span className="font-semibold text-slate-900 font-mono">#{confirmRoutingSlipModal.trackingNo}</span>?
+                <span className="font-semibold text-foreground font-mono">#{confirmRoutingSlipModal.trackingNo}</span>?
               </p>
-              <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 text-xs text-slate-600 space-y-2">
+              <div className="rounded-lg border border-border bg-muted/60 p-3.5 text-xs text-muted-foreground space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-700">Previous:</span>
-                  <span className="text-slate-600 font-medium">
+                  <span className="font-semibold text-foreground/80">Previous:</span>
+                  <span className="text-muted-foreground font-medium">
                     {confirmRoutingSlipModal.prevVal || "— None —"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-700">New Category:</span>
-                  <span className="font-bold text-sky-700">
+                  <span className="font-semibold text-foreground/80">New Category:</span>
+                  <span className="font-semibold text-info">
                     {confirmRoutingSlipModal.newVal || "— None (Clear) —"}
                   </span>
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 disabled={isUpdatingRoutingSlip}
                 onClick={() => setConfirmRoutingSlipModal(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -5433,7 +5553,7 @@ export default function ApprovalsPage({
                 type="button"
                 disabled={isUpdatingRoutingSlip}
                 onClick={handleConfirmRoutingSlipUpdate}
-                className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded bg-info/10 px-4 text-sm font-medium text-info transition hover:bg-info/15 disabled:opacity-50 ring-1 ring-inset ring-info/25"
               >
                 {isUpdatingRoutingSlip ? "Updating…" : "Confirm Update"}
               </button>
@@ -5441,6 +5561,164 @@ export default function ApprovalsPage({
           </div>
         </div>
       ) : null}
+
+      {/* Review Action Success Modal — receipt style */}
+      {reviewSuccess ? (() => {
+        const isApprove = reviewSuccess.action === "approve"
+        const status = String(reviewSuccess.nextStatus || "")
+        const when = new Date(Number.isFinite(reviewSuccess.at) ? reviewSuccess.at : Date.now())
+        const dateText = when.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })
+        const timeText = when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: true })
+        const refNo = `RV-${when.getFullYear()}${String(when.getMonth() + 1).padStart(2, "0")}${String(when.getDate()).padStart(2, "0")}-${String(when.getHours()).padStart(2, "0")}${String(when.getMinutes()).padStart(2, "0")}${String(when.getSeconds()).padStart(2, "0")}`
+        const forwardedTo = isApprove
+          ? status === "pending-bac"
+            ? "Bids and Awards Committee (BAC)"
+            : status === "ready-transfer"
+              ? "Ready for Transfer"
+              : "—"
+          : "Requesting End-User"
+        const message = isApprove
+          ? status === "pending-bac"
+            ? "This document has been approved and formally endorsed to the Bids and Awards Committee (BAC) for further processing."
+            : status === "ready-transfer"
+              ? "This document has been approved and is now ready for transfer to the next office."
+              : "This document has been approved. The action has been duly recorded in its review logs."
+          : "This document has been returned to the requesting end-user for revision. The end-user will be notified to review the remarks and resubmit accordingly."
+        const close = () => setReviewSuccess(null)
+
+        const rows: Array<{ label: string; value: string; mono?: boolean; tone?: string }> = [
+          { label: "Tracking No.", value: reviewSuccess.trackingNo || "—", mono: true, tone: "font-semibold text-foreground" },
+          { label: "Action", value: isApprove ? "Approved" : "Returned to End-User", tone: `font-semibold ${isApprove ? "text-success" : "text-info"}` },
+          { label: "Forwarded To", value: forwardedTo },
+          ...(isApprove && reviewSuccess.routingSlip ? [{ label: "Routing Slip", value: reviewSuccess.routingSlip }] : []),
+          { label: "Remarks", value: reviewSuccess.remarks || "None" },
+        ]
+        const metaRows: Array<{ label: string; value: string }> = [
+          { label: "Processed By", value: reviewSuccess.processedBy || "—" },
+          { label: "Office", value: reviewSuccess.office || "—" },
+          { label: "Date", value: dateText },
+          { label: "Time", value: timeText },
+        ]
+
+        return (
+          <div
+            className="fixed inset-0 z-60 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-[2px]"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="review-success-title"
+            onMouseDown={(e) => {
+              if (e.currentTarget === e.target) close()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") close()
+            }}
+          >
+            <div className="w-full max-w-[380px] drop-shadow-2xl">
+              {/* Receipt body */}
+              <div className="relative overflow-hidden rounded-t-2xl bg-card">
+                {/* Accent strip */}
+                <div className={`h-1.5 w-full ${isApprove ? "bg-success" : "bg-info"}`} />
+
+                {/* Header */}
+                <div className="px-6 pb-5 pt-6 text-center">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">
+                    Bataan DTS · Review Receipt
+                  </div>
+                  <span
+                    className={`mx-auto mt-4 inline-flex size-14 items-center justify-center rounded-full ring-8 ${
+                      isApprove ? "bg-success/12 text-success ring-success/5" : "bg-info/12 text-info ring-info/5"
+                    }`}
+                  >
+                    {isApprove ? <CircleCheck className="size-7" /> : <Undo2 className="size-7" />}
+                  </span>
+                  <h3 id="review-success-title" className="mt-4 text-lg font-semibold tracking-tight text-foreground">
+                    {isApprove ? "Document Approved" : "Document Returned"}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Your action has been recorded successfully.</p>
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 font-mono text-[11px] text-muted-foreground">
+                    Ref. {refNo}
+                  </div>
+                </div>
+
+                {/* Tear line with side notches */}
+                <div className="relative h-5">
+                  <span className="absolute -left-2.5 top-1/2 size-5 -translate-y-1/2 rounded-full bg-black/50" aria-hidden="true" />
+                  <span className="absolute -right-2.5 top-1/2 size-5 -translate-y-1/2 rounded-full bg-black/50" aria-hidden="true" />
+                  <div className="absolute inset-x-5 top-1/2 border-t-2 border-dashed border-border" />
+                </div>
+
+                {/* Line items */}
+                <div className="space-y-2.5 px-6 py-4 text-xs">
+                  {rows.map((r) => (
+                    <div key={r.label} className="flex items-baseline gap-2">
+                      <span className="shrink-0 text-muted-foreground">{r.label}</span>
+                      <span className="mb-1 min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true" />
+                      <span
+                        className={`max-w-[60%] text-right wrap-break-word ${r.mono ? "font-mono" : ""} ${r.tone ?? "text-foreground/80"}`}
+                      >
+                        {r.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mx-6 border-t border-dashed border-border" />
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-6 py-4 text-xs">
+                  {metaRows.map((m) => (
+                    <div key={m.label} className="min-w-0">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{m.label}</div>
+                      <div className="mt-0.5 truncate font-medium text-foreground" title={m.value}>
+                        {m.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mx-6 border-t border-dashed border-border" />
+
+                {/* Message + QR code */}
+                <div className="px-6 pb-2 pt-4 text-center">
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">{message}</p>
+                  {reviewSuccess.trackingNo ? (
+                    <div className="mt-4 flex justify-center">
+                      <div className="rounded-lg bg-white p-2.5 ring-1 ring-black/10">
+                        <TrackingQrCode value={reviewSuccess.trackingNo} size={96} showValue={false} />
+                      </div>
+                    </div>
+                  ) : null}
+                  <div className="mt-3 text-[10px] uppercase tracking-[0.2em] text-muted-foreground/80">
+                    System-generated acknowledgment
+                  </div>
+                </div>
+
+                {/* Action */}
+                <div className="px-6 pb-5 pt-3">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={close}
+                    className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+
+              {/* Scalloped receipt edge */}
+              <div
+                aria-hidden="true"
+                className="h-3 w-full"
+                style={{
+                  backgroundImage: "radial-gradient(circle at 8px 0, var(--card) 8px, transparent 8.5px)",
+                  backgroundSize: "16px 12px",
+                  backgroundRepeat: "repeat-x",
+                }}
+              />
+            </div>
+          </div>
+        )
+      })() : null}
     </div >
   )
 }

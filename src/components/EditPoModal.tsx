@@ -165,24 +165,24 @@ export default function EditPoModal({
         if (e.currentTarget === e.target) onClose()
       }}
     >
-      <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border bg-muted/60 px-6 py-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+              <span className="inline-flex items-center rounded-md bg-success/12 px-2 py-0.5 text-xs font-semibold text-success">
                 GSO / PO Editor
               </span>
-              <h3 className="text-base font-bold text-slate-900">Edit Purchase Order (PO)</h3>
+              <h3 className="text-base font-semibold text-foreground">Edit Purchase Order (PO)</h3>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Tracking No: <span className="font-semibold text-slate-700">{initialData.trackingNo || "-"}</span>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Tracking No: <span className="font-semibold text-foreground/80">{initialData.trackingNo || "-"}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex size-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+            className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
             aria-label="Close"
           >
             <X className="size-5" />
@@ -193,20 +193,20 @@ export default function EditPoModal({
         <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-6 overflow-y-auto p-6 text-xs">
             {error ? (
-              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700 font-medium">
+              <div className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-destructive/8 p-3 text-destructive font-medium">
                 <AlertCircle className="size-4 shrink-0" />
                 <span>{error}</span>
               </div>
             ) : null}
 
             {/* Section 1: Supplier & PO Details */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-4">
-              <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px] border-b border-slate-200 pb-2">
+            <div className="rounded-lg border border-border/80 bg-muted/50 p-4 space-y-4">
+              <div className="font-semibold text-foreground uppercase tracking-wider text-[11px] border-b border-border pb-2">
                 1. Supplier &amp; PO Reference
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poSupplier">Supplier Name</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poSupplier">Supplier Name</label>
                   <input
                     id="poSupplier"
                     value={supplier}
@@ -216,27 +216,27 @@ export default function EditPoModal({
                         setConformeSupplierName(e.target.value)
                       }
                     }}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="Enter supplier name"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poAddress">Address</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poAddress">Address</label>
                   <input
                     id="poAddress"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="e.g. City of Balanga, Bataan"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poTin">TIN</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poTin">TIN</label>
                   <input
                     id="poTin"
                     value={tin}
                     onChange={(e) => setTin(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="000-000-000-000"
                   />
                 </div>
@@ -244,42 +244,42 @@ export default function EditPoModal({
 
               <div className="grid gap-3 sm:grid-cols-4">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poNo">PO No.</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poNo">PO No.</label>
                   <input
                     id="poNo"
                     value={poNo}
                     onChange={(e) => setPoNo(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 font-semibold focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground font-semibold focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="e.g. 2026-03-0145"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poDate">PO Date</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poDate">PO Date</label>
                   <input
                     id="poDate"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poMode">Mode of Procurement</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poMode">Mode of Procurement</label>
                   <input
                     id="poMode"
                     value={modeOfProcurement}
                     onChange={(e) => setModeOfProcurement(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="e.g. SVP / Public Bidding"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poPrNo">PR No.</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poPrNo">PR No.</label>
                   <input
                     id="poPrNo"
                     value={prNo}
                     onChange={(e) => setPrNo(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="PR Reference #"
                   />
                 </div>
@@ -287,48 +287,48 @@ export default function EditPoModal({
             </div>
 
             {/* Section 2: Delivery & Payment Details */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-4">
-              <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px] border-b border-slate-200 pb-2">
+            <div className="rounded-lg border border-border/80 bg-muted/50 p-4 space-y-4">
+              <div className="font-semibold text-foreground uppercase tracking-wider text-[11px] border-b border-border pb-2">
                 2. Place of Delivery &amp; Terms
               </div>
               <div className="grid gap-3 sm:grid-cols-4">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poPlace">Place of Delivery</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poPlace">Place of Delivery</label>
                   <input
                     id="poPlace"
                     value={placeOfDelivery}
                     onChange={(e) => setPlaceOfDelivery(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="PG-BATAAN"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poDateDelivery">Date of Delivery</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poDateDelivery">Date of Delivery</label>
                   <input
                     id="poDateDelivery"
                     value={dateOfDelivery}
                     onChange={(e) => setDateOfDelivery(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="e.g. 7 Calendar Days"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poDeliveryTerm">Delivery Term</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poDeliveryTerm">Delivery Term</label>
                   <input
                     id="poDeliveryTerm"
                     value={deliveryTerm}
                     onChange={(e) => setDeliveryTerm(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="e.g. FOB Destination"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poPaymentTerm">Payment Term</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poPaymentTerm">Payment Term</label>
                   <input
                     id="poPaymentTerm"
                     value={paymentTerm}
                     onChange={(e) => setPaymentTerm(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="e.g. Full Payment upon inspection"
                   />
                 </div>
@@ -336,13 +336,13 @@ export default function EditPoModal({
             </div>
 
             {/* Section 3: Items Table */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">
+            <div className="rounded-lg border border-border/80 bg-muted/50 p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="font-semibold text-foreground uppercase tracking-wider text-[11px]">
                   3. Line Items &amp; Quantities ({items.length})
                 </div>
                 <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1.5 text-[11px] text-slate-600 font-medium">
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium">
                     <span>Items/page:</span>
                     <input
                       id="poItemsPerPage"
@@ -351,14 +351,14 @@ export default function EditPoModal({
                       max={30}
                       value={itemsPerPage}
                       onChange={(e) => setItemsPerPage(Math.max(1, parseInt(e.target.value) || 10))}
-                      className="h-7 w-14 rounded border border-slate-200 px-2 text-xs text-center focus:border-emerald-500 focus:outline-none"
+                      className="h-7 w-14 rounded border border-border px-2 text-xs text-center focus:border-success focus:outline-none"
                       title="How many items fit on one page before a new page is added"
                     />
                   </label>
                   <button
                     type="button"
                     onClick={addItem}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 focus:outline-none"
+                    className="inline-flex items-center gap-1 rounded-lg bg-success/10 px-2.5 py-1 text-xs font-semibold text-success transition hover:bg-success/15 focus:outline-none ring-1 ring-inset ring-success/25"
                   >
                     <Plus className="size-3.5" />
                     Add Item
@@ -366,9 +366,9 @@ export default function EditPoModal({
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+              <div className="overflow-x-auto rounded-lg border border-border bg-card">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold">
+                  <thead className="bg-muted text-foreground/80 border-b border-border font-semibold">
                     <tr>
                       <th className="w-16 px-2.5 py-2">Item #</th>
                       <th className="w-20 px-2.5 py-2">Unit</th>
@@ -379,21 +379,21 @@ export default function EditPoModal({
                       <th className="w-10 px-2 py-2 text-center"></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-border">
                     {items.map((it, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/50">
+                      <tr key={idx} className="hover:bg-muted/50">
                         <td className="px-2 py-1.5">
                           <input
                             value={it.stockPropertyNo ?? idx + 1}
                             onChange={(e) => handleItemChange(idx, "stockPropertyNo", e.target.value)}
-                            className="h-8 w-full rounded border border-slate-200 px-2 text-xs text-center"
+                            className="h-8 w-full rounded border border-border px-2 text-xs text-center"
                           />
                         </td>
                         <td className="px-2 py-1.5">
                           <input
                             value={it.unit ?? ""}
                             onChange={(e) => handleItemChange(idx, "unit", e.target.value)}
-                            className="h-8 w-full rounded border border-slate-200 px-2 text-xs"
+                            className="h-8 w-full rounded border border-border px-2 text-xs"
                             placeholder="pc/lot/box"
                           />
                         </td>
@@ -401,7 +401,7 @@ export default function EditPoModal({
                           <input
                             value={it.description ?? ""}
                             onChange={(e) => handleItemChange(idx, "description", e.target.value)}
-                            className="h-8 w-full rounded border border-slate-200 px-2 text-xs"
+                            className="h-8 w-full rounded border border-border px-2 text-xs"
                             placeholder="Item description"
                           />
                         </td>
@@ -411,7 +411,7 @@ export default function EditPoModal({
                             step="any"
                             value={it.quantity ?? ""}
                             onChange={(e) => handleItemChange(idx, "quantity", e.target.value)}
-                            className="h-8 w-full rounded border border-slate-200 px-2 text-xs text-right"
+                            className="h-8 w-full rounded border border-border px-2 text-xs text-right"
                           />
                         </td>
                         <td className="px-2 py-1.5">
@@ -420,7 +420,7 @@ export default function EditPoModal({
                             step="any"
                             value={it.unitCost ?? ""}
                             onChange={(e) => handleItemChange(idx, "unitCost", e.target.value)}
-                            className="h-8 w-full rounded border border-slate-200 px-2 text-xs text-right"
+                            className="h-8 w-full rounded border border-border px-2 text-xs text-right"
                           />
                         </td>
                         <td className="px-2 py-1.5">
@@ -429,7 +429,7 @@ export default function EditPoModal({
                             step="any"
                             value={it.amount ?? ""}
                             onChange={(e) => handleItemChange(idx, "amount", e.target.value)}
-                            className="h-8 w-full rounded border border-slate-200 px-2 text-xs text-right font-semibold"
+                            className="h-8 w-full rounded border border-border px-2 text-xs text-right font-semibold"
                           />
                         </td>
                         <td className="px-2 py-1.5 text-center">
@@ -437,7 +437,7 @@ export default function EditPoModal({
                             <button
                               type="button"
                               onClick={() => removeItem(idx)}
-                              className="text-slate-400 hover:text-rose-600 transition"
+                              className="text-muted-foreground/75 hover:text-destructive transition"
                               title="Delete row"
                             >
                               <Trash2 className="size-4" />
@@ -447,10 +447,10 @@ export default function EditPoModal({
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="bg-slate-50 border-t border-slate-200 font-bold">
+                  <tfoot className="bg-muted/50 border-t border-border font-semibold">
                     <tr>
-                      <td colSpan={5} className="px-3 py-2 text-right text-slate-700">Total:</td>
-                      <td className="px-3 py-2 text-right text-emerald-700 text-sm">
+                      <td colSpan={5} className="px-3 py-2 text-right text-foreground/80">Total:</td>
+                      <td className="px-3 py-2 text-right text-success text-sm">
                         ₱ {totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td></td>
@@ -461,82 +461,82 @@ export default function EditPoModal({
             </div>
 
             {/* Section 4: Signatories */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-4">
-              <div className="font-bold text-slate-800 uppercase tracking-wider text-[11px] border-b border-slate-200 pb-2">
+            <div className="rounded-lg border border-border/80 bg-muted/50 p-4 space-y-4">
+              <div className="font-semibold text-foreground uppercase tracking-wider text-[11px] border-b border-border pb-2">
                 4. Signatories &amp; Resolution
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poApprovedName">Approved By (Name)</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poApprovedName">Approved By (Name)</label>
                   <input
                     id="poApprovedName"
                     value={approvedByName}
                     onChange={(e) => setApprovedByName(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poApprovedDesig">Approved By (Designation)</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poApprovedDesig">Approved By (Designation)</label>
                   <input
                     id="poApprovedDesig"
                     value={approvedByDesignation}
                     onChange={(e) => setApprovedByDesignation(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poConforme">Conforme (Supplier / Authorized Rep)</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poConforme">Conforme (Supplier / Authorized Rep)</label>
                   <input
                     id="poConforme"
                     value={conformeSupplierName}
                     onChange={(e) => setConformeSupplierName(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poConformeDate">Conforme Date</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poConformeDate">Conforme Date</label>
                   <input
                     id="poConformeDate"
                     type="date"
                     value={conformeDate}
                     onChange={(e) => setConformeDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poResolution">Sanggunian Resolution No.</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poResolution">Sanggunian Resolution No.</label>
                   <input
                     id="poResolution"
                     value={sanggunianResolutionNo}
                     onChange={(e) => setSanggunianResolutionNo(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="Optional"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poSecretary">Secretary to the Sangguniang Panlalawigan</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poSecretary">Secretary to the Sangguniang Panlalawigan</label>
                   <input
                     id="poSecretary"
                     value={secretaryName}
                     onChange={(e) => setSecretaryName(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                     placeholder="Optional"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700" htmlFor="poSecretaryDate">Resolution Date</label>
+                  <label className="mb-1 block font-semibold text-foreground/80" htmlFor="poSecretaryDate">Resolution Date</label>
                   <input
                     id="poSecretaryDate"
                     type="date"
                     value={secretaryDate}
                     onChange={(e) => setSecretaryDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-success focus:outline-none focus:ring-1 focus:ring-success/30"
                   />
                 </div>
               </div>
@@ -544,18 +544,18 @@ export default function EditPoModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
+          <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/60 px-6 py-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus:outline-none"
+              className="rounded-lg border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground/80 shadow-xs transition hover:bg-muted/50 focus:outline-none"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 focus:outline-none disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-success/10 px-5 py-2 text-xs font-semibold text-success transition hover:bg-success/15 focus:outline-none disabled:opacity-50 ring-1 ring-inset ring-success/25"
             >
               <Save className="size-4" />
               {saving ? "Saving..." : "Save PO Changes"}

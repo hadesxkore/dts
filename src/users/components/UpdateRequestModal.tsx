@@ -275,6 +275,8 @@ export default function UpdateRequestModal({
     if (obrEnabled && !formData.accountCode.trim()) missing.push("Account Code")
     if (!formData.email.trim()) missing.push("Email Address")
     if (!formData.purpose.trim()) missing.push("Purpose")
+    const driveLink = formData.driveLink.trim()
+    if (!driveLink || driveLink.toUpperCase() === "N/A") missing.push("Drive Link")
 
     return missing
   }
@@ -448,14 +450,14 @@ export default function UpdateRequestModal({
     if (!finalize) {
       const nextDec = decPartRaw.slice(0, 2)
       if (dotIdx >= 0) {
-        return `₱ ${formattedInt}.${nextDec}`
+        return `₱\u00A0${formattedInt}.${nextDec}`
       }
-      return `₱ ${formattedInt}`
+      return `₱\u00A0${formattedInt}`
     }
 
     const n = Number.parseFloat(cleaned)
     if (!Number.isFinite(n)) return ''
-    return `₱ ${formatMoneyNumber(n)}`
+    return `₱\u00A0${formatMoneyNumber(n)}`
   }
 
   const focusTableCell = (rowIndex: number, colIndex: number) => {
@@ -512,10 +514,10 @@ export default function UpdateRequestModal({
       const pageSum = page.slice(startIdx, lastIdx).reduce((s2, r) => s2 + computeRowTotal(r), 0)
       return sum + pageSum
     }, 0)
-  const balancedForwardedText = balancedForwardedAmount ? `₱ ${formatMoneyNumber(balancedForwardedAmount)}` : ""
+  const balancedForwardedText = balancedForwardedAmount ? `₱\u00A0${formatMoneyNumber(balancedForwardedAmount)}` : ""
 
-  const grandTotalText = grandTotal ? `₱ ${formatMoneyNumber(grandTotal)}` : ""
-  const pageSubTotalText = pageSubTotal ? `₱ ${formatMoneyNumber(pageSubTotal)}` : ""
+  const grandTotalText = grandTotal ? `₱\u00A0${formatMoneyNumber(grandTotal)}` : ""
+  const pageSubTotalText = pageSubTotal ? `₱\u00A0${formatMoneyNumber(pageSubTotal)}` : ""
 
   const amountEditable = !prEnabled && obrEnabled
 
@@ -812,7 +814,7 @@ export default function UpdateRequestModal({
       const isAdminUser = role === "admin" || role === "superadmin"
       const office = typeof parsedUser?.office === "string" && parsedUser.office.trim() ? parsedUser.office.trim() : ""
 
-      let next = { ...defaultFormData }
+      const next = { ...defaultFormData }
       if (!isAdminUser && office) next.department = office
       if (preparedByName) next.contactNumber = preparedByName
 
@@ -929,13 +931,13 @@ export default function UpdateRequestModal({
       }}
     >
       {submitError ? (
-        <div className="fixed right-3 top-3 z-60 w-[min(380px,calc(100vw-1.5rem))] rounded-md border border-red-200 bg-white px-3 py-2 text-xs text-red-700 shadow-lg">
+        <div className="fixed right-3 top-3 z-60 w-[min(380px,calc(100vw-1.5rem))] rounded-md border border-destructive/25 bg-card px-3 py-2 text-xs text-destructive shadow-lg">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1 wrap-break-word">{submitError}</div>
             <button
               type="button"
               onClick={() => setSubmitError(null)}
-              className="inline-flex size-5 items-center justify-center rounded text-red-600 hover:bg-red-50"
+              className="inline-flex size-5 items-center justify-center rounded text-destructive hover:bg-destructive/8"
               aria-label="Close"
             >
               <X className="size-3.5" />
@@ -943,10 +945,10 @@ export default function UpdateRequestModal({
           </div>
         </div>
       ) : null}
-      <div className="flex h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
+      <div className="flex h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-card shadow-lg">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
         </div>
 
         {/* Scrollable Content + Side Panel */}
@@ -957,7 +959,7 @@ export default function UpdateRequestModal({
             <div className="grid gap-4 sm:grid-cols-3">
               {/* Row 1 */}
               <div className="space-y-1.5">
-                <label htmlFor="new-request-fund" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-fund" className="text-xs font-semibold text-foreground/80">
                   Fund
                 </label>
                 <select
@@ -965,7 +967,7 @@ export default function UpdateRequestModal({
                   value={formData.fund}
                   onChange={(e) => handleInputChange("fund", e.target.value)}
                   required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-2 text-sm focus:border-sky-500 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-card px-2 text-sm focus:border-info focus:outline-none"
                 >
                   <option value="">--</option>
                   {fundOptionsLoading ? <option value="">Loading...</option> : null}
@@ -980,7 +982,7 @@ export default function UpdateRequestModal({
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="new-request-section" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-section" className="text-xs font-semibold text-foreground/80">
                   Section
                 </label>
                 <input
@@ -988,11 +990,11 @@ export default function UpdateRequestModal({
                   type="text"
                   value={formData.section}
                   onChange={(e) => handleInputChange("section", e.target.value)}
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-card px-3 text-sm focus:border-info focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="new-request-fpp" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-fpp" className="text-xs font-semibold text-foreground/80">
                   FPP
                 </label>
                 <input
@@ -1001,13 +1003,13 @@ export default function UpdateRequestModal({
                   value={formData.fpp}
                   onChange={(e) => handleInputChange("fpp", e.target.value)}
                   required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-card px-3 text-sm focus:border-info focus:outline-none"
                 />
               </div>
 
               {/* Row 2 */}
               <div className="space-y-1.5">
-                <label htmlFor="new-request-department" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-department" className="text-xs font-semibold text-foreground/80">
                   Department
                 </label>
                 {isAdmin ? (
@@ -1020,7 +1022,7 @@ export default function UpdateRequestModal({
                       onChange={(e) => handleDepartmentChange(e.target.value)}
                       placeholder="Select or type department..."
                       required
-                      className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                      className="h-9 w-full rounded border border-input bg-card px-3 text-sm focus:border-info focus:outline-none"
                     />
                     <datalist id="new-request-department-list">
                       {officeOptions.map((o) => (
@@ -1037,12 +1039,12 @@ export default function UpdateRequestModal({
                     value={formData.department}
                     readOnly
                     required
-                    className="h-9 w-full rounded border border-slate-300 bg-slate-50 px-3 text-sm text-slate-600 focus:outline-none"
+                    className="h-9 w-full rounded border border-input bg-muted/50 px-3 text-sm text-muted-foreground focus:outline-none"
                   />
                 )}
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="new-request-amount" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-amount" className="text-xs font-semibold text-foreground/80">
                   Amount
                 </label>
                 <input
@@ -1059,12 +1061,12 @@ export default function UpdateRequestModal({
                     setFormData((prev) => ({ ...prev, amount: formatPesoInput(prev.amount, true) }))
                   }}
                   required
-                  className={`h-9 w-full rounded border border-slate-300 px-3 text-sm focus:border-sky-500 focus:outline-none ${amountEditable ? "bg-white" : "bg-slate-50 text-slate-600"
+                  className={`h-9 w-full rounded border border-input px-3 text-sm focus:border-info focus:outline-none ${amountEditable ? "bg-card" : "bg-muted/50 text-muted-foreground"
                     }`}
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="new-request-contact-number" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-contact-number" className="text-xs font-semibold text-foreground/80">
                   Created by
                 </label>
                 <input
@@ -1073,7 +1075,7 @@ export default function UpdateRequestModal({
                   value={formData.contactNumber}
                   readOnly
                   required
-                  className="h-9 w-full rounded border border-slate-300 bg-slate-50 px-3 text-sm text-slate-600 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-muted/50 px-3 text-sm text-muted-foreground focus:outline-none"
                 />
               </div>
 
@@ -1081,7 +1083,7 @@ export default function UpdateRequestModal({
               <div className="space-y-1.5">
                 <label
                   htmlFor="new-request-responsibility-center"
-                  className="text-xs font-semibold text-slate-700"
+                  className="text-xs font-semibold text-foreground/80"
                 >
                   Responsibility Center
                 </label>
@@ -1091,11 +1093,11 @@ export default function UpdateRequestModal({
                   value={formData.responsibilityCenter}
                   onChange={(e) => handleInputChange("responsibilityCenter", e.target.value)}
                   required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-card px-3 text-sm focus:border-info focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="new-request-account-code" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-account-code" className="text-xs font-semibold text-foreground/80">
                   Account Code
                 </label>
                 <input
@@ -1104,11 +1106,11 @@ export default function UpdateRequestModal({
                   value={formData.accountCode}
                   onChange={(e) => handleInputChange("accountCode", e.target.value)}
                   required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-card px-3 text-sm focus:border-info focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="new-request-email" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="new-request-email" className="text-xs font-semibold text-foreground/80">
                   Email Address
                 </label>
                 <input
@@ -1117,29 +1119,30 @@ export default function UpdateRequestModal({
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
                   required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm text-slate-500 focus:border-sky-500 focus:outline-none"
+                  className="h-9 w-full rounded border border-input bg-card px-3 text-sm text-muted-foreground focus:border-info focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Drive Link */}
             <div className="mt-4 space-y-1.5">
-              <label htmlFor="new-request-drive-link" className="text-xs font-semibold text-slate-700">
-                Drive Link{" "}
-                <span className="font-normal text-sky-500">(For other attachments to be checked.)</span>
+              <label htmlFor="new-request-drive-link" className="text-xs font-semibold text-foreground/80">
+                Drive Link <span className="text-destructive">*</span>{" "}
+                <span className="font-normal text-info">(For other attachments to be checked.)</span>
               </label>
               <input
                 id="new-request-drive-link"
                 type="text"
                 value={formData.driveLink}
                 onChange={(e) => handleInputChange("driveLink", e.target.value)}
-                className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                required
+                className="h-9 w-full rounded border border-input bg-card px-3 text-sm focus:border-info focus:outline-none"
               />
             </div>
 
             {/* Purpose */}
             <div className="mt-4 space-y-1.5">
-              <label htmlFor="new-request-purpose" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="new-request-purpose" className="text-xs font-semibold text-foreground/80">
                 Purpose
               </label>
               <textarea
@@ -1148,24 +1151,24 @@ export default function UpdateRequestModal({
                 onChange={(e) => handleInputChange("purpose", e.target.value)}
                 rows={2}
                 required
-                className="h-16 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                className="h-16 w-full rounded border border-input bg-card px-3 py-2 text-sm focus:border-info focus:outline-none"
               />
             </div>
 
             {/* Notes for OBR */}
             <div className="mt-4 space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Notes (for OBR)</label>
+              <label className="text-xs font-semibold text-foreground/80">Notes (for OBR)</label>
               <textarea
                 value={formData.notes}
                 onChange={(e) => handleInputChange("notes", e.target.value)}
                 rows={2}
-                className="h-16 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                className="h-16 w-full rounded border border-input bg-card px-3 py-2 text-sm focus:border-info focus:outline-none"
                 placeholder="Additional notes to appear in OBR particulars..."
               />
             </div>
 
             {/* PR/OBR Toggles */}
-            <div className="mt-4 flex items-center gap-6 rounded border border-slate-300 p-3">
+            <div className="mt-4 flex items-center gap-6 rounded border border-input p-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1178,15 +1181,15 @@ export default function UpdateRequestModal({
                       return next
                     })
                   }}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${prEnabled ? "bg-sky-500" : "bg-slate-300"
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${prEnabled ? "bg-sky-500" : "bg-input"
                     }`}
                 >
                   <span
-                    className={`inline-block size-4 rounded-full bg-white transition ${prEnabled ? "translate-x-5" : "translate-x-1"
+                    className={`inline-block size-4 rounded-full bg-card transition ${prEnabled ? "translate-x-5" : "translate-x-1"
                       }`}
                   />
                 </button>
-                <span className="text-sm font-medium text-slate-700">PR</span>
+                <span className="text-sm font-medium text-foreground/80">PR</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -1200,20 +1203,20 @@ export default function UpdateRequestModal({
                       return next
                     })
                   }}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${obrEnabled ? "bg-sky-500" : "bg-slate-300"
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${obrEnabled ? "bg-sky-500" : "bg-input"
                     }`}
                 >
                   <span
-                    className={`inline-block size-4 rounded-full bg-white transition ${obrEnabled ? "translate-x-5" : "translate-x-1"
+                    className={`inline-block size-4 rounded-full bg-card transition ${obrEnabled ? "translate-x-5" : "translate-x-1"
                       }`}
                   />
                 </button>
-                <span className="text-sm font-medium text-slate-700">OBR</span>
+                <span className="text-sm font-medium text-foreground/80">OBR</span>
               </div>
             </div>
 
             {/* PR/OBR Tabs */}
-            <div className="mt-4 border-b border-slate-200">
+            <div className="mt-4 border-b border-border">
               <div className="flex items-end justify-between gap-3">
                 <div className="flex">
                   <button
@@ -1221,10 +1224,10 @@ export default function UpdateRequestModal({
                     disabled={!prEnabled}
                     onClick={() => setActiveTab("pr")}
                     className={`px-4 py-2 text-sm font-medium ${!prEnabled
-                      ? "cursor-not-allowed text-slate-300"
+                      ? "cursor-not-allowed text-muted-foreground/50"
                       : activeTab === "pr"
-                        ? "border-b-2 border-sky-500 text-sky-600"
-                        : "text-slate-600 hover:text-slate-800"
+                        ? "border-b-2 border-info text-info"
+                        : "text-muted-foreground hover:text-foreground"
                       }`}
                   >
                     PR
@@ -1234,10 +1237,10 @@ export default function UpdateRequestModal({
                     disabled={!obrEnabled}
                     onClick={() => setActiveTab("obr")}
                     className={`px-4 py-2 text-sm font-medium ${!obrEnabled
-                      ? "cursor-not-allowed text-slate-300"
+                      ? "cursor-not-allowed text-muted-foreground/50"
                       : activeTab === "obr"
-                        ? "border-b-2 border-sky-500 text-sky-600"
-                        : "text-slate-600 hover:text-slate-800"
+                        ? "border-b-2 border-info text-info"
+                        : "text-muted-foreground hover:text-foreground"
                       }`}
                   >
                     OBR
@@ -1250,7 +1253,7 @@ export default function UpdateRequestModal({
                       type="button"
                       onClick={() => setActivePrPage((p) => Math.max(0, p - 1))}
                       disabled={activePrPage === 0}
-                      className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-7 items-center justify-center rounded border border-input bg-card px-2 text-xs font-medium text-foreground/80 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Prev
                     </button>
@@ -1258,7 +1261,7 @@ export default function UpdateRequestModal({
                       type="button"
                       onClick={() => setActivePrPage((p) => Math.min(prPageCount - 1, p + 1))}
                       disabled={activePrPage >= prPageCount - 1}
-                      className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-7 items-center justify-center rounded border border-input bg-card px-2 text-xs font-medium text-foreground/80 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Next
                     </button>
@@ -1292,7 +1295,7 @@ export default function UpdateRequestModal({
                           return next
                         })
                       }}
-                      className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-7 items-center justify-center rounded border border-input bg-card px-2 text-xs font-medium text-foreground/80 hover:bg-muted/50"
                     >
                       Add Row
                     </button>
@@ -1305,7 +1308,7 @@ export default function UpdateRequestModal({
                         setActivePrPage(prPagesLenRef.current)
                         tableInputRefs.current = []
                       }}
-                      className="inline-flex h-7 items-center justify-center rounded bg-sky-600 px-2 text-xs font-medium text-white transition hover:bg-sky-700"
+                      className="inline-flex h-7 items-center justify-center rounded bg-info/10 px-2 text-xs font-medium text-info transition hover:bg-info/15 ring-1 ring-inset ring-info/25"
                     >
                       Add Page
                     </button>
@@ -1321,11 +1324,11 @@ export default function UpdateRequestModal({
                 {activeTab === "pr" && prEnabled ? (
                   /* PR Form - Interactive */
                   <div className="border border-black relative min-h-[600px] p-4 max-w-2xl mx-auto" style={{ fontFamily: 'Times New Roman, Times, serif' }}>
-                    <div className="absolute right-2 top-2 text-xs font-bold bg-white px-1">
+                    <div className="absolute right-2 top-2 text-xs font-semibold bg-card px-1">
                       {prPageCount > 0 ? `${activePrPage + 1} of ${prPageCount}` : "1 of 1"}
                     </div>
-                    <h3 className="text-center text-lg font-bold uppercase tracking-wide">Purchase Request</h3>
-                    <div className="mt-2 flex justify-between text-xs font-bold">
+                    <h3 className="text-center text-lg font-semibold uppercase tracking-wide">Purchase Request</h3>
+                    <div className="mt-2 flex justify-between text-xs font-semibold">
                       <span>LGU: <span className="underline">PROVINCIAL GOVERNMENT OF BATAAN</span></span>
                       <span className="pr-2">
                         FUND:{" "}
@@ -1334,18 +1337,18 @@ export default function UpdateRequestModal({
                     </div>
 
                     <div className="mt-2 border border-black min-h-[500px] p-0 mb-1">
-                      <div className="grid grid-cols-[120px_1fr_120px] text-xs font-bold">
+                      <div className="grid grid-cols-[120px_1fr_120px] text-xs font-semibold">
                         <div className="border-r border-black p-1">Department: {formData.department || ""}</div>
                         <div className="p-1">PR No.: {prNo || ""}</div>
                         <div className="p-1 pl-2">Date:</div>
                       </div>
-                      <div className="grid grid-cols-[120px_1fr_120px] border-b border-black text-xs font-bold">
+                      <div className="grid grid-cols-[120px_1fr_120px] border-b border-black text-xs font-semibold">
                         <div className="border-r border-black p-1">Section: {formData.section || ""}</div>
                         <div className="p-1">FPP: {formData.fpp || ""}</div>
                         <div className="p-1" />
                       </div>
 
-                      <div className="grid grid-cols-[60px_60px_1fr_70px_80px_80px_32px] border-b border-black text-xs font-bold text-center">
+                      <div className="grid grid-cols-[60px_60px_1fr_70px_80px_80px_32px] border-b border-black text-xs font-semibold text-center">
                         <div className="border-r border-black py-1">Item No.</div>
                         <div className="border-r border-black py-1">Unit</div>
                         <div className="border-r border-black py-1">Item Description</div>
@@ -1363,7 +1366,7 @@ export default function UpdateRequestModal({
                         const pastedLineTotal = parseMoney(row.totalCost)
                         const computedTotal = Number.isFinite(qty) && Number.isFinite(unitCost) ? qty * unitCost : NaN
                         const rowTotal = Number.isFinite(pastedLineTotal) ? pastedLineTotal : computedTotal
-                        const totalText = Number.isFinite(rowTotal) ? `₱ ${formatMoneyNumber(rowTotal)}` : ""
+                        const totalText = Number.isFinite(rowTotal) ? `₱\u00A0${formatMoneyNumber(rowTotal)}` : ""
                         const autoItemNo = (() => {
                           if (isTotalRow || isCarryRow || !isPrItemRowFilled(row)) return ""
 
@@ -1452,14 +1455,14 @@ export default function UpdateRequestModal({
                             <div
                               className={
                                 isTotalRow
-                                  ? "border-r border-black min-h-5 px-1 flex items-center justify-center font-bold"
-                                  : "border-r border-black min-h-5 px-1 font-bold min-w-0"
+                                  ? "border-r border-black min-h-5 px-1 flex items-center justify-center font-semibold"
+                                  : "border-r border-black min-h-5 px-1 font-semibold min-w-0"
                               }
                             >
                               {isTotalRow ? (
                                 isLastPrPage ? "TOTAL" : "SUB-TOTAL"
                               ) : isCarryRow ? (
-                                <div className="h-full w-full flex items-center justify-center text-xs font-bold">BALANCED FORWARDED</div>
+                                <div className="h-full w-full flex items-center justify-center text-xs font-semibold">BALANCED FORWARDED</div>
                               ) : (
                                 <textarea
                                   rows={1}
@@ -1542,7 +1545,7 @@ export default function UpdateRequestModal({
                               ) : isCarryRow ? (
                                 balancedForwardedText
                               ) : row.totalCost ? (
-                                <span className="text-black">₱ {row.totalCost}</span>
+                                <span className="text-black">₱&nbsp;{row.totalCost}</span>
                               ) : totalText ? (
                                 <span className="text-black">{totalText}</span>
                               ) : (
@@ -1575,7 +1578,7 @@ export default function UpdateRequestModal({
                                   onClick={() => {
                                     deletePrRow(activePrPage, index)
                                   }}
-                                  className="inline-flex items-center justify-center rounded bg-rose-600 px-1 text-[10px] font-bold text-white hover:bg-rose-700"
+                                  className="inline-flex items-center justify-center rounded bg-destructive px-1 text-[10px] font-semibold text-white hover:bg-destructive/90"
                                   title="Delete row"
                                 >
                                   X
@@ -1588,7 +1591,7 @@ export default function UpdateRequestModal({
                     </div>
 
                     <div className="grid grid-cols-[70px_1fr] gap-2 text-xs">
-                      <div className="font-bold">Purpose:</div>
+                      <div className="font-semibold">Purpose:</div>
                       <div className="min-h-12 whitespace-pre-wrap wrap-break-word">{formData.purpose || ""}</div>
                     </div>
 
@@ -1610,13 +1613,13 @@ export default function UpdateRequestModal({
                         <div className="border-r border-black border-b border-black row-span-2 h-8" />
                         <div className="border-b border-black row-span-2 h-8" />
 
-                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-bold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
+                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-semibold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
                           {prSignatories.requestedByName || deptHeadName}
                         </div>
-                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-bold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
+                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-semibold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
                           {prSignatories.cashAvailabilityName}
                         </div>
-                        <div className="h-[18px] px-0.5 text-center text-[10px] font-bold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
+                        <div className="h-[18px] px-0.5 text-center text-[10px] font-semibold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
                           {prSignatories.approvedByName}
                         </div>
 
@@ -1643,9 +1646,9 @@ export default function UpdateRequestModal({
                         <img src="/images/bataan OBR LOGO.jpg" alt="Bataan" className="h-14 w-14 object-contain" />
                       </div>
                       <div className="text-center font-sans flex flex-col items-center gap-1">
-                        <div className="text-[16px] font-bold leading-tight">Republic of the Philippines</div>
-                        <div className="text-[18px] font-bold leading-tight">PROVINCIAL GOVERNMENT OF BATAAN</div>
-                        <div className="text-[15px] font-bold leading-tight">Balanga City, Bataan</div>
+                        <div className="text-[16px] font-semibold leading-tight">Republic of the Philippines</div>
+                        <div className="text-[18px] font-semibold leading-tight">PROVINCIAL GOVERNMENT OF BATAAN</div>
+                        <div className="text-[15px] font-semibold leading-tight">Balanga City, Bataan</div>
                       </div>
                       <div className="flex justify-center">
                         <img src="/images/1Bataan.jpg" alt="1Bataan" className="h-14 w-14 object-contain" />
@@ -1655,35 +1658,35 @@ export default function UpdateRequestModal({
                     <div className="mt-6 border border-black min-h-[500px] flex flex-col font-sans overflow-hidden">
                       <div className="flex-1 flex flex-col">
                         <div className="grid grid-cols-[1fr_200px] h-8 border-b-2 border-black">
-                          <div className="flex items-center justify-center font-bold">OBLIGATION REQUEST</div>
+                          <div className="flex items-center justify-center font-semibold">OBLIGATION REQUEST</div>
                           <div className="flex items-center px-2 text-xs border-l-2 border-black">
                             NO. {formData.fund === "SEF" ? "200-26-" : "100-26-"}
                           </div>
                         </div>
 
                         <div className="grid grid-cols-[70px_1fr] h-7 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-2 flex items-center font-bold text-sm">Payee</div>
+                          <div className="border-r-2 border-black px-2 flex items-center font-semibold text-sm">Payee</div>
                           <div className="px-2 flex items-center text-sm">PR</div>
                         </div>
                         <div className="grid grid-cols-[70px_1fr] h-7 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-2 flex items-center font-bold text-sm">Office</div>
+                          <div className="border-r-2 border-black px-2 flex items-center font-semibold text-sm">Office</div>
                           <div className="px-2 flex items-center text-sm">N/A</div>
                         </div>
                         <div className="grid grid-cols-[70px_1fr] h-7 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-2 flex items-center font-bold text-sm">Address</div>
+                          <div className="border-r-2 border-black px-2 flex items-center font-semibold text-sm">Address</div>
                           <div className="px-2 flex items-center text-sm">N/A</div>
                         </div>
 
                         <div className="grid grid-cols-[70px_1fr_70px_95px_95px] h-9 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-1 flex items-center justify-center text-[10px] leading-tight text-center font-bold">
+                          <div className="border-r-2 border-black px-1 flex items-center justify-center text-[10px] leading-tight text-center font-semibold">
                             Responsibility
                             <br />
                             Center
                           </div>
-                          <div className="border-r-2 border-black flex items-center justify-center font-bold text-xs">PARTICULARS</div>
-                          <div className="border-r-2 border-black flex items-center justify-center font-bold text-xs">FPP</div>
-                          <div className="border-r-2 border-black flex items-center justify-center font-bold text-xs">Account Code</div>
-                          <div className="flex items-center justify-center font-bold text-xs">Amount</div>
+                          <div className="border-r-2 border-black flex items-center justify-center font-semibold text-xs">PARTICULARS</div>
+                          <div className="border-r-2 border-black flex items-center justify-center font-semibold text-xs">FPP</div>
+                          <div className="border-r-2 border-black flex items-center justify-center font-semibold text-xs">Account Code</div>
+                          <div className="flex items-center justify-center font-semibold text-xs">Amount</div>
                         </div>
 
                         <div className="grid grid-cols-[70px_1fr_70px_95px_95px] h-[260px] border-b-2 border-black">
@@ -1696,7 +1699,7 @@ export default function UpdateRequestModal({
 
                         <div className="grid grid-cols-[70px_1fr_70px_95px_95px] h-7 border-b-2 border-black">
                           <div className="col-span-3" />
-                          <div className="border-r-2 border-black flex items-center justify-end font-bold text-sm pr-2">TOTAL</div>
+                          <div className="border-r-2 border-black flex items-center justify-end font-semibold text-sm pr-2">TOTAL</div>
                           <div className="p-1 text-xs tabular-nums text-right">{formData.amount || ""}</div>
                         </div>
 
@@ -1707,7 +1710,7 @@ export default function UpdateRequestModal({
                                 <div className="border border-black w-6 h-6 flex items-center justify-center text-xs">A.</div>
                               </div>
                               <div className="p-2">
-                                <div className="font-bold text-sm">CERTIFIED</div>
+                                <div className="font-semibold text-sm">CERTIFIED</div>
                                 <div className="mt-2 grid grid-cols-[34px_1fr] gap-y-3 text-[11px] leading-snug">
                                   <div className="flex items-start justify-center">
                                     <div className="border border-black w-5 h-5 flex items-center justify-center text-xs">✓</div>
@@ -1727,7 +1730,7 @@ export default function UpdateRequestModal({
                                 <div className="border border-black w-6 h-6 flex items-center justify-center text-xs">B.</div>
                               </div>
                               <div className="p-2">
-                                <div className="font-bold text-sm">CERTIFIED</div>
+                                <div className="font-semibold text-sm">CERTIFIED</div>
                                 <div className="mt-2 text-[11px] leading-snug ml-[18px]">Existence of available appropriation.</div>
                               </div>
                             </div>
@@ -1743,11 +1746,11 @@ export default function UpdateRequestModal({
                           </div>
                           <div className="grid grid-cols-[110px_1fr_110px_1fr] h-10 border-t-2 border-black">
                             <div className="p-1.5 border-r-2 border-black text-xs">Printed Name</div>
-                            <div className="h-full w-full border-r-2 border-black px-1 py-0 text-center font-bold text-[11px] leading-tight flex items-center justify-center">
+                            <div className="h-full w-full border-r-2 border-black px-1 py-0 text-center font-semibold text-[11px] leading-tight flex items-center justify-center">
                               {obrReps.leftName}
                             </div>
                             <div className="p-1.5 border-r-2 border-black text-xs">Printed Name</div>
-                            <div className="h-full w-full px-1 py-0 text-center font-bold text-[11px] leading-tight flex items-center justify-center">
+                            <div className="h-full w-full px-1 py-0 text-center font-semibold text-[11px] leading-tight flex items-center justify-center">
                               {obrReps.rightName}
                             </div>
                           </div>
@@ -1797,34 +1800,34 @@ export default function UpdateRequestModal({
           </div>
 
           {/* Right Panel - Signatories Editor */}
-          <div className="w-64 shrink-0 overflow-y-auto border-l border-slate-200 bg-slate-50 p-3">
+          <div className="w-64 shrink-0 overflow-y-auto border-l border-border bg-muted/50 p-3">
 
             {/* PR Signatories */}
             {activeTab === "pr" && prEnabled ? (
               <>
-                <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">PR Signatories</div>
+                <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">PR Signatories</div>
 
                 {/* Requested by */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Requested by</div>
+                <div className="mb-3 rounded border border-border bg-card p-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-info">Requested by</div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
+                      <label className="text-[10px] text-muted-foreground">Printed Name</label>
                       <input
                         type="text"
                         value={prSignatories.requestedByName || deptHeadName}
                         onChange={(e) => setPrSignatories((prev) => ({ ...prev, requestedByName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Printed Name"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
+                      <label className="text-[10px] text-muted-foreground">Position / Designation</label>
                       <input
                         type="text"
                         value={prSignatories.requestedByDesignation || deptHeadDesignation}
                         onChange={(e) => setPrSignatories((prev) => ({ ...prev, requestedByDesignation: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Designation"
                       />
                     </div>
@@ -1832,26 +1835,26 @@ export default function UpdateRequestModal({
                 </div>
 
                 {/* Cash Availability */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Cash Availability</div>
+                <div className="mb-3 rounded border border-border bg-card p-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-info">Cash Availability</div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
+                      <label className="text-[10px] text-muted-foreground">Printed Name</label>
                       <input
                         type="text"
                         value={prSignatories.cashAvailabilityName}
                         onChange={(e) => setPrSignatories((prev) => ({ ...prev, cashAvailabilityName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Printed Name"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
+                      <label className="text-[10px] text-muted-foreground">Position / Designation</label>
                       <input
                         type="text"
                         value={prSignatories.cashAvailabilityDesignation}
                         onChange={(e) => setPrSignatories((prev) => ({ ...prev, cashAvailabilityDesignation: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Designation"
                       />
                     </div>
@@ -1859,26 +1862,26 @@ export default function UpdateRequestModal({
                 </div>
 
                 {/* Approved by */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Approved by</div>
+                <div className="mb-3 rounded border border-border bg-card p-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-info">Approved by</div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
+                      <label className="text-[10px] text-muted-foreground">Printed Name</label>
                       <input
                         type="text"
                         value={prSignatories.approvedByName}
                         onChange={(e) => setPrSignatories((prev) => ({ ...prev, approvedByName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Printed Name"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
+                      <label className="text-[10px] text-muted-foreground">Position / Designation</label>
                       <input
                         type="text"
                         value={prSignatories.approvedByDesignation}
                         onChange={(e) => setPrSignatories((prev) => ({ ...prev, approvedByDesignation: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Designation"
                       />
                     </div>
@@ -1890,29 +1893,29 @@ export default function UpdateRequestModal({
             {/* OBR Signatories */}
             {activeTab === "obr" && obrEnabled ? (
               <>
-                <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">OBR Signatories</div>
+                <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">OBR Signatories</div>
 
                 {/* Head Requesting Office */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Head Requesting Office</div>
+                <div className="mb-3 rounded border border-border bg-card p-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-info">Head Requesting Office</div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
+                      <label className="text-[10px] text-muted-foreground">Printed Name</label>
                       <input
                         type="text"
                         value={obrReps.leftName}
                         onChange={(e) => setObrReps((prev) => ({ ...prev, leftName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Printed Name"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
+                      <label className="text-[10px] text-muted-foreground">Position / Designation</label>
                       <input
                         type="text"
                         value={obrReps.leftPosition}
                         onChange={(e) => setObrReps((prev) => ({ ...prev, leftPosition: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Designation"
                       />
                     </div>
@@ -1920,26 +1923,26 @@ export default function UpdateRequestModal({
                 </div>
 
                 {/* Head Budget Unit */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Head, Budget Unit</div>
+                <div className="mb-3 rounded border border-border bg-card p-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-info">Head, Budget Unit</div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
+                      <label className="text-[10px] text-muted-foreground">Printed Name</label>
                       <input
                         type="text"
                         value={obrReps.rightName}
                         onChange={(e) => setObrReps((prev) => ({ ...prev, rightName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Printed Name"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
+                      <label className="text-[10px] text-muted-foreground">Position / Designation</label>
                       <input
                         type="text"
                         value={obrReps.rightPosition}
                         onChange={(e) => setObrReps((prev) => ({ ...prev, rightPosition: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
+                        className="mt-0.5 h-7 w-full rounded border border-input bg-card px-2 text-xs focus:border-info focus:outline-none"
                         placeholder="Designation"
                       />
                     </div>
@@ -1953,7 +1956,7 @@ export default function UpdateRequestModal({
         </div>{/* end flex row */}
 
         {/* Footer */}
-        <div className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             {/* no draft in update mode */}
           </div>
@@ -1961,7 +1964,7 @@ export default function UpdateRequestModal({
           <div className="flex items-center justify-end gap-2">
             <button
               onClick={onClose}
-              className="inline-flex h-9 items-center justify-center rounded border border-slate-300 bg-white px-4 text-sm font-medium transition hover:bg-slate-50"
+              className="inline-flex h-9 items-center justify-center rounded border border-input bg-card px-4 text-sm font-medium transition hover:bg-muted/50"
             >
               Cancel
             </button>
@@ -2042,7 +2045,7 @@ export default function UpdateRequestModal({
                 setPendingSubmitPayload(payload)
                 setConfirmUpdateOpen(true)
               }}
-              className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-medium text-white transition hover:bg-sky-700"
+              className="inline-flex h-9 items-center justify-center rounded bg-info/10 px-4 text-sm font-medium text-info transition hover:bg-info/15 ring-1 ring-inset ring-info/25"
             >
               Update
             </button>
@@ -2061,19 +2064,19 @@ export default function UpdateRequestModal({
               }
             }}
           >
-            <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                <div className="text-base font-semibold text-slate-900">Confirm Update</div>
+            <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <div className="text-base font-semibold text-foreground">Confirm Update</div>
               </div>
-              <div className="px-4 py-4 text-sm text-slate-700">Are you sure you want to update this request?</div>
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+              <div className="px-4 py-4 text-sm text-foreground/80">Are you sure you want to update this request?</div>
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
                 <button
                   type="button"
                   onClick={() => {
                     setConfirmUpdateOpen(false)
                     setPendingSubmitPayload(null)
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 >
                   Cancel
                 </button>
@@ -2086,7 +2089,7 @@ export default function UpdateRequestModal({
                     if (!payload) return
                     onSubmit?.(payload)
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-medium text-white transition hover:bg-sky-700"
+                  className="inline-flex h-9 items-center justify-center rounded bg-info/10 px-4 text-sm font-medium text-info transition hover:bg-info/15 ring-1 ring-inset ring-info/25"
                 >
                   Confirm
                 </button>

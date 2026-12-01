@@ -143,7 +143,7 @@ function hasApprovalLogByOffice(logs: DocLog[], officeLower: string) {
 
 function formatAmount(raw: string | undefined) {
   const cleaned = String(raw || "").replace(/[^0-9.,-]/g, "").trim()
-  return cleaned ? `₱ ${cleaned}` : "-"
+  return cleaned ? `₱\u00A0${cleaned}` : "-"
 }
 
 function formatDate(raw: string | number | Date | undefined) {
@@ -728,38 +728,33 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-inset ring-blue-700/10">
-              The Bunker &bull; Bataan Capitol DTS
-            </span>
-          </div>
-          <div className="mt-1 text-lg font-bold tracking-tight text-slate-900">Approvals & Review History</div>
-          <div className="text-xs text-slate-500">Official log of documents and purchase requests reviewed by your office</div>
+          <div className="text-2xl font-semibold tracking-tight text-foreground">Approvals & Review History</div>
+          <div className="mt-1 text-sm text-muted-foreground">Official log of documents and purchase requests reviewed by your office</div>
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-500" htmlFor="pr-entries">Show</label>
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="pr-entries">Show</label>
             <select
               id="pr-entries"
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              className="h-9 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-2.5 text-xs font-semibold text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
             >
               {[10, 25, 50, 100].map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
             </select>
-            <span className="text-xs font-medium text-slate-500">entries</span>
+            <span className="text-xs font-medium text-muted-foreground">entries</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-500" htmlFor="pr-search">Search:</label>
+            <label className="sr-only" htmlFor="pr-search">Search:</label>
             <input
               id="pr-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-full min-w-52 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="h-9 w-full min-w-52 rounded-lg border border-border bg-card px-3 text-xs text-foreground placeholder:text-muted-foreground/75 transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
               placeholder="Tracking, requestor, purpose..."
             />
           </div>
@@ -768,35 +763,35 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
 
       {/* Error */}
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 font-medium">{error}</div>
+        <div className="rounded-lg border border-destructive/25 bg-destructive/8 p-3 text-xs text-destructive font-medium">{error}</div>
       ) : null}
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-sm">
         <div className="overflow-auto">
           {loading ? (
-            <div className="p-8 text-center text-sm text-slate-500">Loading...</div>
+            <div className="p-8 text-center text-sm text-muted-foreground">Loading...</div>
           ) : (
-            <table className="w-full min-w-[900px] text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-              <thead className="bg-blue-600 text-white">
-                <tr className="border-b border-blue-700">
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Timestamp</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Tracking #</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Requestor</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">References</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Created By</th>
-                  <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Purpose</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Supplier</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Attachments</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Source of Fund</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Amount</th>
-                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-white">Action</th>
+            <table className="data-table w-full min-w-[900px] text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+              <thead className="bg-muted/60 text-muted-foreground">
+                <tr className="border-b">
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Timestamp</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Tracking #</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Requestor</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">References</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Created By</th>
+                  <th className="px-4 py-3.5 text-xs font-medium text-muted-foreground">Purpose</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Supplier</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Attachments</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Source of Fund</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Amount</th>
+                  <th className="w-[1%] whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {visible.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={11}>
+                    <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={11}>
                       No records found.
                     </td>
                   </tr>
@@ -822,35 +817,35 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                     const isReturned = String(lastReviewLog?.label || "").toLowerCase().includes("returned")
 
                     return (
-                      <tr key={r.id} className="hover:bg-slate-50">
-                        <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-xs text-slate-600">{ts}</td>
+                      <tr key={r.id} className="hover:bg-muted/50">
+                        <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-xs text-muted-foreground">{ts}</td>
                         <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top">
-                          <span className="font-bold text-sky-700 whitespace-nowrap">{r.trackingNo}</span>
+                          <span className="font-semibold text-info whitespace-nowrap">{r.trackingNo}</span>
                         </td>
-                        <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-slate-700">{r.requestor}</td>
+                        <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-foreground/80">{r.requestor}</td>
                         <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top">
                           <div className="flex flex-col gap-1">
-                            <span className="whitespace-nowrap text-xs text-slate-600">PR: {r.prRef}</span>
-                            <span className="whitespace-nowrap text-xs text-slate-600">OBR: {r.obrRef}</span>
+                            <span className="whitespace-nowrap text-xs text-muted-foreground">PR: {r.prRef}</span>
+                            <span className="whitespace-nowrap text-xs text-muted-foreground">OBR: {r.obrRef}</span>
                           </div>
                         </td>
-                        <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-slate-700">{r.createdBy}</td>
+                        <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top text-foreground/80">{r.createdBy}</td>
                         <td className="px-4 py-3 align-top max-w-[200px]">
-                          <span className="line-clamp-2 text-slate-700" title={r.purpose}>{r.purpose}</span>
+                          <span className="line-clamp-2 text-foreground/80" title={r.purpose}>{r.purpose}</span>
                         </td>
-                        <td className="px-4 py-3 align-top text-slate-700">{r.supplier || "-"}</td>
+                        <td className="px-4 py-3 align-top text-foreground/80">{r.supplier || "-"}</td>
                         <td className="px-4 py-3 align-top">
                           <div className="flex flex-col gap-1">
                             {r.obrAvail ? (
                               <button
                                 type="button"
                                 onClick={() => setPreview({ type: "OBR", row: r })}
-                                className="inline-flex items-center justify-center rounded bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-slate-800 focus:outline-none"
+                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                               >
                                 OBR
                               </button>
                             ) : (
-                              <span className="inline-flex items-center justify-center rounded bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                              <span className="inline-flex items-center justify-center rounded bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                                 OBR
                               </span>
                             )}
@@ -858,12 +853,12 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                               <button
                                 type="button"
                                 onClick={() => setPreview({ type: "PR", row: r })}
-                                className="inline-flex items-center justify-center rounded bg-sky-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-sky-700 focus:outline-none"
+                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                               >
                                 PR
                               </button>
                             ) : (
-                              <span className="inline-flex items-center justify-center rounded bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                              <span className="inline-flex items-center justify-center rounded bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                                 PR
                               </span>
                             )}
@@ -871,7 +866,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                               <button
                                 type="button"
                                 onClick={() => setPreview({ type: "DV", row: r })}
-                                className="inline-flex items-center justify-center rounded bg-purple-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-purple-700 focus:outline-none"
+                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                               >
                                 DV
                               </button>
@@ -880,7 +875,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                               <button
                                 type="button"
                                 onClick={() => setPreview({ type: "PO", row: r })}
-                                className="inline-flex items-center justify-center rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-emerald-700 focus:outline-none"
+                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                               >
                                 PO
                               </button>
@@ -890,21 +885,21 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                                 href={r.driveLink}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center justify-center rounded bg-amber-400 px-2 py-0.5 text-[10px] font-semibold text-slate-900 hover:bg-amber-300"
+                                className="inline-flex items-center justify-center rounded bg-warning/70 px-2 py-0.5 text-[10px] font-semibold text-foreground hover:bg-warning/35"
                               >
                                 Link
                               </a>
                             ) : null}
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top text-slate-700">{r.sourceOfFund}</td>
-                        <td className="px-4 py-3 align-top text-slate-700 whitespace-nowrap">{r.amount}</td>
+                        <td className="px-4 py-3 align-top text-foreground/80">{r.sourceOfFund}</td>
+                        <td className="px-4 py-3 align-top text-foreground/80 whitespace-nowrap">{r.amount}</td>
                         <td className="px-4 py-3 align-top">
                           <div className="flex flex-col gap-1">
                             {/* Status badge (last review action) */}
                             {lastReviewLog ? (
                               <span
-                                className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold ${isApproved ? "bg-emerald-600 text-white" : isReturned ? "bg-rose-600 text-white" : "bg-slate-200 text-slate-700"}`}
+                                className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold ${isApproved ? "bg-success/10 text-success ring-1 ring-inset ring-success/25" : isReturned ? "bg-destructive text-white" : "bg-muted text-foreground/80"}`}
                               >
                                 {isApproved ? "Approved" : isReturned ? "Returned" : "Reviewed"}
                               </span>
@@ -912,7 +907,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                             <button
                               type="button"
                               onClick={() => openLogsModal(r)}
-                              className="inline-flex h-8 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                             >
                               Review Logs
                             </button>
@@ -932,7 +927,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
       {/* ── Document Preview Modal (PR, OBR, DV, PO) ─────────────────────────── */}
       {preview ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
@@ -942,11 +937,11 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             }
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-slate-900">
+                <div className="truncate text-sm font-semibold text-foreground">
                   {preview.type} Preview - {preview.row.trackingNo}
                 </div>
               </div>
@@ -956,7 +951,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                     type="button"
                     onClick={capturePrPreviewToPdf}
                     disabled={prPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-foreground/80 shadow-sm transition hover:bg-muted/50 disabled:opacity-50"
                     title="Download PDF"
                   >
                     {prPdfBusy ? "..." : <Download className="size-4" />}
@@ -967,7 +962,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                     type="button"
                     onClick={captureObrPreviewToPdf}
                     disabled={obrPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-foreground/80 shadow-sm transition hover:bg-muted/50 disabled:opacity-50"
                     title="Download PDF"
                   >
                     {obrPdfBusy ? "..." : <Download className="size-4" />}
@@ -978,7 +973,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                     type="button"
                     onClick={captureDvPreviewToPdf}
                     disabled={dvPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-foreground/80 shadow-sm transition hover:bg-muted/50 disabled:opacity-50"
                     title="Download PDF"
                   >
                     {dvPdfBusy ? "..." : <Download className="size-4" />}
@@ -989,7 +984,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                     type="button"
                     onClick={capturePoPreviewToPdf}
                     disabled={poPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-foreground/80 shadow-sm transition hover:bg-muted/50 disabled:opacity-50"
                     title="Download PDF"
                   >
                     {poPdfBusy ? "..." : <Download className="size-4" />}
@@ -1001,7 +996,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                     setPreview(null)
                     setPrActivePage(0)
                   }}
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
                   aria-label="Close"
                 >
                   <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1012,7 +1007,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-auto bg-slate-100 p-4">
+            <div className="flex-1 overflow-auto bg-muted p-4">
               {preview.type === "PR" ? (
                 <>
                   <div className="print-area mx-auto w-[816px]">
@@ -1226,29 +1221,29 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             {/* ── Review Logs Modal ─────────────────────────────────────────────────── */}
       {logsRow ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
             if (e.currentTarget === e.target) closeLogsModal()
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
             {/* Modal header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <History className="size-4 text-emerald-600" />
-                  <h3 className="truncate text-base font-bold text-slate-900">Review Logs</h3>
+                  <History className="size-4 text-success" />
+                  <h3 className="truncate text-base font-semibold text-foreground">Review Logs</h3>
                 </div>
-                <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                  Tracking No: <span className="text-slate-900">{logsRow.trackingNo}</span> — <span className="text-slate-700">{logsRow.requestor}</span>
+                <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                  Tracking No: <span className="text-foreground">{logsRow.trackingNo}</span> — <span className="text-foreground/80">{logsRow.requestor}</span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeLogsModal}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition hover:bg-muted hover:text-muted-foreground focus:outline-none"
                 aria-label="Close"
               >
                 <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1260,20 +1255,20 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             {/* Modal body */}
             <div className="flex-1 overflow-auto p-5">
               {/* Logs table */}
-              <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-                <table className="w-full text-left text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                  <thead className="bg-blue-600 text-white border-b border-blue-700">
+              <div className="overflow-hidden rounded-lg border border-border shadow-sm">
+                <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+                  <thead className="bg-muted/60 text-muted-foreground border-b border-border">
                     <tr>
-                      <th className="w-32 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Timestamp</th>
-                      <th className="w-40 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">User</th>
-                      <th className="px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Remarks</th>
-                      <th className="w-24 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white text-right">Office</th>
+                      <th className="w-32 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Timestamp</th>
+                      <th className="w-40 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">User</th>
+                      <th className="px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Remarks</th>
+                      <th className="w-24 px-4 py-2.5 text-[10px] font-medium text-muted-foreground text-right">Office</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
                     {modalLogs.length === 0 ? (
                       <tr>
-                        <td className="px-4 py-10 text-center text-sm text-slate-400" colSpan={4}>
+                        <td className="px-4 py-10 text-center text-sm text-muted-foreground/75" colSpan={4}>
                           No activity logs found for this document.
                         </td>
                       </tr>
@@ -1293,18 +1288,18 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                           <tr key={idx} className={`${bg} text-white`}>
                             <td className="px-4 py-3 align-top">
                               <div className="flex flex-col gap-0.5">
-                                <span className="font-bold tracking-tight">{dateText}</span>
+                                <span className="font-semibold tracking-tight">{dateText}</span>
                                 <span className="text-[10px] opacity-80 font-medium uppercase">{timeText}</span>
                               </div>
                             </td>
                             <td className="px-4 py-3 align-top">
-                              <div className="text-xs font-bold leading-tight uppercase">{processedBy}</div>
+                              <div className="text-xs font-semibold leading-tight uppercase">{processedBy}</div>
                             </td>
                             <td className="px-4 py-3 align-top text-xs font-medium leading-relaxed">
                               {formatLogRemarks(l.label)}
                             </td>
                             <td className="px-4 py-3 align-top text-right">
-                              <span className="inline-flex rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                              <span className="inline-flex rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
                                 {String(l.byOffice || '-').toUpperCase()}
                               </span>
                             </td>
@@ -1318,30 +1313,30 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
 
               {/* Legends */}
               <div className="mt-6 flex items-center justify-end gap-5 pt-2">
-                <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  <span className="size-2.5 rounded-full bg-emerald-600" />
+                <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                  <span className="size-2.5 rounded-full bg-success" />
                   Approved
                 </div>
-                <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  <span className="size-2.5 rounded-full bg-rose-600" />
+                <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                  <span className="size-2.5 rounded-full bg-destructive" />
                   Returned
                 </div>
-                <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  <span className="size-2.5 rounded-full bg-sky-600" />
+                <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                  <span className="size-2.5 rounded-full bg-info" />
                   Process
                 </div>
               </div>
 
               {/* Action Section */}
-              <div className="mt-8 space-y-6 border-t border-slate-100 pt-6">
+              <div className="mt-8 space-y-6 border-t border-border pt-6">
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Remarks Type</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Remarks Type</div>
                     <select
                       value={remarksType}
                       onChange={(e) => setRemarksType(e.target.value as "return" | "approve")}
                       aria-label="Remarks Type"
-                      className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground/80 shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none"
                     >
                       <option value="return">Return to End-User</option>
                       <option value="approve">Approve Document</option>
@@ -1349,21 +1344,21 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Remarks</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Remarks</div>
                     <textarea
                       value={remarks}
                       onChange={(e) => setRemarks(e.target.value)}
                       aria-label="Remarks"
                       placeholder="Enter remarks..."
                       rows={1}
-                      className="w-full min-h-[40px] resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                      className="w-full min-h-[40px] resize-none rounded-lg border border-input bg-card px-3 py-2 text-sm font-medium text-foreground/80 shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 {/* Submit error */}
                 {submitError ? (
-                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">
+                  <div className="rounded-lg border border-destructive/25 bg-destructive/8 px-4 py-2.5 text-xs font-semibold text-destructive">
                     {submitError}
                   </div>
                 ) : null}
@@ -1371,11 +1366,11 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             </div>
 
             {/* Modal footer */}
-            <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 p-5">
+            <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/50 p-5">
               <button
                 type="button"
                 onClick={closeLogsModal}
-                className="h-10 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 active:scale-95"
+                className="h-10 rounded-lg border border-input bg-card px-5 text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
               >
                 Close
               </button>
@@ -1383,7 +1378,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                 type="button"
                 disabled={submitBusy}
                 onClick={handleSubmit}
-                className="h-10 rounded-xl bg-emerald-600 px-8 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-95 disabled:scale-100 disabled:opacity-50"
+                className="h-10 rounded-lg bg-success/10 px-8 text-sm font-semibold text-success transition hover:bg-success/15 active:scale-95 disabled:scale-100 disabled:opacity-50 ring-1 ring-inset ring-success/25"
               >
                 {submitBusy ? "Submitting…" : "Submit Action"}
               </button>

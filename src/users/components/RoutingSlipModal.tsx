@@ -325,23 +325,23 @@ function RoutingSlipModalContent({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       role="dialog"
       aria-modal="true"
       onMouseDown={(e) => { if (e.currentTarget === e.target) onClose() }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/50 px-6 py-4">
+      <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+        <div className="flex items-center justify-between border-b border-border bg-muted/50 px-6 py-4">
           <div>
-            <div className="text-base font-bold text-slate-900">
+            <div className="text-base font-semibold text-foreground">
               {isGSO ? "Routing Slip Category" : "Routing Slip Printout"}
             </div>
-            <div className="text-xs font-medium text-slate-500">{rsDoc.trackingNo}</div>
+            <div className="text-xs font-medium text-muted-foreground">{rsDoc.trackingNo}</div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none"
+            className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground/80 focus:outline-none"
             title="Close"
           >
             ✕
@@ -353,13 +353,13 @@ function RoutingSlipModalContent({
             /* GSO / Admin View: Can select & save category */
             <>
               <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Select Category (GSO Only)
                 </label>
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                  className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm font-medium text-foreground shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none"
                 >
                   <option value="">— Select Category —</option>
                   {CATEGORY_OPTIONS.map((cat) => (
@@ -370,7 +370,7 @@ function RoutingSlipModalContent({
                 </select>
               </div>
 
-              <div className="flex items-center gap-3 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-3 pt-2 border-t border-border">
                 <button
                   type="button"
                   disabled={isSaving || !selectedCategory}
@@ -381,7 +381,7 @@ function RoutingSlipModalContent({
                       setSelectedCategory(selectedCategory)
                     }
                   }}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-input bg-card px-4 text-xs font-semibold text-foreground/80 shadow-sm transition hover:bg-muted/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save className="size-4" />
                   Save Category
@@ -391,7 +391,7 @@ function RoutingSlipModalContent({
                   type="button"
                   disabled={isSaving || (!selectedCategory && !assignedCategory)}
                   onClick={() => handleGenerateRoutingSlip()}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-success/10 px-4 text-xs font-semibold text-success transition hover:bg-success/15 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ring-1 ring-inset ring-success/25"
                 >
                   <Printer className="size-4" />
                   Generate Printout
@@ -399,10 +399,10 @@ function RoutingSlipModalContent({
               </div>
 
               {!selectedCategory && !assignedCategory && (
-                <div className="rounded-xl bg-amber-50 p-4 border border-amber-200/60">
+                <div className="rounded-lg bg-warning/8 p-4 border border-warning/25">
                   <div className="flex gap-2">
-                    <CheckCircle className="size-4 text-amber-600 shrink-0 mt-0.5" />
-                    <p className="text-xs text-amber-800 leading-relaxed font-medium">
+                    <CheckCircle className="size-4 text-warning shrink-0 mt-0.5" />
+                    <p className="text-xs text-warning leading-relaxed font-medium">
                       Select a category above to assign and generate the routing slip for this document.
                     </p>
                   </div>
@@ -414,21 +414,21 @@ function RoutingSlipModalContent({
             <>
               {assignedCategory ? (
                 <div className="space-y-4">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  <div className="rounded-lg bg-muted/50 border border-border p-4">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                       Assigned Category (by GSO)
                     </div>
-                    <div className="text-sm font-bold text-emerald-800 flex items-center gap-2">
-                      <CheckCircle className="size-4 text-emerald-600 flex-shrink-0" />
+                    <div className="text-sm font-semibold text-success flex items-center gap-2">
+                      <CheckCircle className="size-4 text-success flex-shrink-0" />
                       <span>{assignedCategory}</span>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100">
+                  <div className="pt-2 border-t border-border">
                     <button
                       type="button"
                       onClick={() => handleGenerateRoutingSlip(assignedCategory)}
-                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 focus:outline-none"
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 focus:outline-none ring-1 ring-inset ring-success/25"
                     >
                       <Printer className="size-4" />
                       Print Routing Slip
@@ -437,25 +437,25 @@ function RoutingSlipModalContent({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="rounded-xl bg-amber-50 p-4 border border-amber-200/60">
+                  <div className="rounded-lg bg-warning/8 p-4 border border-warning/25">
                     <div className="flex gap-2.5">
-                      <CheckCircle className="size-5 text-amber-600 shrink-0 mt-0.5" />
+                      <CheckCircle className="size-5 text-warning shrink-0 mt-0.5" />
                       <div>
-                        <div className="text-xs font-bold text-amber-900">
+                        <div className="text-xs font-semibold text-warning">
                           Category Not Yet Assigned
                         </div>
-                        <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+                        <p className="text-xs text-warning mt-1 leading-relaxed">
                           GSO has not selected a category for this document yet. You will be able to print the routing slip once GSO assigns a category in the monitoring table.
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex justify-end">
+                  <div className="pt-2 border-t border-border flex justify-end">
                     <button
                       type="button"
                       onClick={onClose}
-                      className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-9 items-center justify-center rounded-lg border border-input bg-card px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
                     >
                       Close
                     </button>

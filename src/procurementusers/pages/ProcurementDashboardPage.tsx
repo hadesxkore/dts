@@ -4,12 +4,11 @@ import {
   Clock3,
   FileText,
   FileStack,
-  Files,
   FolderSearch,
+  Inbox,
+  Loader,
+  Clock4,
   LayoutDashboard,
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
 } from "lucide-react"
 import { useEffect, useMemo, useState, useCallback } from "react"
@@ -18,11 +17,16 @@ import ApprovalsPage from "../../admin/pages/ApprovalsPage"
 import ReceivedTransferPage from "./ReceivedTransferPage"
 import ProcurementReviewPage from "./ProcurementReviewPage"
 import ProcurementRecentlyTransferred from "./ProcurementRecentlyTransferred"
-import PlaceholderPanel from "../components/PlaceholderPanel"
+import OfficeReportsPage from "../../components/reports/OfficeReportsPage"
 import UserProfile from "../../users/pages/UserProfile"
 import UserDocuments from "../../users/pages/UserDocuments"
 import AllDocumentsPage from "../../admin/pages/AllDocumentsPage"
 import API_URL from "../../lib/api"
+import { AppShell, type NavSection } from "@/components/layout/AppShell"
+import { PageHeader } from "@/components/layout/PageHeader"
+import { StatCard } from "@/components/layout/StatCard"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 type DashboardStats = {
   pending: number
@@ -270,7 +274,7 @@ function ProcurementMyDashboard({ officeLabel, reviewCount: reviewBadge }: { off
       const offRes = await fetch(`${API_URL}/offices`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      let transferTasksByOffice: Record<string, any[]> = {}
+      const transferTasksByOffice: Record<string, any[]> = {}
       if (offRes.ok) {
         const offData = await offRes.json()
         const list = Array.isArray(offData?.offices) ? offData.offices : []
@@ -465,129 +469,50 @@ function ProcurementMyDashboard({ officeLabel, reviewCount: reviewBadge }: { off
 
   return (
     <div className="w-full space-y-5">
-      <div>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Queue Overview</div>
-        <div className="text-xl font-bold tracking-tight text-slate-900">{title}</div>
-        <div className="text-xs text-slate-500 font-medium mt-0.5">Real-time status overview of documents assigned to your office</div>
-      </div>
+      <PageHeader title={title} description="Documents assigned to your office, updated in real time." />
 
-      {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700">{error}</div> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
-      <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-4">
-        {/* Pending */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 border-t-4 border-t-blue-600 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-600">Pending</span>
-            <div className="relative flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <Clock3 className="size-4" />
-              {stats.pending > 0 ? (
-                <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-blue-600 text-[9px] font-bold leading-none text-white shadow">
-                  {stats.pending > 99 ? '99+' : stats.pending}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-end gap-2">
-              <div className="text-3xl font-extrabold tracking-tight text-slate-900">{loading ? "…" : stats.pending}</div>
-              {stats.pending > 0 ? (
-                <span className="mb-0.5 inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-                  To receive
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-              <span className="inline-block size-1.5 rounded-full bg-blue-500 animate-ping" />
-              Transferred to your office, waiting to be received
-            </div>
-          </div>
-        </div>
-
-        {/* Ongoing */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 border-t-4 border-t-emerald-600 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Ongoing</span>
-            <div className="relative flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <ClipboardCheck className="size-4" />
-              {stats.ongoing > 0 ? (
-                <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold leading-none text-white shadow">
-                  {stats.ongoing > 99 ? '99+' : stats.ongoing}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-end gap-2">
-              <div className="text-3xl font-extrabold tracking-tight text-slate-900">{loading ? "…" : stats.ongoing}</div>
-              {stats.ongoing > 0 ? (
-                <span className="mb-0.5 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                  In progress
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-1 text-xs text-slate-500 font-medium">
-              Received by your office and currently in progress
-            </div>
-          </div>
-        </div>
-
-        {/* For Review */}
-        {typeof reviewBadge === 'number' ? (
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 border-t-4 border-t-rose-500 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-rose-600">For Review</span>
-              <div className="relative flex size-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
-                <Files className="size-4" />
-                {reviewBadge > 0 ? (
-                  <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-rose-600 text-[9px] font-bold leading-none text-white shadow">
-                    {reviewBadge > 99 ? '99+' : reviewBadge}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="flex items-end gap-2">
-                <div className="text-3xl font-extrabold tracking-tight text-slate-900">{reviewBadge}</div>
-                {reviewBadge > 0 ? (
-                  <span className="mb-0.5 inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                    Action needed
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-1 text-xs text-slate-500 font-medium">
-                Documents awaiting your review or approval
-              </div>
-            </div>
-          </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Pending"
+          icon={Inbox}
+          tone="primary"
+          loading={loading}
+          value={stats.pending}
+          flag={stats.pending > 0 ? "to receive" : undefined}
+          hint="Transferred here, not yet received"
+        />
+        <StatCard
+          label="Ongoing"
+          icon={Loader}
+          tone="success"
+          loading={loading}
+          value={stats.ongoing}
+          hint="Received and in progress"
+        />
+        {typeof reviewBadge === "number" ? (
+          <StatCard
+            label="For review"
+            icon={ClipboardCheck}
+            tone="danger"
+            value={reviewBadge}
+            flag={reviewBadge > 0 ? "action needed" : undefined}
+            hint="Waiting for your review or approval"
+          />
         ) : null}
-
-        {/* Exceeded */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 border-t-4 border-t-amber-500 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-600">Exceeded</span>
-            <div className="relative flex size-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-              <BarChart3 className="size-4" />
-              {stats.exceeded > 0 ? (
-                <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-amber-600 text-[9px] font-bold leading-none text-white shadow">
-                  {stats.exceeded > 99 ? '99+' : stats.exceeded}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-end gap-2">
-              <div className="text-3xl font-extrabold tracking-tight text-slate-900">{loading ? "…" : stats.exceeded}</div>
-              {stats.exceeded > 0 ? (
-                <span className="mb-0.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                  Overdue
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-1 text-xs text-slate-500 font-medium">
-              Overdue task durations
-            </div>
-          </div>
-        </div>
+        <StatCard
+          label="Exceeded"
+          icon={Clock4}
+          tone="warning"
+          loading={loading}
+          value={stats.exceeded}
+          hint="Past their task duration"
+        />
       </div>
     </div>
   )
@@ -615,7 +540,6 @@ export default function ProcurementDashboardPage({ onLogout, user }: Procurement
     | "account-settings"
 
   const [route, setRoute] = useState<ProcurementRoute>("dashboard")
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [dashboardCount, setDashboardCount] = useState(0)
   const [reviewCount, setReviewCount] = useState(0)
   const [refreshTick, setRefreshTick] = useState(0)
@@ -654,7 +578,6 @@ export default function ProcurementDashboardPage({ onLogout, user }: Procurement
     return officePrivileges.some((p) => String(p || "").trim().toLowerCase() === needle)
   }
 
-  const canSeeOfficeRequests = hasPrivilege("Office Requests")
 
   const canUseReview = isProcurementOffice && hasPrivilege("Request Approval")
   const canSeeApprovalsHistory = isProcurementOffice
@@ -699,11 +622,6 @@ export default function ProcurementDashboardPage({ onLogout, user }: Procurement
     })()
   }, [user?.office])
 
-  useEffect(() => {
-    if (!canSeeOfficeRequests && route === "my-documents") {
-      setRoute("dashboard")
-    }
-  }, [canSeeOfficeRequests, route])
 
   useEffect(() => {
     if (!canUseReview && route === "review") {
@@ -900,411 +818,103 @@ export default function ProcurementDashboardPage({ onLogout, user }: Procurement
     }, [])
   )
 
-  function navClass(isActive: boolean) {
-    return isActive
-      ? "group flex w-full items-center gap-3 rounded-r-lg border-l-[3px] border-l-blue-600 bg-blue-50/90 px-3.5 py-2.5 text-sm font-semibold text-blue-700 shadow-xs transition-all duration-150 focus:outline-none"
-      : "group flex w-full items-center gap-3 rounded-r-lg border-l-[3px] border-l-transparent px-3.5 py-2.5 text-sm font-medium text-slate-600 transition-all duration-150 hover:border-l-blue-400 hover:bg-blue-50/40 hover:text-blue-700 focus:outline-none"
-  }
-
-  function navButtonClass(isActive: boolean) {
-    const base = navClass(isActive)
-    return isSidebarCollapsed ? `${base} justify-center px-2 rounded-lg border-l-0` : base
-  }
+  const sections: NavSection<ProcurementRoute>[] = [
+    {
+      label: "Queue",
+      items: [
+        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, badge: dashboardCount },
+        { id: "review", label: "Review", icon: ClipboardCheck, badge: reviewCount, hidden: !canUseReview },
+        { id: "recently-transferred", label: "Recently Transferred", icon: FileText },
+        { id: "history", label: "History", icon: Clock3 },
+      ],
+    },
+    {
+      label: "Documents",
+      items: [
+        // Every procurement user (including approvers) can file their own office's requests.
+        { id: "my-documents", label: "Office Requests", icon: FileStack },
+        { id: "all-documents", label: "All Documents", icon: FolderSearch },
+        { id: "reports", label: "Reports", icon: BarChart3 },
+      ],
+    },
+    {
+      label: "Account",
+      items: [{ id: "account-settings", label: "Account Settings", icon: Settings }],
+    },
+  ]
 
   return (
-    <div className="h-dvh overflow-hidden bg-slate-50/70 font-sans">
-      <div
-        className={`grid h-dvh grid-cols-1 ${isSidebarCollapsed ? "lg:grid-cols-[80px_1fr]" : "lg:grid-cols-[260px_1fr]"
-          }`}
-      >
-        <aside className="hidden border-r border-slate-200/80 bg-white lg:block shadow-xs">
-          <div className="flex h-dvh flex-col">
-            <div
-              className={`flex h-20 items-center gap-3 border-b border-slate-100 bg-linear-to-b from-slate-50/50 to-white ${isSidebarCollapsed ? "justify-center px-3" : "px-5"
-                }`}
-            >
-              <div
-                className={`grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-900/5 ${isSidebarCollapsed ? "mx-auto" : ""
-                  }`}
-              >
-                <img src="/images/Bataan.png" alt="Bataan" className="size-full object-contain p-1.5 drop-shadow-xs" />
-              </div>
-              {isSidebarCollapsed ? null : (
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">The Bunker</div>
-                  <div className="truncate text-sm font-bold tracking-tight text-slate-900">Bataan Capitol DTS</div>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="inline-block size-1.5 rounded-full bg-blue-600 animate-pulse" />
-                    <span className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 ring-1 ring-blue-700/10 uppercase">
-                      {user?.office || "Procurement"}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
+    <AppShell
+      sections={sections}
+      active={route}
+      onNavigate={setRoute}
+      onLogout={onLogout}
+      roleLabel={user?.office || "Procurement"}
+      userName={user?.fullName || user?.username}
+      userMeta={user?.office}
+    >
+      {route === "dashboard" ? (
+        <div className="w-full space-y-6">
+          <ProcurementMyDashboard officeLabel={user?.office || ""} reviewCount={canUseReview ? reviewCount : undefined} />
 
-            <nav className="flex-1 space-y-1.5 p-3 overflow-y-auto">
-              <div className={isSidebarCollapsed ? "hidden" : "px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400"}>
-                Procurement Menu
-              </div>
-              <button
-                className={navButtonClass(route === "dashboard")}
-                type="button"
-                onClick={() => setRoute("dashboard")}
-                title="Dashboard"
-              >
-                <span className="relative inline-flex items-center">
-                  <LayoutDashboard className={`size-4 transition-colors ${route === "dashboard" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                  {dashboardCount > 0 ? (
-                    <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-4 text-white shadow-xs">
-                      {dashboardCount}
-                    </span>
-                  ) : null}
-                </span>
-                {isSidebarCollapsed ? null : (
-                  <span className="flex flex-1 items-center justify-between">
-                    <span>Dashboard</span>
-                    {dashboardCount > 0 ? (
-                      <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                        {dashboardCount}
-                      </span>
-                    ) : null}
-                  </span>
-                )}
-              </button>
-              {canSeeOfficeRequests ? (
-                <button
-                  className={navButtonClass(route === "my-documents")}
-                  type="button"
-                  onClick={() => setRoute("my-documents")}
-                  title="Office Requests"
-                >
-                  <FileStack className={`size-4 transition-colors ${route === "my-documents" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                  {isSidebarCollapsed ? null : "Office Requests"}
-                </button>
-              ) : null}
-              <button
-                className={navButtonClass(route === "all-documents")}
-                type="button"
-                onClick={() => setRoute("all-documents")}
-                title="All Documents"
-              >
-                <FolderSearch className={`size-4 transition-colors ${route === "all-documents" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                {isSidebarCollapsed ? null : "All Documents"}
-              </button>
-              {canUseReview ? (
-                <button
-                  className={navButtonClass(route === "review")}
-                  type="button"
-                  onClick={() => setRoute("review")}
-                  title="Review"
-                >
-                  <span className="relative inline-flex items-center">
-                    <ClipboardCheck className={`size-4 transition-colors ${route === "review" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                    {reviewCount > 0 ? (
-                      <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-4 text-white shadow-xs">
-                        {reviewCount}
-                      </span>
-                    ) : null}
-                  </span>
-                  {isSidebarCollapsed ? null : (
-                    <span className="flex flex-1 items-center justify-between">
-                      <span>Review</span>
-                      {reviewCount > 0 ? (
-                        <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                          {reviewCount}
-                        </span>
-                      ) : null}
-                    </span>
-                  )}
-                </button>
-              ) : null}
-              <button
-                className={navButtonClass(route === "reports")}
-                type="button"
-                onClick={() => setRoute("reports")}
-                title="Reports"
-              >
-                <BarChart3 className={`size-4 transition-colors ${route === "reports" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                {isSidebarCollapsed ? null : "Reports"}
-              </button>
-              <button
-                className={navButtonClass(route === "history")}
-                type="button"
-                onClick={() => setRoute("history")}
-                title="History"
-              >
-                <Clock3 className={`size-4 transition-colors ${route === "history" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                {isSidebarCollapsed ? null : "History"}
-              </button>
-              <button
-                className={navButtonClass(route === "recently-transferred")}
-                type="button"
-                onClick={() => setRoute("recently-transferred")}
-                title="Recently Transferred"
-              >
-                <FileText className={`size-4 transition-colors ${route === "recently-transferred" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                {isSidebarCollapsed ? null : "Recently Transferred"}
-              </button>
-              <button
-                className={navButtonClass(route === "account-settings")}
-                type="button"
-                onClick={() => setRoute("account-settings")}
-                title="Account Settings"
-              >
-                <Settings className={`size-4 transition-colors ${route === "account-settings" ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600"}`} />
-                {isSidebarCollapsed ? null : "Account Settings"}
-              </button>
-            </nav>
-
-            <div className="border-t border-slate-100 bg-slate-50/50 p-3 space-y-2">
-              <button
-                type="button"
-                onClick={() => setIsSidebarCollapsed((v) => !v)}
-                className={`inline-flex h-9 w-full items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200/80 bg-white py-2 text-xs font-semibold text-slate-600 shadow-xs transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none ${isSidebarCollapsed ? "justify-center px-2" : "justify-start px-3.5"
-                  }`}
-                title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                {isSidebarCollapsed ? <PanelLeftOpen className="size-4 text-slate-500" /> : <PanelLeftClose className="size-4 text-slate-500" />}
-                {isSidebarCollapsed ? null : "Collapse sidebar"}
-              </button>
-
-              <button
-                className={`inline-flex h-9 w-full items-center gap-2 whitespace-nowrap rounded-lg border border-rose-200/60 bg-white py-2 text-xs font-semibold text-rose-600 shadow-xs transition-colors hover:bg-rose-50 hover:border-rose-300 focus:outline-none ${isSidebarCollapsed ? "justify-center px-2" : "justify-start px-3.5"
-                  }`}
-                onClick={onLogout}
-                type="button"
-                title="Logout"
-              >
-                <LogOut className="size-4 text-rose-500" />
-                {isSidebarCollapsed ? null : "Logout"}
-              </button>
-            </div>
+          <div className="space-y-3">
+            <ReceivedTransferPage officePrivileges={officePrivileges} transferredToOfficeOnly />
           </div>
-        </aside>
-
-        <div className="flex h-dvh flex-col overflow-hidden">
-          <div className="lg:hidden">
-            <header className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 backdrop-blur shadow-xs">
-              <div className="flex h-16 w-full items-center justify-between gap-4 px-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-xs ring-1 ring-slate-900/5">
-                    <img src="/images/Bataan.png" alt="Bataan" className="size-full object-contain p-1 drop-shadow-xs" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-blue-600">The Bunker</div>
-                    <div className="truncate text-sm font-bold text-slate-900">Bataan Capitol DTS</div>
-                    <div className="truncate text-[11px] font-medium text-slate-500">{mobileRouteLabel}</div>
-                  </div>
-                </div>
-                <button
-                  className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50/50 px-3 text-xs font-semibold text-rose-600 shadow-xs transition hover:bg-rose-100"
-                  onClick={onLogout}
-                  type="button"
-                >
-                  <LogOut className="size-3.5" />
-                  Logout
-                </button>
-              </div>
-            </header>
-
-            <nav className="border-b border-slate-200/80 bg-white px-3 py-2 shadow-xs">
-              <div className="flex gap-1.5 overflow-x-auto">
-                <button
-                  className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${route === "dashboard"
-                    ? "border-l-[3px] border-l-blue-600 bg-blue-50 text-blue-700 shadow-xs"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  onClick={() => setRoute("dashboard")}
-                  type="button"
-                >
-                  <LayoutDashboard className="size-3.5" />
-                  Dashboard
-                  {dashboardCount > 0 ? (
-                    <span className="ml-0.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
-                      {dashboardCount}
-                    </span>
-                  ) : null}
-                </button>
-
-                {canSeeOfficeRequests ? (
-                  <button
-                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${route === "my-documents"
-                      ? "border-l-[3px] border-l-blue-600 bg-blue-50 text-blue-700 shadow-xs"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    onClick={() => setRoute("my-documents")}
-                    type="button"
-                  >
-                    <FileStack className="size-3.5" />
-                    Office Requests
-                  </button>
-                ) : null}
-
-                <button
-                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${route === "all-documents"
-                    ? "border-l-[3px] border-l-blue-600 bg-blue-50 text-blue-700 shadow-xs"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  onClick={() => setRoute("all-documents")}
-                  type="button"
-                >
-                  <FolderSearch className="size-4" />
-                  All Documents
-                </button>
-
-                {canUseReview ? (
-                  <button
-                    className={`relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${route === "review"
-                      ? "bg-slate-100 text-slate-900"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    onClick={() => setRoute("review")}
-                    type="button"
-                  >
-                    <ClipboardCheck className="size-4" />
-                    Review
-                    {reviewCount > 0 ? (
-                      <span className="ml-0.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
-                        {reviewCount}
-                      </span>
-                    ) : null}
-                  </button>
-                ) : null}
-
-                <button
-                  className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${route === "reports"
-                    ? "bg-slate-100 text-slate-900"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  onClick={() => setRoute("reports")}
-                  type="button"
-                >
-                  <BarChart3 className="size-4" />
-                  Reports
-                </button>
-                <button
-                  className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${route === "history"
-                    ? "bg-slate-100 text-slate-900"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  onClick={() => setRoute("history")}
-                  type="button"
-                >
-                  <Clock3 className="size-4" />
-                  History
-                </button>
-                <button
-                  className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${route === "recently-transferred"
-                    ? "bg-slate-100 text-slate-900"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  onClick={() => setRoute("recently-transferred")}
-                  type="button"
-                >
-                  <FileText className="size-4" />
-                  Recently Transferred
-                </button>
-                <button
-                  className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${route === "account-settings"
-                    ? "bg-slate-100 text-slate-900"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  onClick={() => setRoute("account-settings")}
-                  type="button"
-                >
-                  <Settings className="size-4" />
-                  Settings
-                </button>
-              </div>
-            </nav>
-          </div>
-
-          <main className="w-full flex-1 overflow-auto p-4 lg:p-6">
-            {route === "dashboard" ? (
-              <div className="w-full space-y-6">
-                <ProcurementMyDashboard officeLabel={user?.office || ""} reviewCount={canUseReview ? reviewCount : undefined} />
-
-                <div className="space-y-3">
-                  <ReceivedTransferPage officePrivileges={officePrivileges} transferredToOfficeOnly />
-                </div>
-              </div>
-            ) : route === "my-documents" ? (
-              <UserDocuments hideReviewLogsButton />
-            ) : route === "all-documents" ? (
-              <div className="w-full">
-                <AllDocumentsPage title="All Documents" readOnly officePrivileges={officePrivileges} />
-              </div>
-            ) : route === "review" ? (
-              <div className="w-full">
-                {canUseReview ? (
-                  <ApprovalsPage
-                    title="Review"
-                    actionMode="logsOnly"
-                    logsOnlyActionMode="reviewLogsOnly"
-                    officePrivileges={officePrivileges}
-                    excludeApprovalProcessed
-                    restrictToCurrentOfficeScope
-                  />
-                ) : (
-                  <ProcurementReviewPage officePrivileges={officePrivileges} />
-                )}
-              </div>
-            ) : route === "reports" ? (
-              <PlaceholderPanel
-                title="Reports"
-                description="Generate and export procurement reports here."
-              />
-            ) : route === "history" ? (
-              <div className="w-full space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setHistoryView("received-transfer")}
-                    className={`inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-medium transition focus:outline-none focus-visible:outline-none ${historyView === "received-transfer"
-                      ? "bg-slate-900 text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                  >
-                    Received / Transfer
-                  </button>
-                  {isProcurementOffice && hasPrivilege("Request Approval") ? (
-                    <button
-                      type="button"
-                      onClick={() => setHistoryView("approvals")}
-                      className={`inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-medium transition focus:outline-none focus-visible:outline-none ${historyView === "approvals"
-                        ? "bg-slate-900 text-white"
-                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                    >
-                      Approvals
-                    </button>
-                  ) : null}
-                </div>
-
-                {historyView === "approvals" && isProcurementOffice && hasPrivilege("Request Approval") ? (
-                  <ProcurementReviewPage officePrivileges={officePrivileges} />
-                ) : (
-                  <ApprovalsPage
-                    title="Received / Transfer History"
-                    actionMode="logsOnly"
-                    logsOnlyActionMode="viewOnly"
-                    filterReceivedOnly
-                    requireTransferLog
-                    officePrivileges={officePrivileges}
-                  />
-                )}
-              </div>
-            ) : route === "recently-transferred" ? (
-              <div className="w-full">
-                <ProcurementRecentlyTransferred officePrivileges={officePrivileges} />
-              </div>
-            ) : (
-              <UserProfile user={user} />
-            )}
-          </main>
         </div>
-      </div>
-    </div>
+      ) : route === "my-documents" ? (
+        <UserDocuments hideReviewLogsButton />
+      ) : route === "all-documents" ? (
+        <div className="w-full">
+          <AllDocumentsPage title="All Documents" readOnly officePrivileges={officePrivileges} />
+        </div>
+      ) : route === "review" ? (
+        <div className="w-full">
+          {canUseReview ? (
+            <ApprovalsPage
+              title="Review"
+              actionMode="logsOnly"
+              logsOnlyActionMode="reviewLogsOnly"
+              officePrivileges={officePrivileges}
+              excludeApprovalProcessed
+              restrictToCurrentOfficeScope
+            />
+          ) : (
+            <ProcurementReviewPage officePrivileges={officePrivileges} />
+          )}
+        </div>
+      ) : route === "reports" ? (
+        <OfficeReportsPage variant="procurement" officeLabel={user?.office} />
+      ) : route === "history" ? (
+        <div className="w-full space-y-4">
+          <Tabs value={historyView} onValueChange={(v) => setHistoryView(v as typeof historyView)}>
+            <TabsList>
+              <TabsTrigger value="received-transfer">Received / Transfer</TabsTrigger>
+              {isProcurementOffice && hasPrivilege("Request Approval") ? (
+                <TabsTrigger value="approvals">Approvals</TabsTrigger>
+              ) : null}
+            </TabsList>
+          </Tabs>
+
+          {historyView === "approvals" && isProcurementOffice && hasPrivilege("Request Approval") ? (
+            <ProcurementReviewPage officePrivileges={officePrivileges} />
+          ) : (
+            <ApprovalsPage
+              title="Received / Transfer History"
+              actionMode="logsOnly"
+              logsOnlyActionMode="viewOnly"
+              filterReceivedOnly
+              requireTransferLog
+              officePrivileges={officePrivileges}
+            />
+          )}
+        </div>
+      ) : route === "recently-transferred" ? (
+        <div className="w-full">
+          <ProcurementRecentlyTransferred officePrivileges={officePrivileges} />
+        </div>
+      ) : (
+        <UserProfile user={user} />
+      )}
+    </AppShell>
   )
 }

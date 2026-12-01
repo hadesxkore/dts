@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import { Pencil, Trash2, Clock, Plus, Search, CheckCircle2 } from "lucide-react"
+import { Pencil, Trash2, Clock, Plus, Search, CheckCircle2, ListChecks, LoaderCircle, X } from "lucide-react"
+import { DurationInput, Field, FormModal } from "../../components/admin/FormModal"
+import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
 import { toast } from "../../lib/toast"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
@@ -317,17 +319,17 @@ export default function OfficeTasksList() {
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-base font-semibold tracking-tight text-slate-900">
+          <div className="text-base font-semibold tracking-tight text-foreground">
             Tasks
           </div>
-          <div className="text-sm text-slate-600">
+          <div className="text-sm text-muted-foreground">
             Manage workflow tasks, remarks, and standard duration limits
           </div>
         </div>
 
         <button
           type="button"
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none"
           onClick={openNewTaskModal}
         >
           <Plus className="size-3.5" />
@@ -335,12 +337,12 @@ export default function OfficeTasksList() {
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         {/* Filters Bar */}
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between bg-slate-50/50">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between bg-muted/50">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <label className="text-xs font-semibold text-slate-600" htmlFor="taskEntries">
+              <label className="text-xs font-semibold text-muted-foreground" htmlFor="taskEntries">
                 Show
               </label>
               <select
@@ -350,7 +352,7 @@ export default function OfficeTasksList() {
                   setPageSize(Number(e.target.value))
                   setCurrentPage(1)
                 }}
-                className="h-9 rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-white px-2.5 text-xs font-semibold text-slate-800 transition focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition focus:outline-none focus:ring-2 focus:ring-ring/20"
               >
                 {[10, 25, 50, 100].map((n) => (
                   <option key={n} value={n}>
@@ -358,7 +360,7 @@ export default function OfficeTasksList() {
                   </option>
                 ))}
               </select>
-              <span className="text-xs font-semibold text-slate-600">entries</span>
+              <span className="text-xs font-semibold text-muted-foreground">entries</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -368,7 +370,7 @@ export default function OfficeTasksList() {
                   setSelectedStatusFilter(e.target.value)
                   setCurrentPage(1)
                 }}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 transition focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition focus:outline-none focus:ring-2 focus:ring-ring/20"
               >
                 <option value="all">All Statuses</option>
                 <option value="active">Active</option>
@@ -379,7 +381,7 @@ export default function OfficeTasksList() {
 
           <div className="flex items-center gap-2">
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/75" />
               <input
                 id="taskSearch"
                 value={query}
@@ -387,7 +389,7 @@ export default function OfficeTasksList() {
                   setQuery(e.target.value)
                   setCurrentPage(1)
                 }}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20"
                 placeholder="Search task, duration..."
               />
             </div>
@@ -397,46 +399,46 @@ export default function OfficeTasksList() {
         {/* Table */}
         <div className="overflow-auto">
           {error ? (
-            <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div>
+            <div className="p-4 text-center text-sm text-destructive">Error: {error}</div>
           ) : null}
           {loading && tasks.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-600">Loading tasks...</div>
+            <div className="p-8 text-center text-sm text-muted-foreground">Loading tasks...</div>
           ) : null}
-          <table className="w-full min-w-[700px] text-center text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-            <thead className="bg-blue-600 text-white">
+          <table className="data-table w-full min-w-[700px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+            <thead className="bg-muted/60 text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white w-16">
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground w-16">
                   ID
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">
+                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                   Task / Remarks
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white w-40">
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground w-40">
                   Standard Duration
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white w-28">
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground w-28">
                   Status
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white w-64">
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground w-64">
                   Action
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-border">
               {visibleTasks.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 align-middle text-center font-medium text-slate-700">
+                <tr key={t.id} className="hover:bg-muted/50 transition-colors">
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground/80">
                     {t.id}
                   </td>
-                  <td className="px-4 py-3 align-middle text-left font-medium text-slate-800">
+                  <td className="px-4 py-3 align-middle text-left font-medium text-foreground">
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="size-3.5 text-blue-500 shrink-0" />
+                      <CheckCircle2 className="size-3.5 text-primary shrink-0" />
                       {t.task}
                     </span>
                   </td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-slate-700 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700 font-medium">
-                      <Clock className="size-3 text-slate-500" />
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground/80 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs text-foreground/80 font-medium">
+                      <Clock className="size-3 text-muted-foreground" />
                       {t.duration || "1 hour"}
                     </span>
                   </td>
@@ -444,8 +446,8 @@ export default function OfficeTasksList() {
                     <span
                       className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${
                         t.status === "active"
-                          ? "bg-emerald-600 text-white"
-                          : "bg-rose-600 text-white"
+                          ? "bg-success/10 text-success ring-1 ring-inset ring-success/25"
+                          : "bg-destructive text-white"
                       }`}
                     >
                       {t.status}
@@ -456,7 +458,7 @@ export default function OfficeTasksList() {
                       <button
                         type="button"
                         onClick={() => openEditModal(t)}
-                        className="inline-flex h-7 items-center justify-center rounded bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-blue-700 focus:outline-none"
+                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                       >
                         <Pencil className="size-3 mr-1" />
                         Edit
@@ -466,8 +468,8 @@ export default function OfficeTasksList() {
                         onClick={() => toggleStatus(t)}
                         className={`inline-flex h-7 items-center justify-center rounded px-2.5 text-[11px] font-semibold text-white transition focus:outline-none ${
                           t.status === "active"
-                            ? "bg-amber-600 hover:bg-amber-700"
-                            : "bg-emerald-600 hover:bg-emerald-700"
+                            ? "bg-warning hover:bg-warning/90"
+                            : "bg-success hover:bg-success/90"
                         }`}
                       >
                         {t.status === "active" ? "Archive" : "Activate"}
@@ -475,7 +477,7 @@ export default function OfficeTasksList() {
                       <button
                         type="button"
                         onClick={() => setDeleteConfirm(t)}
-                        className="inline-flex h-7 items-center justify-center rounded bg-rose-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-rose-700 focus:outline-none"
+                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:pointer-events-none"
                       >
                         <Trash2 className="size-3 mr-1" />
                         Delete
@@ -487,7 +489,7 @@ export default function OfficeTasksList() {
 
               {visibleTasks.length === 0 && !loading ? (
                 <tr>
-                  <td className="px-4 py-12 text-center text-sm text-slate-500" colSpan={5}>
+                  <td className="px-4 py-12 text-center text-sm text-muted-foreground" colSpan={5}>
                     No tasks found matching your criteria.
                   </td>
                 </tr>
@@ -498,18 +500,18 @@ export default function OfficeTasksList() {
 
         {/* Pagination Footer */}
         {filteredTasks.length > 0 ? (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-3 text-xs text-slate-600">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
             <div>
               Showing{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-foreground">
                 {(currentPage - 1) * pageSize + 1}
               </span>{" "}
               to{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-foreground">
                 {Math.min(currentPage * pageSize, filteredTasks.length)}
               </span>{" "}
               of{" "}
-              <span className="font-semibold text-slate-900">{filteredTasks.length}</span>{" "}
+              <span className="font-semibold text-foreground">{filteredTasks.length}</span>{" "}
               tasks
             </div>
 
@@ -518,7 +520,7 @@ export default function OfficeTasksList() {
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="inline-flex h-8 items-center justify-center rounded border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex h-8 items-center justify-center rounded border border-border bg-card px-3 text-xs font-semibold text-foreground/80 transition hover:bg-muted/50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Previous
               </button>
@@ -535,14 +537,14 @@ export default function OfficeTasksList() {
                     const showEllipsis = prevP && p - prevP > 1
                     return (
                       <div key={p} className="flex items-center">
-                        {showEllipsis && <span className="px-1 text-slate-400">...</span>}
+                        {showEllipsis && <span className="px-1 text-muted-foreground/75">...</span>}
                         <button
                           type="button"
                           onClick={() => setCurrentPage(p)}
                           className={`inline-flex h-8 min-w-[32px] items-center justify-center rounded px-2 text-xs font-semibold transition ${
                             currentPage === p
-                              ? "bg-blue-600 text-white shadow-sm"
-                              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                              ? "bg-primary text-white shadow-sm"
+                              : "border border-border bg-card text-foreground/80 hover:bg-muted/50"
                           }`}
                         >
                           {p}
@@ -555,7 +557,7 @@ export default function OfficeTasksList() {
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex h-8 items-center justify-center rounded border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex h-8 items-center justify-center rounded border border-border bg-card px-3 text-xs font-semibold text-foreground/80 transition hover:bg-muted/50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next
               </button>
@@ -572,204 +574,160 @@ export default function OfficeTasksList() {
       </datalist>
 
       {/* Add New Task Modal */}
-      {isNewModalOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) {
-              setIsNewModalOpen(false)
+      {isNewModalOpen ? (() => {
+        const q = newTaskName.trim().toLowerCase()
+        const isExact = DEFAULT_TRANSFER_TASKS.some((t) => t.toLowerCase() === q)
+        const suggestions = q && !isExact ? DEFAULT_TRANSFER_TASKS.filter((t) => t.toLowerCase().includes(q)) : DEFAULT_TRANSFER_TASKS
+        return (
+          <FormModal
+            title="Add New Task"
+            subtitle="A standard task used when transferring documents, with its time limit."
+            icon={<ListChecks className="size-5" />}
+            onClose={() => setIsNewModalOpen(false)}
+            onSubmit={submitNewTask}
+            footer={
+              <>
+                <button type="button" onClick={() => setIsNewModalOpen(false)} className={FORM_BTN_OUTLINE}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || !newTaskName.trim() || !newTaskDurationValue.trim() || Number(newTaskDurationValue) <= 0}
+                  className={FORM_BTN_PRIMARY}
+                >
+                  {loading ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                  Create Task
+                </button>
+              </>
             }
-          }}
-        >
-          <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 bg-slate-50">
-              <div className="text-sm font-semibold text-slate-900">Add New Task</div>
-              <button
-                type="button"
-                onClick={() => setIsNewModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-lg leading-none"
-              >
-                &times;
-              </button>
-            </div>
-
-            <form onSubmit={submitNewTask} className="space-y-4 p-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="newOfficeTaskName">
-                    Task / Remarks <span className="text-rose-500">*</span>
-                  </label>
-                  <span className="text-[11px] text-slate-500">Pick standard task or type custom</span>
-                </div>
+          >
+            <Field
+              label="Task / Remarks"
+              htmlFor="newOfficeTaskName"
+              required
+              aside={<span className="text-[11px] text-muted-foreground">Pick a standard task or type your own</span>}
+            >
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   id="newOfficeTaskName"
-                  list="transfer-tasks-suggestions"
+                  autoFocus
+                  autoComplete="off"
                   value={newTaskName}
                   onChange={(e) => setNewTaskName(e.target.value)}
                   placeholder="e.g. For OBR signing"
-                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  required
+                  className={`${FORM_INPUT} pl-9 ${newTaskName ? "pr-9" : ""}`}
                 />
-              </div>
-
-              {/* Quick Transfer Task Pills */}
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-500">Quick Select Standard Tasks:</span>
-                <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto p-1.5 border border-slate-100 rounded bg-slate-50">
-                  {DEFAULT_TRANSFER_TASKS.map((t, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setNewTaskName(t)}
-                      className={`text-[11px] px-2 py-0.5 rounded transition ${
-                        newTaskName === t
-                          ? "bg-blue-600 text-white font-medium"
-                          : "bg-white border border-slate-200 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="newTaskDuration">
-                  Standard Duration Limit <span className="text-rose-500">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    id="newTaskDuration"
-                    type="number"
-                    min="1"
-                    step="any"
-                    placeholder="e.g. 1"
-                    value={newTaskDurationValue}
-                    onChange={(e) => setNewTaskDurationValue(e.target.value)}
-                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    required
-                  />
-                  <select
-                    value={newTaskDurationUnit}
-                    onChange={(e) => setNewTaskDurationUnit(e.target.value)}
-                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                {newTaskName ? (
+                  <button
+                    type="button"
+                    onClick={() => setNewTaskName("")}
+                    className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label="Clear task"
                   >
-                    <option value="minutes">Minute(s)</option>
-                    <option value="hours">Hour(s)</option>
-                    <option value="days">Day(s)</option>
-                  </select>
-                </div>
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
               </div>
+            </Field>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsNewModalOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || !newTaskName.trim()}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-                >
-                  Create Task
-                </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-foreground/80">Standard tasks</span>
+                <span className="text-[11px] text-muted-foreground">
+                  {suggestions.length} of {DEFAULT_TRANSFER_TASKS.length}
+                </span>
               </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
+              <div className="max-h-44 overflow-y-auto rounded-lg border border-border">
+                {suggestions.length === 0 ? (
+                  <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                    No standard task matches — “{newTaskName.trim()}” will be saved as a custom task.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {suggestions.map((t) => {
+                      const selected = newTaskName === t
+                      return (
+                        <li key={t}>
+                          <button
+                            type="button"
+                            onClick={() => setNewTaskName(t)}
+                            className={`flex w-full items-start gap-2 px-3 py-2 text-left text-sm transition ${
+                              selected ? "bg-primary/8 text-primary" : "text-foreground/90 hover:bg-muted/50"
+                            }`}
+                          >
+                            {selected ? (
+                              <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                            ) : (
+                              <span className="mt-0.5 size-4 shrink-0 rounded-full border border-border" />
+                            )}
+                            <span className="leading-snug">{t}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <Field label="Standard Duration Limit" htmlFor="newTaskDuration" required hint="Documents held longer than this are flagged as overdue.">
+              <DurationInput
+                id="newTaskDuration"
+                value={newTaskDurationValue}
+                unit={newTaskDurationUnit}
+                onValueChange={setNewTaskDurationValue}
+                onUnitChange={setNewTaskDurationUnit}
+              />
+            </Field>
+          </FormModal>
+        )
+      })() : null}
 
       {/* Edit Task Modal */}
       {editTaskItem ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) {
-              setEditTaskItem(null)
-            }
-          }}
-        >
-          <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 bg-slate-50">
-              <div className="text-sm font-semibold text-slate-900">Edit Task</div>
-              <button
-                type="button"
-                onClick={() => setEditTaskItem(null)}
-                className="text-slate-400 hover:text-slate-600 text-lg leading-none"
-              >
-                &times;
+        <FormModal
+          title="Edit Task"
+          subtitle={editTaskItem.task}
+          icon={<Pencil className="size-5" />}
+          onClose={() => setEditTaskItem(null)}
+          onSubmit={submitEditTask}
+          footer={
+            <>
+              <button type="button" onClick={() => setEditTaskItem(null)} className={FORM_BTN_OUTLINE}>
+                Cancel
               </button>
-            </div>
-
-            <form onSubmit={submitEditTask} className="space-y-4 p-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="editTaskNameField">
-                  Task / Remarks <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="editTaskNameField"
-                  list="transfer-tasks-suggestions"
-                  value={editTaskName}
-                  onChange={(e) => setEditTaskName(e.target.value)}
-                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="editDurationField">
-                  Standard Duration Limit <span className="text-rose-500">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    id="editDurationField"
-                    type="number"
-                    min="1"
-                    step="any"
-                    placeholder="e.g. 1"
-                    value={editTaskDurationValue}
-                    onChange={(e) => setEditTaskDurationValue(e.target.value)}
-                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    required
-                  />
-                  <select
-                    value={editTaskDurationUnit}
-                    onChange={(e) => setEditTaskDurationUnit(e.target.value)}
-                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="minutes">Minute(s)</option>
-                    <option value="hours">Hour(s)</option>
-                    <option value="days">Day(s)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setEditTaskItem(null)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || !editTaskName.trim()}
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              <button
+                type="submit"
+                disabled={loading || !editTaskName.trim() || !editTaskDurationValue.trim() || Number(editTaskDurationValue) <= 0}
+                className={FORM_BTN_PRIMARY}
+              >
+                {loading ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                Save Changes
+              </button>
+            </>
+          }
+        >
+          <Field label="Task / Remarks" htmlFor="editTaskNameField" required>
+            <input
+              id="editTaskNameField"
+              list="transfer-tasks-suggestions"
+              autoFocus
+              value={editTaskName}
+              onChange={(e) => setEditTaskName(e.target.value)}
+              className={FORM_INPUT}
+            />
+          </Field>
+          <Field label="Standard Duration Limit" htmlFor="editDurationField" required hint="Documents held longer than this are flagged as overdue.">
+            <DurationInput
+              id="editDurationField"
+              value={editTaskDurationValue}
+              unit={editTaskDurationUnit}
+              onValueChange={setEditTaskDurationValue}
+              onUnitChange={setEditTaskDurationUnit}
+            />
+          </Field>
+        </FormModal>
       ) : null}
 
       {/* Delete Confirmation Modal */}
@@ -784,24 +742,24 @@ export default function OfficeTasksList() {
             }
           }}
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="border-b border-slate-200 px-4 py-3 bg-slate-50">
-              <div className="text-sm font-semibold text-slate-900">Delete Task</div>
+          <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="border-b border-border px-4 py-3 bg-muted/50">
+              <div className="text-sm font-semibold text-foreground">Delete Task</div>
             </div>
             <div className="p-4 space-y-3">
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted-foreground">
                 Are you sure you want to delete task{" "}
-                <span className="font-semibold text-slate-900">"{deleteConfirm.task}"</span>?
+                <span className="font-semibold text-foreground">"{deleteConfirm.task}"</span>?
               </p>
-              <p className="text-xs text-rose-600">
+              <p className="text-xs text-destructive">
                 This action cannot be undone.
               </p>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-xs font-semibold text-foreground/80 transition hover:bg-muted/50"
               >
                 Cancel
               </button>
@@ -809,7 +767,7 @@ export default function OfficeTasksList() {
                 type="button"
                 disabled={loading}
                 onClick={handleDeleteTask}
-                className="inline-flex h-9 items-center justify-center rounded-md bg-rose-600 px-4 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-4 text-xs font-semibold text-white transition hover:bg-destructive/90 disabled:opacity-60"
               >
                 Delete
               </button>

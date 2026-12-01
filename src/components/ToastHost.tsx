@@ -5,16 +5,32 @@ import {
   getNotificationPermission,
   requestNotificationPermission,
 } from "../lib/desktopNotification"
-import { CheckCircle2, AlertCircle, AlertTriangle, X, Bell, Trash2, Layers } from "lucide-react"
+import { Bell, ChevronDown, ChevronUp, CircleAlert, CircleCheck, TriangleAlert, Undo2, X } from "lucide-react"
 
 type ToastItem = {
   id: string
-  title?: string
+  title: string
   message: string
+  trackingNo: string
+  details: string[]
   variant: ToastVariant
+  isReturned: boolean
   createdAt: number
+  /** Total auto-dismiss duration; 0 = stays until dismissed. */
+  durationMs: number
+  remainingMs: number
   isDismissing?: boolean
 }
+
+const DEFAULT_DURATION: Record<ToastVariant, number> = {
+  success: 4000,
+  info: 6000,
+  warning: 8000,
+  error: 10000,
+}
+
+const MAX_ITEMS = 10
+const TICK_MS = 200
 
 function uid() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -22,43 +38,115 @@ function uid() {
 
 function formatRelativeTime(timestamp: number): string {
   const diffSec = Math.floor((Date.now() - timestamp) / 1000)
-  if (diffSec < 5) return "Just now"
+  if (diffSec < 10) return "Just now"
   if (diffSec < 60) return `${diffSec}s ago`
   const diffMin = Math.floor(diffSec / 60)
   if (diffMin < 60) return `${diffMin}m ago`
   return `${Math.floor(diffMin / 60)}h ago`
 }
 
+/**
+ * Turns raw socket messages such as
+ *   "📄 For Review: #20261125-121552-82656: New request submitted by X • purpose"
+ * into { title: "For Review", trackingNo, message, details }.
+ */
+function parseMessage(rawTitle: string | undefined, rawMessage: string) {
+  const stripEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}\p{Emoji_Presentation}️‍\s]+/u, "").trim()
+
+  const [head, ...rest] = String(rawMessage || "").split(/\s*•\s*/)
+  let text = stripEmoji(head || "")
+  let title = rawTitle ? stripEmoji(rawTitle) : ""
+  let trackingNo = ""
+
+  // "Title: rest" (short title made of words, as sent by the notification sockets)
+  if (!title) {
+    const m = text.match(/^([A-Za-z][A-Za-z '’/&-]{1,40}):\s+(.+)$/s)
+    if (m) {
+      title = m[1].trim()
+      text = m[2].trim()
+    }
+  }
+  // "#TRACKING: rest" or "#TRACKING rest"
+  const t = text.match(/^#?([A-Za-z0-9]{6,}-[A-Za-z0-9-]+)[:\s-]+(.+)$/s)
+  if (t) {
+    trackingNo = t[1]
+    text = t[2].trim()
+  } else {
+    // "... Tracking No: 20261125-121552-82656" -> chip, removed from the sentence
+    const labelled = text.match(/[ ]*Tracking[ ]*No[.]?[ ]*:?[ ]*#?([A-Za-z0-9]{6,}-[A-Za-z0-9-]+)[.]?/i)
+    const inline = text.match(/#([A-Za-z0-9]{6,}-[A-Za-z0-9-]+)/)
+    if (labelled) {
+      trackingNo = labelled[1]
+      text = text.replace(labelled[0], "").trim()
+    } else if (inline) trackingNo = inline[1]
+  }
+
+  return { title, trackingNo, message: text, details: rest.map((s) => s.trim()).filter(Boolean) }
+}
+
+const VARIANT_STYLE: Record<ToastVariant, { accent: string; iconWrap: string; bar: string }> = {
+  success: { accent: "bg-success", iconWrap: "bg-success/12 text-success", bar: "bg-success" },
+  error: { accent: "bg-destructive", iconWrap: "bg-destructive/12 text-destructive", bar: "bg-destructive" },
+  warning: { accent: "bg-warning", iconWrap: "bg-warning/15 text-warning", bar: "bg-warning" },
+  info: { accent: "bg-primary", iconWrap: "bg-primary/12 text-primary", bar: "bg-primary" },
+}
+
 export default function ToastHost() {
   const [items, setItems] = useState<ToastItem[]>([])
   const [isHovered, setIsHovered] = useState(false)
-  const [, setTick] = useState(0)
+  const [pinnedOpen, setPinnedOpen] = useState(false)
   const dedupRef = useRef<Map<string, number>>(new Map())
+  const hoveredRef = useRef(false)
 
-  // Periodic timer for updating relative timestamps
+  useEffect(() => {
+    hoveredRef.current = isHovered
+  }, [isHovered])
+
+  function triggerDismiss(id: string) {
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, isDismissing: true } : item)))
+    setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== id)), 220)
+  }
+
+  function clearAll() {
+    setPinnedOpen(false)
+    setItems((prev) => prev.map((item) => ({ ...item, isDismissing: true })))
+    setTimeout(() => setItems([]), 220)
+  }
+
+  /* ---------- auto-dismiss timer (paused while hovered) + relative times ---------- */
   useEffect(() => {
     if (items.length === 0) return
     const interval = setInterval(() => {
-      setTick((t) => t + 1)
-    }, 5000)
+      setItems((prev) => {
+        let changed = false
+        const next = prev.map((it) => {
+          if (it.isDismissing || it.durationMs === 0 || hoveredRef.current) return it
+          changed = true
+          return { ...it, remainingMs: Math.max(0, it.remainingMs - TICK_MS) }
+        })
+        const expired = next.filter((it) => !it.isDismissing && it.durationMs > 0 && it.remainingMs <= 0)
+        if (expired.length) {
+          const ids = new Set(expired.map((e) => e.id))
+          setTimeout(() => setItems((cur) => cur.filter((x) => !ids.has(x.id))), 220)
+          return next.map((it) => (ids.has(it.id) ? { ...it, isDismissing: true } : it))
+        }
+        // Re-render occasionally anyway so "Xm ago" stays fresh.
+        return changed ? next : [...next]
+      })
+    }, TICK_MS)
     return () => clearInterval(interval)
   }, [items.length])
 
+  /* ---------- browser notification permission prompt ---------- */
   useEffect(() => {
-    // ── Auto-trigger Native Browser Notification Prompt ───────────────────
     if (isDesktopNotificationSupported() && getNotificationPermission() === "default") {
       void requestNotificationPermission()
-
       const triggerNativePrompt = () => {
-        if (getNotificationPermission() === "default") {
-          void requestNotificationPermission()
-        }
+        if (getNotificationPermission() === "default") void requestNotificationPermission()
       }
-
       window.addEventListener("click", triggerNativePrompt, { once: true })
       window.addEventListener("keydown", triggerNativePrompt, { once: true })
       window.addEventListener("focusin", triggerNativePrompt, { once: true })
-
       return () => {
         window.removeEventListener("click", triggerNativePrompt)
         window.removeEventListener("keydown", triggerNativePrompt)
@@ -67,324 +155,202 @@ export default function ToastHost() {
     }
   }, [])
 
+  /* ---------- toast events ---------- */
   useEffect(() => {
     function onToast(e: Event) {
-      const ce = e as CustomEvent<{
+      const detail = (e as CustomEvent<{
         id?: string
         title?: string
         message: string
         variant: ToastVariant
-      }>
-      const detail = ce.detail
+        durationMs?: number
+        persistent?: boolean
+      }>).detail
       if (!detail?.message) return
 
-      // ── Deduplication (within 2 seconds) ──────────────────────────────────
+      // Deduplicate identical toasts within 2 seconds.
       const dedupKey = `${detail.variant}::${detail.title || ""}::${detail.message}`
       const DEDUP_MS = 2000
+      const now = Date.now()
       const lastSeen = dedupRef.current.get(dedupKey)
-      if (lastSeen && Date.now() - lastSeen < DEDUP_MS) return
-      dedupRef.current.set(dedupKey, Date.now())
+      if (lastSeen && now - lastSeen < DEDUP_MS) return
+      dedupRef.current.set(dedupKey, now)
+      for (const [k, ts] of dedupRef.current.entries()) if (now - ts > DEDUP_MS * 3) dedupRef.current.delete(k)
 
-      for (const [k, ts] of dedupRef.current.entries()) {
-        if (Date.now() - ts > DEDUP_MS * 3) dedupRef.current.delete(k)
-      }
+      const variant: ToastVariant = detail.variant || "info"
+      const parsed = parseMessage(detail.title, detail.message)
+      // Document event notifications (they carry a title + tracking number) stay until dismissed.
+      const isDocumentEvent = Boolean(parsed.title && parsed.trackingNo && variant !== "success")
+      const durationMs = detail.persistent || (isDocumentEvent && detail.durationMs === undefined)
+        ? 0
+        : Math.max(1500, detail.durationMs ?? DEFAULT_DURATION[variant])
+      const isReturned = variant === "error" && /returned/i.test(`${parsed.title} ${detail.message}`)
 
       const id = detail.id || uid()
-
       const next: ToastItem = {
         id,
-        title: detail.title,
-        message: detail.message,
-        variant: detail.variant || "info",
-        createdAt: Date.now(),
+        title:
+          parsed.title ||
+          (variant === "success" ? "Success" : variant === "error" ? (isReturned ? "Returned" : "Action required") : variant === "warning" ? "Warning" : "Notification"),
+        message: parsed.message,
+        trackingNo: parsed.trackingNo,
+        details: parsed.details,
+        variant,
+        isReturned,
+        createdAt: now,
+        durationMs,
+        remainingMs: durationMs,
       }
-
-      // Prepend newest item to the front of the stack
-      setItems((prev) => {
-        const filtered = prev.filter((x) => x.id !== id)
-        return [next, ...filtered].slice(0, 10)
-      })
+      setItems((prev) => [next, ...prev.filter((x) => x.id !== id)].slice(0, MAX_ITEMS))
     }
 
     function onDismiss(e: Event) {
-      const ce = e as CustomEvent<{ id?: string }>
-      if (ce.detail?.id) {
-        triggerDismiss(ce.detail.id)
-      }
-    }
-
-    function onClear() {
-      clearAll()
+      const id = (e as CustomEvent<{ id?: string }>).detail?.id
+      if (id) triggerDismiss(id)
     }
 
     window.addEventListener(toastApi._eventName, onToast)
     window.addEventListener(toastApi._dismissEventName, onDismiss)
-    window.addEventListener(toastApi._clearEventName, onClear)
-
+    window.addEventListener(toastApi._clearEventName, clearAll)
     return () => {
       window.removeEventListener(toastApi._eventName, onToast)
       window.removeEventListener(toastApi._dismissEventName, onDismiss)
-      window.removeEventListener(toastApi._clearEventName, onClear)
+      window.removeEventListener(toastApi._clearEventName, clearAll)
     }
   }, [])
 
-  function triggerDismiss(id: string) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, isDismissing: true } : item))
-    )
-    setTimeout(() => {
-      setItems((prev) => prev.filter((x) => x.id !== id))
-    }, 220)
-  }
-
-  function clearAll() {
-    setItems((prev) => prev.map((item) => ({ ...item, isDismissing: true })))
-    setTimeout(() => {
-      setItems([])
-    }, 220)
-  }
-
   if (items.length === 0) return null
 
-  const totalCount = items.length
+  const total = items.length
+  const expanded = total > 1 && (pinnedOpen || isHovered)
+  const peekCount = Math.min(total - 1, 2)
+
+  const renderCard = (t: ToastItem) => {
+    const s = VARIANT_STYLE[t.variant]
+    const Icon =
+      t.variant === "success" ? CircleCheck : t.variant === "error" ? (t.isReturned ? Undo2 : CircleAlert) : t.variant === "warning" ? TriangleAlert : Bell
+    const progress = t.durationMs > 0 ? t.remainingMs / t.durationMs : 0
+    return (
+      <div
+        role={t.variant === "error" ? "alert" : "status"}
+        className="relative overflow-hidden rounded-xl border border-border/80 bg-popover shadow-lg"
+      >
+        <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${s.accent}`} />
+        <div className="flex items-start gap-3 py-3 pl-4 pr-2.5">
+          <span className={`mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full ${s.iconWrap}`}>
+            <Icon className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="truncate text-sm font-semibold text-foreground">{t.title}</span>
+              <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{formatRelativeTime(t.createdAt)}</span>
+            </div>
+            {t.trackingNo ? (
+              <span className="mt-1 inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground/90">
+                #{t.trackingNo}
+              </span>
+            ) : null}
+            {t.message ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground wrap-break-word">{t.message}</p> : null}
+            {t.details.length ? (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {t.details.map((d, i) => (
+                  <span key={i} className="inline-flex max-w-full items-center truncate rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground/80">
+                    {d}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              triggerDismiss(t.id)
+            }}
+            className="-mt-0.5 shrink-0 rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            aria-label="Dismiss notification"
+            title="Dismiss"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        {t.durationMs > 0 ? (
+          <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted" aria-hidden>
+            <div className={`h-full ${s.bar} opacity-60 transition-[width] duration-200 ease-linear`} style={{ width: `${progress * 100}%` }} />
+          </div>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-4 z-[9999] flex w-full max-w-sm flex-col items-end sm:right-6 sm:bottom-6"
+      className="pointer-events-none fixed bottom-4 right-4 z-[9999] flex w-[min(380px,calc(100vw-2rem))] flex-col sm:bottom-6 sm:right-6"
       aria-live="polite"
     >
-      {/* Container for the Stack */}
-      <div
-        className="pointer-events-auto relative w-full pt-8 pb-2 transition-all duration-300"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-      >
-        {/* Top Control Bar when multiple items exist */}
-        {totalCount > 1 && (
-          <div className="mb-2 flex items-center justify-between px-1 transition-all">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-md">
-              <Layers className="size-3 text-blue-400" />
-              <span>
-                {totalCount} notification{totalCount > 1 ? "s" : ""}
-              </span>
-              <span className="text-[10px] text-slate-300">
-                ({isHovered ? "expanded" : "hover to expand"})
-              </span>
-            </div>
-
+      <div className="pointer-events-auto w-full" onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
+        {/* Header (only when several notifications) */}
+        {total > 1 ? (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setPinnedOpen((v) => !v)}
+              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border/80 bg-popover px-3 text-xs font-medium text-foreground shadow-sm transition hover:bg-muted"
+              aria-expanded={expanded}
+            >
+              <Bell className="size-3.5 text-primary" />
+              {total} notifications
+              {expanded ? <ChevronDown className="size-3.5 text-muted-foreground" /> : <ChevronUp className="size-3.5 text-muted-foreground" />}
+            </button>
             <button
               type="button"
               onClick={clearAll}
-              className="inline-flex items-center gap-1 rounded-full bg-white/90 hover:bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:text-slate-900 shadow-sm border border-slate-200/80 backdrop-blur-md transition active:scale-95"
+              className="inline-flex h-7 items-center rounded-full border border-border/80 bg-popover px-3 text-xs font-medium text-muted-foreground shadow-sm transition hover:bg-muted hover:text-destructive"
               title="Dismiss all notifications"
             >
-              <Trash2 className="size-3 text-rose-500" />
-              <span>Clear all</span>
+              Clear all
             </button>
           </div>
-        )}
+        ) : null}
 
-        {/* The Stacked Cards Area */}
-        <div
-          className={`relative w-full transition-all duration-300 ease-out ${
-            isHovered && totalCount > 1
-              ? "flex flex-col-reverse gap-2.5 pt-0"
-              : "h-[160px]"
-          }`}
-        >
-          {items.map((t, index) => {
-            const isSuccess = t.variant === "success"
-            const isError = t.variant === "error"
-            const isWarning = t.variant === "warning"
-
-            // Colors
-            const accentBg = isSuccess
-              ? "bg-emerald-500"
-              : isError
-                ? "bg-rose-500"
-                : isWarning
-                  ? "bg-amber-500"
-                  : "bg-blue-500"
-
-            const badgeColor = isSuccess
-              ? "bg-emerald-50 text-emerald-700 ring-emerald-600/25"
-              : isError
-                ? "bg-rose-50 text-rose-700 ring-rose-600/25"
-                : isWarning
-                  ? "bg-amber-50 text-amber-700 ring-amber-600/25"
-                  : "bg-blue-50 text-blue-700 ring-blue-600/25"
-
-            const iconBg = isSuccess
-              ? "bg-emerald-500/10 text-emerald-600 ring-emerald-500/25"
-              : isError
-                ? "bg-rose-500/10 text-rose-600 ring-rose-500/25"
-                : isWarning
-                  ? "bg-amber-500/10 text-amber-600 ring-amber-500/25"
-                  : "bg-blue-500/10 text-blue-600 ring-blue-500/25"
-
-            const isReturnedNotif = isError && t.message.toLowerCase().includes("returned")
-            const defaultBadgeText = isSuccess
-              ? "SUCCESS"
-              : isError
-                ? isReturnedNotif
-                  ? "RETURNED"
-                  : "ACTION REQUIRED"
-                : isWarning
-                  ? "WARNING"
-                  : "NOTIFICATION"
-
-            const badgeText = t.title ? t.title.toUpperCase() : defaultBadgeText
-            const parts = t.message.split(/\s*•\s*/).filter(Boolean)
-
-            // Stack calculations when collapsed
-            // Front card: index 0 (y: 0, scale: 1, zIndex: 30)
-            // 2nd card: index 1 (y: -12px, scale: 0.95, zIndex: 20)
-            // 3rd card: index 2 (y: -24px, scale: 0.90, zIndex: 10)
-            // 4th+ card: index 3 (y: -34px, scale: 0.85, zIndex: 5)
-            const maxVisibleStack = 4
-            const isBeyondStack = index >= maxVisibleStack
-
-            let translateY = 0
-            let scale = 1
-            let opacity = 1
-            let zIndex = 30 - index
-
-            if (!isHovered) {
-              if (index === 0) {
-                translateY = 0
-                scale = 1
-                opacity = 1
-                zIndex = 30
-              } else if (index === 1) {
-                translateY = -12
-                scale = 0.95
-                opacity = 0.95
-                zIndex = 25
-              } else if (index === 2) {
-                translateY = -24
-                scale = 0.90
-                opacity = 0.90
-                zIndex = 20
-              } else if (index === 3) {
-                translateY = -34
-                scale = 0.85
-                opacity = 0.85
-                zIndex = 15
-              } else {
-                translateY = -42
-                scale = 0.80
-                opacity = 0
-                zIndex = 10
-              }
-            } else {
-              // Expanded view when hovering
-              translateY = 0
-              scale = 1
-              opacity = 1
-              zIndex = 30 - index
-            }
-
-            const style: React.CSSProperties = isHovered
-              ? {
-                  position: "relative",
-                  transform: t.isDismissing ? "translateX(120%) scale(0.9)" : "none",
-                  opacity: t.isDismissing ? 0 : 1,
-                  zIndex,
-                }
-              : {
-                  position: index === 0 ? "relative" : "absolute",
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  transform: t.isDismissing
-                    ? "translateX(120%) scale(0.9)"
-                    : `translateY(-${translateY}px) scale(${scale})`,
-                  transformOrigin: "bottom center",
-                  opacity: t.isDismissing ? 0 : isBeyondStack ? 0 : opacity,
-                  zIndex,
-                  pointerEvents: index === 0 ? "auto" : "none",
-                }
-
-            return (
+        {expanded ? (
+          /* Expanded: newest at the bottom, scroll if many */
+          <div className="flex max-h-[min(70vh,560px)] flex-col-reverse gap-2 overflow-y-auto overscroll-contain pr-0.5">
+            {items.map((t) => (
               <div
                 key={t.id}
-                style={style}
-                className={`group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xl shadow-slate-900/10 backdrop-blur-xl transition-all duration-300 ease-out`}
-                role="status"
+                className="transition-all duration-200 ease-out"
+                style={{ transform: t.isDismissing ? "translateX(110%)" : "none", opacity: t.isDismissing ? 0 : 1 }}
               >
-                {/* Top Tab Colored Accent Bar (creates the stacked tabs effect) */}
-                <div className={`absolute top-0 left-0 right-0 h-2.5 ${accentBg}`} />
-
-                <div className="flex items-start gap-3.5 pt-1">
-                  {/* Icon */}
-                  <div
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform group-hover:scale-105 ${iconBg}`}
-                  >
-                    {isSuccess ? (
-                      <CheckCircle2 className="size-5" />
-                    ) : isError ? (
-                      <AlertCircle className="size-5" />
-                    ) : isWarning ? (
-                      <AlertTriangle className="size-5" />
-                    ) : (
-                      <Bell className="size-5" />
-                    )}
-                  </div>
-
-                  {/* Body Content */}
-                  <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider ring-1 ring-inset ${badgeColor}`}
-                      >
-                        {badgeText}
-                      </span>
-                      <span className="text-[10px] font-medium text-slate-400">
-                        {formatRelativeTime(t.createdAt)}
-                      </span>
-                    </div>
-
-                    {parts.length > 1 ? (
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold tracking-tight text-slate-900 leading-snug">
-                          {parts[0]}
-                        </p>
-                        <div className="flex flex-wrap gap-1 text-[11px] text-slate-600">
-                          {parts.slice(1).map((part, idx) => (
-                            <span
-                              key={idx}
-                              className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700"
-                            >
-                              {part}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs font-semibold leading-relaxed text-slate-800">
-                        {t.message}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Top-right 'X' Button */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      triggerDismiss(t.id)
-                    }}
-                    className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition focus:outline-none"
-                    aria-label="Close notification"
-                    title="Close"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
+                {renderCard(t)}
               </div>
-            )
-          })}
-        </div>
+            ))}
+          </div>
+        ) : (
+          /* Collapsed: newest card in front, up to two "peeking" cards behind */
+          <div className="relative" style={{ paddingTop: peekCount * 8 }}>
+            {items.slice(1, 1 + peekCount).map((t, i) => (
+              <div
+                key={t.id}
+                aria-hidden
+                className="absolute inset-x-0 bottom-0 rounded-xl border border-border/80 bg-popover shadow-md transition-all duration-300"
+                style={{
+                  top: (peekCount - 1 - i) * 8,
+                  transform: `scale(${1 - (i + 1) * 0.04})`,
+                  transformOrigin: "top center",
+                  opacity: 1 - (i + 1) * 0.2,
+                  zIndex: 10 - i,
+                }}
+              />
+            ))}
+            <div
+              className="relative z-20 transition-all duration-200 ease-out"
+              style={{ transform: items[0].isDismissing ? "translateX(110%)" : "none", opacity: items[0].isDismissing ? 0 : 1 }}
+            >
+              {renderCard(items[0])}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

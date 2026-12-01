@@ -1,11 +1,152 @@
-import { X } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FilePlus2,
+  FileText,
+  Paperclip,
+  Plus,
+  Save,
+  Send,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { toast } from "../../lib/toast"
+import { detectBrands, splitByBrandMatches, type BrandMatch } from "../../lib/brandDetection"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
   ? RAW_API_URL.replace(/\/$/, "")
   : `${RAW_API_URL.replace(/\/$/, "")}/api`
+
+/* ---------- Shared styles & layout helpers (module-level so inputs keep focus) ---------- */
+
+const FIELD_LABEL = "flex items-center gap-1 text-xs font-medium text-foreground/80"
+const FIELD_INPUT =
+  "h-9 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs transition placeholder:text-muted-foreground/60 focus:border-info focus:outline-none focus:ring-2 focus:ring-info/20"
+const FIELD_READONLY =
+  "h-9 w-full cursor-default truncate rounded-md border border-input bg-muted/60 px-3 text-sm text-muted-foreground focus:outline-none"
+const FIELD_TEXTAREA =
+  "w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-xs transition placeholder:text-muted-foreground/60 focus:border-info focus:outline-none focus:ring-2 focus:ring-info/20"
+const SIDE_INPUT =
+  "mt-1 h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground transition placeholder:text-muted-foreground/60 focus:border-info focus:outline-none focus:ring-2 focus:ring-info/20"
+const BTN_OUTLINE =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-4 text-sm font-medium text-foreground shadow-xs transition hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+const BTN_TOOL =
+  "inline-flex h-8 items-center justify-center gap-1 rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground/80 transition hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40"
+
+function RequiredMark() {
+  return (
+    <span className="text-destructive" aria-hidden="true">
+      *
+    </span>
+  )
+}
+
+function FormSection({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  description?: string
+  children: ReactNode
+}) {
+  return (
+    <section className="rounded-lg border border-border bg-card shadow-xs">
+      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+        <span className="inline-flex size-7 items-center justify-center rounded-md bg-info/10 text-info">{icon}</span>
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+          {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
+        </div>
+      </header>
+      <div className="p-4">{children}</div>
+    </section>
+  )
+}
+
+function SignatoryCard({
+  title,
+  name,
+  designation,
+  onNameChange,
+  onDesignationChange,
+}: {
+  title: string
+  name: string
+  designation: string
+  onNameChange: (v: string) => void
+  onDesignationChange: (v: string) => void
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
+      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-info">{title}</div>
+      <div className="space-y-2">
+        <label className="block">
+          <span className="text-[11px] text-muted-foreground">Printed Name</span>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => onNameChange(e.target.value)}
+            className={SIDE_INPUT}
+            placeholder="Printed Name"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] text-muted-foreground">Position / Designation</span>
+          <input
+            type="text"
+            value={designation}
+            onChange={(e) => onDesignationChange(e.target.value)}
+            className={SIDE_INPUT}
+            placeholder="Designation"
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
+function DocToggle({
+  label,
+  description,
+  checked,
+  onToggle,
+}: {
+  label: string
+  description: string
+  checked: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2 text-left transition ${
+        checked ? "border-info/30 bg-info/5" : "border-border bg-card hover:bg-muted/40"
+      }`}
+    >
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-foreground">{label}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{description}</span>
+      </span>
+      <span
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${checked ? "bg-info" : "bg-input"}`}
+      >
+        <span
+          className={`inline-block size-4 rounded-full bg-white shadow-sm transition ${checked ? "translate-x-4.5" : "translate-x-0.5"}`}
+        />
+      </span>
+    </button>
+  )
+}
 
 type NewRequestModalProps = {
   isOpen: boolean
@@ -190,6 +331,25 @@ export default function NewRequestModal({
   const [activePrPage, setActivePrPage] = useState(0)
   const tableRows = prPages[activePrPage] ?? prPages[0] ?? createEmptyPrPageRows()
 
+  // Brand names / brand-specific models detected in Item Description, per page & row.
+  const brandMatchesByPage = useMemo(
+    () => prPages.map((page) => page.map((row) => detectBrands(String(row?.description || "")))),
+    [prPages]
+  )
+  const brandViolations = useMemo(() => {
+    const list: Array<{ page: number; row: number; matches: BrandMatch[] }> = []
+    brandMatchesByPage.forEach((rows, page) => {
+      const lastIdx = rows.length - 1
+      rows.forEach((matches, row) => {
+        if (row === lastIdx) return // TOTAL / SUB-TOTAL row
+        if (page > 0 && row === 0) return // BALANCED FORWARDED row
+        if (matches.length) list.push({ page, row, matches })
+      })
+    })
+    return list
+  }, [brandMatchesByPage])
+  const hasBrandViolations = prEnabled && brandViolations.length > 0
+
   const prPagesLenRef = useRef(prPages.length)
 
   const prPageCount = prPages.length
@@ -328,6 +488,8 @@ export default function NewRequestModal({
     if (obrEnabled && !formData.accountCode.trim()) missing.push("Account Code")
     if (!formData.email.trim()) missing.push("Email Address")
     if (!formData.purpose.trim()) missing.push("Purpose")
+    const driveLink = formData.driveLink.trim()
+    if (!driveLink || driveLink.toUpperCase() === "N/A") missing.push("Drive Link")
 
     return missing
   }
@@ -501,14 +663,14 @@ export default function NewRequestModal({
     if (!finalize) {
       const nextDec = decPartRaw.slice(0, 2)
       if (dotIdx >= 0) {
-        return `₱ ${formattedInt}.${nextDec}`
+        return `₱\u00A0${formattedInt}.${nextDec}`
       }
-      return `₱ ${formattedInt}`
+      return `₱\u00A0${formattedInt}`
     }
 
     const n = Number.parseFloat(cleaned)
     if (!Number.isFinite(n)) return ''
-    return `₱ ${formatMoneyNumber(n)}`
+    return `₱\u00A0${formatMoneyNumber(n)}`
   }
 
   const focusTableCell = (rowIndex: number, colIndex: number) => {
@@ -565,10 +727,10 @@ export default function NewRequestModal({
       const pageSum = page.slice(startIdx, lastIdx).reduce((s2, r) => s2 + computeRowTotal(r), 0)
       return sum + pageSum
     }, 0)
-  const balancedForwardedText = balancedForwardedAmount ? `₱ ${formatMoneyNumber(balancedForwardedAmount)}` : ""
+  const balancedForwardedText = balancedForwardedAmount ? `₱\u00A0${formatMoneyNumber(balancedForwardedAmount)}` : ""
 
-  const grandTotalText = grandTotal ? `₱ ${formatMoneyNumber(grandTotal)}` : ""
-  const pageSubTotalText = pageSubTotal ? `₱ ${formatMoneyNumber(pageSubTotal)}` : ""
+  const grandTotalText = grandTotal ? `₱\u00A0${formatMoneyNumber(grandTotal)}` : ""
+  const pageSubTotalText = pageSubTotal ? `₱\u00A0${formatMoneyNumber(pageSubTotal)}` : ""
 
   const amountEditable = !prEnabled && obrEnabled
 
@@ -872,7 +1034,7 @@ export default function NewRequestModal({
       const isAdminUser = role === "admin" || role === "superadmin"
       const office = typeof parsedUser?.office === "string" && parsedUser.office.trim() ? parsedUser.office.trim() : ""
 
-      let next = { ...defaultFormData }
+      const next = { ...defaultFormData }
       if (!isAdminUser && office) next.department = office
       if (preparedByName) next.contactNumber = preparedByName
 
@@ -1135,13 +1297,13 @@ export default function NewRequestModal({
       }}
     >
       {submitError ? (
-        <div className="fixed right-3 top-3 z-60 w-[min(380px,calc(100vw-1.5rem))] rounded-md border border-red-200 bg-white px-3 py-2 text-xs text-red-700 shadow-lg">
+        <div className="fixed right-3 top-3 z-60 w-[min(380px,calc(100vw-1.5rem))] rounded-md border border-destructive/25 bg-card px-3 py-2 text-xs text-destructive shadow-lg">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1 wrap-break-word">{submitError}</div>
             <button
               type="button"
               onClick={() => setSubmitError(null)}
-              className="inline-flex size-5 items-center justify-center rounded text-red-600 hover:bg-red-50"
+              className="inline-flex size-5 items-center justify-center rounded text-destructive hover:bg-destructive/8"
               aria-label="Close"
             >
               <X className="size-3.5" />
@@ -1149,239 +1311,436 @@ export default function NewRequestModal({
           </div>
         </div>
       ) : null}
-      <div className="flex h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
+      <div className="flex h-[95vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info">
+              <FilePlus2 className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-semibold leading-tight text-foreground">{title}</h2>
+              <p className="text-xs text-muted-foreground">
+                Fill in the request details, then complete the{" "}
+                {prEnabled && obrEnabled ? "PR and OBR forms" : prEnabled ? "PR form" : "OBR form"}.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            aria-label="Close"
+          >
+            <X className="size-4" />
+          </button>
         </div>
 
         {/* Scrollable Content + Side Panel */}
         <div className="flex flex-1 overflow-hidden">
           {/* Main Scrollable Content */}
-          <div className="flex-1 overflow-y-auto p-4">
-            {/* Form Grid */}
-            <div className="grid gap-4 sm:grid-cols-3">
-              {/* Row 1 */}
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-fund" className="text-xs font-semibold text-slate-700">
-                  Fund
-                </label>
-                <select
-                  id="new-request-fund"
-                  value={formData.fund}
-                  onChange={(e) => handleInputChange("fund", e.target.value)}
-                  required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-2 text-sm focus:border-sky-500 focus:outline-none"
-                >
-                  <option value="">--</option>
-                  {fundOptionsLoading ? <option value="">Loading...</option> : null}
-                  {formData.fund && !fundOptions.includes(formData.fund) ? (
-                    <option value={formData.fund}>{formData.fund}</option>
-                  ) : null}
-                  {fundOptions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-section" className="text-xs font-semibold text-slate-700">
-                  Section
-                </label>
-                <input
-                  id="new-request-section"
-                  type="text"
-                  value={formData.section}
-                  onChange={(e) => handleInputChange("section", e.target.value)}
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-fpp" className="text-xs font-semibold text-slate-700">
-                  FPP
-                </label>
-                <input
-                  id="new-request-fpp"
-                  type="text"
-                  value={formData.fpp}
-                  onChange={(e) => handleInputChange("fpp", e.target.value)}
-                  required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
-                />
-              </div>
+          <div className="flex-1 space-y-4 overflow-y-auto bg-muted/30 p-5">
+            {/* Request Details */}
+            <FormSection
+              icon={<ClipboardList className="size-4" />}
+              title="Request Details"
+              description="Funding and accounting information for this request."
+            >
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-fund" className={FIELD_LABEL}>
+                    Fund <RequiredMark />
+                  </label>
+                  <select
+                    id="new-request-fund"
+                    value={formData.fund}
+                    onChange={(e) => handleInputChange("fund", e.target.value)}
+                    required
+                    className={`${FIELD_INPUT} px-2`}
+                  >
+                    <option value="">Select fund...</option>
+                    {fundOptionsLoading ? <option value="">Loading...</option> : null}
+                    {formData.fund && !fundOptions.includes(formData.fund) ? (
+                      <option value={formData.fund}>{formData.fund}</option>
+                    ) : null}
+                    {fundOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-section" className={FIELD_LABEL}>
+                    Section <span className="font-normal text-muted-foreground">(optional)</span>
+                  </label>
+                  <input
+                    id="new-request-section"
+                    type="text"
+                    value={formData.section}
+                    onChange={(e) => handleInputChange("section", e.target.value)}
+                    placeholder="N/A"
+                    className={FIELD_INPUT}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-fpp" className={FIELD_LABEL}>
+                    FPP <RequiredMark />
+                  </label>
+                  <input
+                    id="new-request-fpp"
+                    type="text"
+                    value={formData.fpp}
+                    onChange={(e) => handleInputChange("fpp", e.target.value)}
+                    required
+                    className={FIELD_INPUT}
+                  />
+                </div>
 
-              {/* Row 2 */}
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-department" className="text-xs font-semibold text-slate-700">
-                  Department
-                </label>
-                {isAdmin ? (
-                  <div className="relative">
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-responsibility-center" className={FIELD_LABEL}>
+                    Responsibility Center {obrEnabled ? <RequiredMark /> : null}
+                  </label>
+                  <input
+                    id="new-request-responsibility-center"
+                    type="text"
+                    value={formData.responsibilityCenter}
+                    onChange={(e) => handleInputChange("responsibilityCenter", e.target.value)}
+                    required={obrEnabled}
+                    className={FIELD_INPUT}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-account-code" className={FIELD_LABEL}>
+                    Account Code {obrEnabled ? <RequiredMark /> : null}
+                  </label>
+                  <input
+                    id="new-request-account-code"
+                    type="text"
+                    value={formData.accountCode}
+                    onChange={(e) => handleInputChange("accountCode", e.target.value)}
+                    required={obrEnabled}
+                    className={FIELD_INPUT}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-amount" className={FIELD_LABEL}>
+                    Amount <RequiredMark />
+                    {!amountEditable && prEnabled ? (
+                      <span className="font-normal text-muted-foreground">(auto from PR total)</span>
+                    ) : null}
+                  </label>
+                  <input
+                    id="new-request-amount"
+                    type="text"
+                    value={formData.amount}
+                    readOnly={!amountEditable}
+                    onChange={(e) => {
+                      if (!amountEditable) return
+                      handleInputChange("amount", formatPesoInput(e.target.value, false))
+                    }}
+                    onBlur={() => {
+                      if (!amountEditable) return
+                      setFormData((prev) => ({ ...prev, amount: formatPesoInput(prev.amount, true) }))
+                    }}
+                    required
+                    placeholder="₱ 0.00"
+                    className={`${amountEditable ? FIELD_INPUT : FIELD_READONLY} tabular-nums ${
+                      formData.amount ? "font-semibold text-foreground" : ""
+                    }`}
+                  />
+                </div>
+              </div>
+            </FormSection>
+
+            {/* Requester */}
+            <FormSection
+              icon={<UserRound className="size-4" />}
+              title="Requester"
+              description="Requesting office and contact information."
+            >
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-department" className={FIELD_LABEL}>
+                    Department <RequiredMark />
+                  </label>
+                  {isAdmin ? (
+                    <div className="relative">
+                      <input
+                        id="new-request-department"
+                        type="text"
+                        list="new-request-department-list"
+                        value={formData.department}
+                        onChange={(e) => handleDepartmentChange(e.target.value)}
+                        placeholder="Select or type department..."
+                        required
+                        className={FIELD_INPUT}
+                      />
+                      <datalist id="new-request-department-list">
+                        {officeOptions.map((o) => (
+                          <option key={o.name} value={o.name}>
+                            {o.head ? `${o.name} (Head: ${o.head})` : o.name}
+                          </option>
+                        ))}
+                      </datalist>
+                    </div>
+                  ) : (
                     <input
                       id="new-request-department"
                       type="text"
-                      list="new-request-department-list"
                       value={formData.department}
-                      onChange={(e) => handleDepartmentChange(e.target.value)}
-                      placeholder="Select or type department..."
+                      title={formData.department}
+                      readOnly
                       required
-                      className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
+                      className={FIELD_READONLY}
                     />
-                    <datalist id="new-request-department-list">
-                      {officeOptions.map((o) => (
-                        <option key={o.name} value={o.name}>
-                          {o.head ? `${o.name} (Head: ${o.head})` : o.name}
-                        </option>
-                      ))}
-                    </datalist>
-                  </div>
-                ) : (
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-contact-number" className={FIELD_LABEL}>
+                    Created by
+                  </label>
                   <input
-                    id="new-request-department"
+                    id="new-request-contact-number"
                     type="text"
-                    value={formData.department}
+                    value={formData.contactNumber}
+                    title={formData.contactNumber}
                     readOnly
                     required
-                    className="h-9 w-full rounded border border-slate-300 bg-slate-50 px-3 text-sm text-slate-600 focus:outline-none"
+                    className={FIELD_READONLY}
                   />
-                )}
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-email" className={FIELD_LABEL}>
+                    Email Address <RequiredMark />
+                  </label>
+                  <input
+                    id="new-request-email"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => handleInputChange("email", e.target.value)}
+                    required
+                    placeholder="name@example.com"
+                    className={FIELD_INPUT}
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-amount" className="text-xs font-semibold text-slate-700">
-                  Amount
-                </label>
-                <input
-                  id="new-request-amount"
-                  type="text"
-                  value={formData.amount}
-                  readOnly={!amountEditable}
-                  onChange={(e) => {
-                    if (!amountEditable) return
-                    handleInputChange("amount", formatPesoInput(e.target.value, false))
-                  }}
-                  onBlur={() => {
-                    if (!amountEditable) return
-                    setFormData((prev) => ({ ...prev, amount: formatPesoInput(prev.amount, true) }))
-                  }}
-                  required
-                  className={`h-9 w-full rounded border border-slate-300 px-3 text-sm focus:border-sky-500 focus:outline-none ${amountEditable ? "bg-white" : "bg-slate-50 text-slate-600"
-                    }`}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-contact-number" className="text-xs font-semibold text-slate-700">
-                  Created by
-                </label>
-                <input
-                  id="new-request-contact-number"
-                  type="text"
-                  value={formData.contactNumber}
-                  readOnly
-                  required
-                  className="h-9 w-full rounded border border-slate-300 bg-slate-50 px-3 text-sm text-slate-600 focus:outline-none"
-                />
-              </div>
+            </FormSection>
 
-              {/* Row 3 */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="new-request-responsibility-center"
-                  className="text-xs font-semibold text-slate-700"
-                >
-                  Responsibility Center
-                </label>
-                <input
-                  id="new-request-responsibility-center"
-                  type="text"
-                  value={formData.responsibilityCenter}
-                  onChange={(e) => handleInputChange("responsibilityCenter", e.target.value)}
-                  required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-account-code" className="text-xs font-semibold text-slate-700">
-                  Account Code
-                </label>
-                <input
-                  id="new-request-account-code"
-                  type="text"
-                  value={formData.accountCode}
-                  onChange={(e) => handleInputChange("accountCode", e.target.value)}
-                  required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="new-request-email" className="text-xs font-semibold text-slate-700">
-                  Email Address
-                </label>
-                <input
-                  id="new-request-email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange("email", e.target.value)}
-                  required
-                  className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm text-slate-500 focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-            </div>
+            {/* Purpose & Attachments */}
+            <FormSection
+              icon={<Paperclip className="size-4" />}
+              title="Purpose & Attachments"
+              description="Describe what this request is for and link any supporting files."
+            >
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="new-request-purpose" className={FIELD_LABEL}>
+                    Purpose <RequiredMark />
+                  </label>
+                  <textarea
+                    id="new-request-purpose"
+                    value={formData.purpose}
+                    onChange={(e) => handleInputChange("purpose", e.target.value)}
+                    rows={3}
+                    required
+                    placeholder="State the purpose of this request..."
+                    className={FIELD_TEXTAREA}
+                  />
+                </div>
 
-            {/* Drive Link */}
-            <div className="mt-4 space-y-1.5">
-              <label htmlFor="new-request-drive-link" className="text-xs font-semibold text-slate-700">
-                Drive Link{" "}
-                <span className="font-normal text-sky-500">(For other attachments to be checked.)</span>
-              </label>
-              <input
-                id="new-request-drive-link"
-                type="text"
-                value={formData.driveLink}
-                onChange={(e) => handleInputChange("driveLink", e.target.value)}
-                className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-sm focus:border-sky-500 focus:outline-none"
-              />
-            </div>
-
-            {/* Purpose */}
-            <div className="mt-4 space-y-1.5">
-              <label htmlFor="new-request-purpose" className="text-xs font-semibold text-slate-700">
-                Purpose
-              </label>
-              <textarea
-                id="new-request-purpose"
-                value={formData.purpose}
-                onChange={(e) => handleInputChange("purpose", e.target.value)}
-                rows={2}
-                required
-                className="h-16 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
-              />
-            </div>
-
-            {/* Notes for OBR */}
-            <div className="mt-4 space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Notes (for OBR)</label>
-              <textarea
-                value={formData.notes}
-                onChange={(e) => handleInputChange("notes", e.target.value)}
-                rows={2}
-                className="h-16 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
-                placeholder="Additional notes to appear in OBR particulars..."
-              />
-            </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label htmlFor="new-request-notes" className={FIELD_LABEL}>
+                      Notes <span className="font-normal text-muted-foreground">(appears in OBR particulars)</span>
+                    </label>
+                    <textarea
+                      id="new-request-notes"
+                      value={formData.notes}
+                      onChange={(e) => handleInputChange("notes", e.target.value)}
+                      rows={3}
+                      className={FIELD_TEXTAREA}
+                      placeholder="Additional notes to appear in OBR particulars..."
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="new-request-drive-link" className={FIELD_LABEL}>
+                      Drive Link <RequiredMark />
+                    </label>
+                    <input
+                      id="new-request-drive-link"
+                      type="text"
+                      value={formData.driveLink}
+                      onChange={(e) => handleInputChange("driveLink", e.target.value)}
+                      required
+                      placeholder="https://drive.google.com/..."
+                      className={FIELD_INPUT}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Share a link to other attachments that need to be checked.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </FormSection>
 
             {/* Table Editor Area - Conditional PR/OBR */}
-            <div className="mt-4">
+            <section className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex size-7 items-center justify-center rounded-md bg-info/10 text-info">
+                    <FileText className="size-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {activeTab === "pr" ? "Purchase Request" : "Obligation Request"}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {activeTab === "pr" ? "Enter the items being requested." : "Review the OBR details."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* PR / OBR tabs */}
+                  <div className="inline-flex rounded-md border border-input bg-muted/50 p-0.5" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === "pr"}
+                      disabled={!prEnabled}
+                      onClick={() => setActiveTab("pr")}
+                      className={`h-7 rounded px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                        activeTab === "pr" ? "bg-card text-info shadow-xs" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      PR
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === "obr"}
+                      disabled={!obrEnabled}
+                      onClick={() => setActiveTab("obr")}
+                      className={`h-7 rounded px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                        activeTab === "obr" ? "bg-card text-info shadow-xs" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      OBR
+                    </button>
+                  </div>
+
+                  {activeTab === "pr" && prEnabled ? (
+                    <>
+                      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setActivePrPage((p) => Math.max(0, p - 1))}
+                          disabled={activePrPage === 0}
+                          className={`${BTN_TOOL} px-1.5`}
+                          aria-label="Previous page"
+                        >
+                          <ChevronLeft className="size-4" />
+                        </button>
+                        <span className="min-w-14 text-center text-xs font-medium tabular-nums text-muted-foreground">
+                          Page {activePrPage + 1} / {Math.max(1, prPageCount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActivePrPage((p) => Math.min(prPageCount - 1, p + 1))}
+                          disabled={activePrPage >= prPageCount - 1}
+                          className={`${BTN_TOOL} px-1.5`}
+                          aria-label="Next page"
+                        >
+                          <ChevronRight className="size-4" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrPages((prev) => {
+                            const next = [...prev]
+                            const page = next[activePrPage]
+                            const lastIdx = page.length - 1
+                            const newRow = {
+                              itemNo: "",
+                              unit: "",
+                              description: "",
+                              quantity: "",
+                              unitCost: "",
+                              totalCost: "",
+                            }
+                            const newPage = [...page.slice(0, lastIdx), newRow, page[lastIdx]]
+                            next[activePrPage] = newPage
+                            const newRowIndex = newPage.length - 2
+                            setTimeout(() => { focusTableCell(newRowIndex, 0) }, 0)
+                            return next
+                          })
+                        }}
+                        className={BTN_TOOL}
+                      >
+                        <Plus className="size-3.5" />
+                        Add Row
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrPages((prev) => [...prev, createEmptyPrPageRows()])
+                          setActivePrPage(prPagesLenRef.current)
+                          tableInputRefs.current = []
+                        }}
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-md bg-info/10 px-2.5 text-xs font-medium text-info ring-1 ring-inset ring-info/25 transition hover:bg-info/15"
+                      >
+                        <FilePlus2 className="size-3.5" />
+                        Add Page
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </header>
+              <div className="bg-muted/40 p-4">
+              {hasBrandViolations ? (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive"
+                >
+                  <div className="font-semibold">
+                    Brand names and brand-specific models are not allowed in the Item Description.
+                  </div>
+                  <div className="mt-0.5 text-destructive/90">
+                    Remove the text highlighted in red before submitting this request.
+                  </div>
+                  <ul className="mt-2 space-y-1">
+                    {brandViolations.map((v) => (
+                      <li key={`${v.page}-${v.row}`} className="flex flex-wrap items-baseline gap-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("pr")
+                            setActivePrPage(v.page)
+                          }}
+                          className="font-medium underline underline-offset-2 hover:text-destructive/80"
+                        >
+                          {prPageCount > 1 ? `Page ${v.page + 1}, ` : ""}Row {v.page > 0 ? v.row : v.row + 1}
+                        </button>
+                        <span>:</span>
+                        <span className="font-semibold">{Array.from(new Map(v.matches.map((m) => [m.text.toLowerCase(), m.text])).values()).map((t) => `"${t}"`).join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               {/* Table Container */}
               <div className="h-[720px] overflow-auto no-scrollbar">
                 {activeTab === "pr" && prEnabled ? (
                   /* PR Form - Interactive */
-                  <div className="border border-black relative min-h-[600px] p-4 max-w-2xl mx-auto" style={{ fontFamily: 'Times New Roman, Times, serif' }}>
-                    <div className="absolute right-2 top-2 text-xs font-bold bg-white px-1">
+                  <div className="border border-black relative min-h-[600px] p-4 max-w-2xl mx-auto bg-white text-black shadow-sm" style={{ fontFamily: 'Times New Roman, Times, serif' }}>
+                    <div className="absolute right-2 top-2 text-xs font-semibold bg-white px-1">
                       {prPageCount > 0 ? `${activePrPage + 1} of ${prPageCount}` : "1 of 1"}
                     </div>
-                    <h3 className="text-center text-lg font-bold uppercase tracking-wide">Purchase Request</h3>
-                    <div className="mt-2 flex justify-between text-xs font-bold">
+                    <h3 className="text-center text-lg font-semibold uppercase tracking-wide">Purchase Request</h3>
+                    <div className="mt-2 flex justify-between text-xs font-semibold">
                       <span>LGU: <span className="underline">PROVINCIAL GOVERNMENT OF BATAAN</span></span>
                       <span className="pr-2">
                         FUND:{" "}
@@ -1390,18 +1749,23 @@ export default function NewRequestModal({
                     </div>
 
                     <div className="mt-2 border border-black min-h-[500px] p-0 mb-1">
-                      <div className="grid grid-cols-[120px_1fr_120px] text-xs font-bold">
-                        <div className="border-r border-black p-1">Department: {formData.department || ""}</div>
+                      <div className="grid grid-cols-[120px_1fr_120px] text-xs font-semibold">
+                        <div className="border-r border-black p-1 leading-tight">
+                          Department:
+                          {formData.department ? (
+                            <span className="block text-[10px] leading-[1.1] wrap-break-word">{formData.department}</span>
+                          ) : null}
+                        </div>
                         <div className="p-1">PR No.: {prNo || ""}</div>
                         <div className="p-1 pl-2">Date:</div>
                       </div>
-                      <div className="grid grid-cols-[120px_1fr_120px] border-b border-black text-xs font-bold">
+                      <div className="grid grid-cols-[120px_1fr_120px] border-b border-black text-xs font-semibold">
                         <div className="border-r border-black p-1">Section: {formData.section || ""}</div>
                         <div className="p-1">FPP: {formData.fpp || ""}</div>
                         <div className="p-1" />
                       </div>
 
-                      <div className="grid grid-cols-[60px_60px_1fr_70px_80px_80px_32px] border-b border-black text-xs font-bold text-center">
+                      <div className="grid grid-cols-[60px_60px_1fr_70px_80px_80px_32px] border-b border-black text-xs font-semibold text-center">
                         <div className="border-r border-black py-1">Item No.</div>
                         <div className="border-r border-black py-1">Unit</div>
                         <div className="border-r border-black py-1">Item Description</div>
@@ -1419,7 +1783,7 @@ export default function NewRequestModal({
                         const pastedLineTotal = parseMoney(row.totalCost)
                         const computedTotal = Number.isFinite(qty) && Number.isFinite(unitCost) ? qty * unitCost : NaN
                         const rowTotal = Number.isFinite(pastedLineTotal) ? pastedLineTotal : computedTotal
-                        const totalText = Number.isFinite(rowTotal) ? `₱ ${formatMoneyNumber(rowTotal)}` : ""
+                        const totalText = Number.isFinite(rowTotal) ? `₱\u00A0${formatMoneyNumber(rowTotal)}` : ""
                         const autoItemNo = (() => {
                           if (isTotalRow || isCarryRow || !isPrItemRowFilled(row)) return ""
 
@@ -1508,17 +1872,48 @@ export default function NewRequestModal({
                             <div
                               className={
                                 isTotalRow
-                                  ? "border-r border-black min-h-5 px-1 flex items-center justify-center font-bold"
-                                  : "border-r border-black min-h-5 px-1 font-bold min-w-0"
+                                  ? "border-r border-black min-h-5 px-1 flex items-center justify-center font-semibold"
+                                  : "border-r border-black min-h-5 px-1 font-semibold min-w-0"
                               }
                             >
                               {isTotalRow ? (
                                 isLastPrPage ? "TOTAL" : "SUB-TOTAL"
                               ) : isCarryRow ? (
-                                <div className="h-full w-full flex items-center justify-center text-xs font-bold">BALANCED FORWARDED</div>
-                              ) : (
+                                <div className="h-full w-full flex items-center justify-center text-xs font-semibold">BALANCED FORWARDED</div>
+                              ) : (() => {
+                                const rowBrandMatches = prEnabled ? brandMatchesByPage[activePrPage]?.[index] ?? [] : []
+                                const hasBrand = rowBrandMatches.length > 0
+                                const descText = String(row.description || "")
+                                return (
+                                <div className={hasBrand ? "relative -mx-1 px-1 bg-destructive/5" : "relative"}>
+                                  {hasBrand ? (
+                                    <div
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute inset-0 px-1 overflow-hidden whitespace-pre-wrap wrap-break-word text-xs text-left font-normal leading-tight text-black"
+                                    >
+                                      {splitByBrandMatches(descText, rowBrandMatches).map((seg, i) =>
+                                        seg.flagged ? (
+                                          <span
+                                            key={i}
+                                            className="text-red-600 bg-red-500/15 underline decoration-wavy decoration-red-500"
+                                          >
+                                            {seg.text}
+                                          </span>
+                                        ) : (
+                                          <span key={i}>{seg.text}</span>
+                                        )
+                                      )}
+                                      {descText.endsWith("\n") ? "​" : null}
+                                    </div>
+                                  ) : null}
                                 <textarea
                                   rows={1}
+                                  aria-invalid={hasBrand || undefined}
+                                  title={
+                                    hasBrand
+                                      ? `Brand name not allowed: ${rowBrandMatches.map((m) => m.text).join(", ")}`
+                                      : undefined
+                                  }
                                   value={row.description}
                                   onChange={(e) => handleTableChange(index, "description", e.target.value)}
                                   onPaste={(e) => {
@@ -1537,9 +1932,13 @@ export default function NewRequestModal({
                                     el.style.height = "auto"
                                     el.style.height = `${el.scrollHeight}px`
                                   }}
-                                  className="w-full min-w-0 bg-transparent text-xs text-left font-normal leading-tight focus:outline-none resize-none wrap-break-word overflow-hidden"
+                                  className={`relative w-full min-w-0 bg-transparent text-xs text-left font-normal leading-tight focus:outline-none resize-none wrap-break-word overflow-hidden ${
+                                    hasBrand ? "text-transparent caret-black" : ""
+                                  }`}
                                 />
-                              )}
+                                </div>
+                                )
+                              })()}
                             </div>
 
                             <div className="border-r border-black min-h-5 px-1">
@@ -1598,7 +1997,7 @@ export default function NewRequestModal({
                               ) : isCarryRow ? (
                                 balancedForwardedText
                               ) : row.totalCost ? (
-                                <span className="text-black">₱ {row.totalCost}</span>
+                                <span className="text-black">₱&nbsp;{row.totalCost}</span>
                               ) : totalText ? (
                                 <span className="text-black">{totalText}</span>
                               ) : (
@@ -1631,7 +2030,7 @@ export default function NewRequestModal({
                                   onClick={() => {
                                     deletePrRow(activePrPage, index)
                                   }}
-                                  className="inline-flex items-center justify-center rounded bg-rose-600 px-1 text-[10px] font-bold text-white hover:bg-rose-700"
+                                  className="inline-flex items-center justify-center rounded bg-destructive px-1 text-[10px] font-semibold text-white hover:bg-destructive/90"
                                   title="Delete row"
                                 >
                                   X
@@ -1644,7 +2043,7 @@ export default function NewRequestModal({
                     </div>
 
                     <div className="grid grid-cols-[70px_1fr] gap-2 text-xs">
-                      <div className="font-bold">Purpose:</div>
+                      <div className="font-semibold">Purpose:</div>
                       <div className="min-h-12 whitespace-pre-wrap wrap-break-word">{formData.purpose || ""}</div>
                     </div>
 
@@ -1666,13 +2065,13 @@ export default function NewRequestModal({
                         <div className="border-r border-black border-b border-black row-span-2 h-8" />
                         <div className="border-b border-black row-span-2 h-8" />
 
-                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-bold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
+                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-semibold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
                           {prSignatories.requestedByName || deptHeadName}
                         </div>
-                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-bold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
+                        <div className="border-r border-black h-[18px] px-0.5 text-center text-[10px] font-semibold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
                           {prSignatories.cashAvailabilityName}
                         </div>
-                        <div className="h-[18px] px-0.5 text-center text-[10px] font-bold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
+                        <div className="h-[18px] px-0.5 text-center text-[10px] font-semibold leading-[9px] flex items-center justify-center whitespace-normal wrap-break-word">
                           {prSignatories.approvedByName}
                         </div>
 
@@ -1691,7 +2090,7 @@ export default function NewRequestModal({
                 ) : activeTab === "obr" && obrEnabled ? (
                   /* OBR Form - Outline only */
                   <div
-                    className="border border-black relative min-h-[600px] p-4 max-w-2xl mx-auto"
+                    className="border border-black relative min-h-[600px] p-4 max-w-2xl mx-auto bg-white text-black shadow-sm"
                     style={{ fontFamily: 'Times New Roman, Times, serif' }}
                   >
                     <div className="grid grid-cols-[80px_1fr_80px] items-center">
@@ -1699,9 +2098,9 @@ export default function NewRequestModal({
                         <img src="/images/bataan OBR LOGO.jpg" alt="Bataan" className="h-14 w-14 object-contain" />
                       </div>
                       <div className="text-center font-sans flex flex-col items-center gap-1">
-                        <div className="text-[16px] font-bold leading-tight">Republic of the Philippines</div>
-                        <div className="text-[18px] font-bold leading-tight">PROVINCIAL GOVERNMENT OF BATAAN</div>
-                        <div className="text-[15px] font-bold leading-tight">Balanga City, Bataan</div>
+                        <div className="text-[16px] font-semibold leading-tight">Republic of the Philippines</div>
+                        <div className="text-[18px] font-semibold leading-tight">PROVINCIAL GOVERNMENT OF BATAAN</div>
+                        <div className="text-[15px] font-semibold leading-tight">Balanga City, Bataan</div>
                       </div>
                       <div className="flex justify-center">
                         <img src="/images/1Bataan.jpg" alt="1Bataan" className="h-14 w-14 object-contain" />
@@ -1711,35 +2110,35 @@ export default function NewRequestModal({
                     <div className="mt-6 border border-black min-h-[500px] flex flex-col font-sans overflow-hidden">
                       <div className="flex-1 flex flex-col">
                         <div className="grid grid-cols-[1fr_200px] h-8 border-b-2 border-black">
-                          <div className="flex items-center justify-center font-bold">OBLIGATION REQUEST</div>
+                          <div className="flex items-center justify-center font-semibold">OBLIGATION REQUEST</div>
                           <div className="flex items-center px-2 text-xs border-l-2 border-black">
                             NO. {formData.fund === "SEF" ? "200-26-" : "100-26-"}
                           </div>
                         </div>
 
                         <div className="grid grid-cols-[70px_1fr] h-7 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-2 flex items-center font-bold text-sm">Payee</div>
+                          <div className="border-r-2 border-black px-2 flex items-center font-semibold text-sm">Payee</div>
                           <div className="px-2 flex items-center text-sm">PR</div>
                         </div>
                         <div className="grid grid-cols-[70px_1fr] h-7 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-2 flex items-center font-bold text-sm">Office</div>
+                          <div className="border-r-2 border-black px-2 flex items-center font-semibold text-sm">Office</div>
                           <div className="px-2 flex items-center text-sm">N/A</div>
                         </div>
                         <div className="grid grid-cols-[70px_1fr] h-7 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-2 flex items-center font-bold text-sm">Address</div>
+                          <div className="border-r-2 border-black px-2 flex items-center font-semibold text-sm">Address</div>
                           <div className="px-2 flex items-center text-sm">N/A</div>
                         </div>
 
                         <div className="grid grid-cols-[70px_1fr_70px_95px_95px] h-9 border-b-2 border-black">
-                          <div className="border-r-2 border-black px-1 flex items-center justify-center text-[10px] leading-tight text-center font-bold">
+                          <div className="border-r-2 border-black px-1 flex items-center justify-center text-[10px] leading-tight text-center font-semibold">
                             Responsibility
                             <br />
                             Center
                           </div>
-                          <div className="border-r-2 border-black flex items-center justify-center font-bold text-xs">PARTICULARS</div>
-                          <div className="border-r-2 border-black flex items-center justify-center font-bold text-xs">FPP</div>
-                          <div className="border-r-2 border-black flex items-center justify-center font-bold text-xs">Account Code</div>
-                          <div className="flex items-center justify-center font-bold text-xs">Amount</div>
+                          <div className="border-r-2 border-black flex items-center justify-center font-semibold text-xs">PARTICULARS</div>
+                          <div className="border-r-2 border-black flex items-center justify-center font-semibold text-xs">FPP</div>
+                          <div className="border-r-2 border-black flex items-center justify-center font-semibold text-xs">Account Code</div>
+                          <div className="flex items-center justify-center font-semibold text-xs">Amount</div>
                         </div>
 
                         <div className="grid grid-cols-[70px_1fr_70px_95px_95px] h-[260px] border-b-2 border-black">
@@ -1752,7 +2151,7 @@ export default function NewRequestModal({
 
                         <div className="grid grid-cols-[70px_1fr_70px_95px_95px] h-7 border-b-2 border-black">
                           <div className="col-span-3" />
-                          <div className="border-r-2 border-black flex items-center justify-end font-bold text-sm pr-2">TOTAL</div>
+                          <div className="border-r-2 border-black flex items-center justify-end font-semibold text-sm pr-2">TOTAL</div>
                           <div className="p-1 text-xs tabular-nums text-right">{formData.amount || ""}</div>
                         </div>
 
@@ -1763,7 +2162,7 @@ export default function NewRequestModal({
                                 <div className="border border-black w-6 h-6 flex items-center justify-center text-xs">A.</div>
                               </div>
                               <div className="p-2">
-                                <div className="font-bold text-sm">CERTIFIED</div>
+                                <div className="font-semibold text-sm">CERTIFIED</div>
                                 <div className="mt-2 grid grid-cols-[34px_1fr] gap-y-3 text-[11px] leading-snug">
                                   <div className="flex items-start justify-center">
                                     <div className="border border-black w-5 h-5 flex items-center justify-center text-xs">✓</div>
@@ -1783,7 +2182,7 @@ export default function NewRequestModal({
                                 <div className="border border-black w-6 h-6 flex items-center justify-center text-xs">B.</div>
                               </div>
                               <div className="p-2">
-                                <div className="font-bold text-sm">CERTIFIED</div>
+                                <div className="font-semibold text-sm">CERTIFIED</div>
                                 <div className="mt-2 text-[11px] leading-snug ml-[18px]">Existence of available appropriation.</div>
                               </div>
                             </div>
@@ -1799,11 +2198,11 @@ export default function NewRequestModal({
                           </div>
                           <div className="grid grid-cols-[110px_1fr_110px_1fr] h-10 border-t-2 border-black">
                             <div className="p-1.5 border-r-2 border-black text-xs">Printed Name</div>
-                            <div className="h-full w-full border-r-2 border-black px-1 py-0 text-center font-bold text-[11px] leading-tight flex items-center justify-center">
+                            <div className="h-full w-full border-r-2 border-black px-1 py-0 text-center font-semibold text-[11px] leading-tight flex items-center justify-center">
                               {obrReps.leftName}
                             </div>
                             <div className="p-1.5 border-r-2 border-black text-xs">Printed Name</div>
-                            <div className="h-full w-full px-1 py-0 text-center font-bold text-[11px] leading-tight flex items-center justify-center">
+                            <div className="h-full w-full px-1 py-0 text-center font-semibold text-[11px] leading-tight flex items-center justify-center">
                               {obrReps.rightName}
                             </div>
                           </div>
@@ -1849,18 +2248,23 @@ export default function NewRequestModal({
                   </div>
                 ) : null}
               </div>
-            </div>
+              </div>
+            </section>
           </div>
 
-          {/* Right Panel - Signatories Editor */}
-          <div className="w-64 shrink-0 overflow-y-auto border-l border-slate-200 bg-slate-50 p-3">
-
-            {/* PR/OBR Toggles */}
-            <div className="mb-3 flex items-center gap-4 rounded border border-slate-300 bg-white p-2.5">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
+          {/* Right Panel - Documents & Signatories */}
+          <aside className="hidden w-72 shrink-0 space-y-5 overflow-y-auto border-l border-border bg-card p-4 md:block">
+            {/* Documents to include */}
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Documents to include
+              </div>
+              <div className="space-y-2">
+                <DocToggle
+                  label="Purchase Request (PR)"
+                  description="Itemized list of goods / services"
+                  checked={prEnabled}
+                  onToggle={() => {
                     setPrEnabled((prev) => {
                       const next = !prev
                       if (!next && !obrEnabled) return true
@@ -1869,16 +2273,12 @@ export default function NewRequestModal({
                       return next
                     })
                   }}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${prEnabled ? "bg-sky-500" : "bg-slate-300"}`}
-                >
-                  <span className={`inline-block size-4 rounded-full bg-white transition ${prEnabled ? "translate-x-5" : "translate-x-1"}`} />
-                </button>
-                <span className="text-sm font-medium text-slate-700">PR</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
+                />
+                <DocToggle
+                  label="Obligation Request (OBR)"
+                  description="Budget obligation details"
+                  checked={obrEnabled}
+                  onToggle={() => {
                     setObrEnabled((prev) => {
                       const next = !prev
                       if (!next && !prEnabled) return true
@@ -1887,264 +2287,91 @@ export default function NewRequestModal({
                       return next
                     })
                   }}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${obrEnabled ? "bg-sky-500" : "bg-slate-300"}`}
-                >
-                  <span className={`inline-block size-4 rounded-full bg-white transition ${obrEnabled ? "translate-x-5" : "translate-x-1"}`} />
-                </button>
-                <span className="text-sm font-medium text-slate-700">OBR</span>
+                />
               </div>
-            </div>
-
-            {/* PR/OBR Tabs */}
-            <div className="mb-3">
-              <div className="flex items-center gap-1 border-b border-slate-200">
-                <button
-                  type="button"
-                  disabled={!prEnabled}
-                  onClick={() => setActiveTab("pr")}
-                  className={`px-3 py-1.5 text-xs font-medium ${!prEnabled ? "cursor-not-allowed text-slate-300" : activeTab === "pr" ? "border-b-2 border-sky-500 text-sky-600" : "text-slate-600 hover:text-slate-800"}`}
-                >
-                  PR
-                </button>
-                <button
-                  type="button"
-                  disabled={!obrEnabled}
-                  onClick={() => setActiveTab("obr")}
-                  className={`px-3 py-1.5 text-xs font-medium ${!obrEnabled ? "cursor-not-allowed text-slate-300" : activeTab === "obr" ? "border-b-2 border-sky-500 text-sky-600" : "text-slate-600 hover:text-slate-800"}`}
-                >
-                  OBR
-                </button>
-              </div>
-              {activeTab === "pr" && prEnabled ? (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setActivePrPage((p) => Math.max(0, p - 1))}
-                    disabled={activePrPage === 0}
-                    className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivePrPage((p) => Math.min(prPageCount - 1, p + 1))}
-                    disabled={activePrPage >= prPageCount - 1}
-                    className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Next
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPrPages((prev) => {
-                        const next = [...prev]
-                        const page = next[activePrPage]
-                        const lastIdx = page.length - 1
-                        const newRow = {
-                          itemNo: "",
-                          unit: "",
-                          description: "",
-                          quantity: "",
-                          unitCost: "",
-                          totalCost: "",
-                        }
-                        const newPage = [...page.slice(0, lastIdx), newRow, page[lastIdx]]
-                        next[activePrPage] = newPage
-                        const newRowIndex = newPage.length - 2
-                        setTimeout(() => { focusTableCell(newRowIndex, 0) }, 0)
-                        return next
-                      })
-                    }}
-                    className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Add Row
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPrPages((prev) => [...prev, createEmptyPrPageRows()])
-                      setActivePrPage(prPagesLenRef.current)
-                      tableInputRefs.current = []
-                    }}
-                    className="inline-flex h-7 items-center justify-center rounded bg-sky-600 px-2 text-xs font-medium text-white transition hover:bg-sky-700"
-                  >
-                    Add Page
-                  </button>
-                </div>
-              ) : null}
+              <p className="mt-2 text-[11px] text-muted-foreground">At least one document must be included.</p>
             </div>
 
             {/* PR Signatories */}
             {activeTab === "pr" && prEnabled ? (
-              <>
-                <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">PR Signatories</div>
-
-                {/* Requested by */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Requested by</div>
-                  <div className="space-y-1.5">
-                    <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
-                      <input
-                        type="text"
-                        value={prSignatories.requestedByName || deptHeadName}
-                        onChange={(e) => setPrSignatories((prev) => ({ ...prev, requestedByName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Printed Name"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
-                      <input
-                        type="text"
-                        value={prSignatories.requestedByDesignation || deptHeadDesignation}
-                        onChange={(e) => setPrSignatories((prev) => ({ ...prev, requestedByDesignation: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Designation"
-                      />
-                    </div>
-                  </div>
+              <div>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  PR Signatories
                 </div>
-
-                {/* Cash Availability */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Cash Availability</div>
-                  <div className="space-y-1.5">
-                    <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
-                      <input
-                        type="text"
-                        value={prSignatories.cashAvailabilityName}
-                        onChange={(e) => setPrSignatories((prev) => ({ ...prev, cashAvailabilityName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Printed Name"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
-                      <input
-                        type="text"
-                        value={prSignatories.cashAvailabilityDesignation}
-                        onChange={(e) => setPrSignatories((prev) => ({ ...prev, cashAvailabilityDesignation: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Designation"
-                      />
-                    </div>
-                  </div>
+                <div className="space-y-3">
+                  <SignatoryCard
+                    title="Requested by"
+                    name={prSignatories.requestedByName || deptHeadName}
+                    designation={prSignatories.requestedByDesignation || deptHeadDesignation}
+                    onNameChange={(v) => setPrSignatories((prev) => ({ ...prev, requestedByName: v }))}
+                    onDesignationChange={(v) => setPrSignatories((prev) => ({ ...prev, requestedByDesignation: v }))}
+                  />
+                  <SignatoryCard
+                    title="Cash Availability"
+                    name={prSignatories.cashAvailabilityName}
+                    designation={prSignatories.cashAvailabilityDesignation}
+                    onNameChange={(v) => setPrSignatories((prev) => ({ ...prev, cashAvailabilityName: v }))}
+                    onDesignationChange={(v) => setPrSignatories((prev) => ({ ...prev, cashAvailabilityDesignation: v }))}
+                  />
+                  <SignatoryCard
+                    title="Approved by"
+                    name={prSignatories.approvedByName}
+                    designation={prSignatories.approvedByDesignation}
+                    onNameChange={(v) => setPrSignatories((prev) => ({ ...prev, approvedByName: v }))}
+                    onDesignationChange={(v) => setPrSignatories((prev) => ({ ...prev, approvedByDesignation: v }))}
+                  />
                 </div>
-
-                {/* Approved by */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Approved by</div>
-                  <div className="space-y-1.5">
-                    <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
-                      <input
-                        type="text"
-                        value={prSignatories.approvedByName}
-                        onChange={(e) => setPrSignatories((prev) => ({ ...prev, approvedByName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Printed Name"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
-                      <input
-                        type="text"
-                        value={prSignatories.approvedByDesignation}
-                        onChange={(e) => setPrSignatories((prev) => ({ ...prev, approvedByDesignation: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Designation"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </>
+              </div>
             ) : null}
 
             {/* OBR Signatories */}
             {activeTab === "obr" && obrEnabled ? (
-              <>
-                <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">OBR Signatories</div>
-
-                {/* Head Requesting Office */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Head Requesting Office</div>
-                  <div className="space-y-1.5">
-                    <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
-                      <input
-                        type="text"
-                        value={obrReps.leftName}
-                        onChange={(e) => setObrReps((prev) => ({ ...prev, leftName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Printed Name"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
-                      <input
-                        type="text"
-                        value={obrReps.leftPosition}
-                        onChange={(e) => setObrReps((prev) => ({ ...prev, leftPosition: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Designation"
-                      />
-                    </div>
-                  </div>
+              <div>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  OBR Signatories
                 </div>
-
-                {/* Head Budget Unit */}
-                <div className="mb-3 rounded border border-slate-200 bg-white p-2.5">
-                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-600">Head, Budget Unit</div>
-                  <div className="space-y-1.5">
-                    <div>
-                      <label className="text-[10px] text-slate-500">Printed Name</label>
-                      <input
-                        type="text"
-                        value={obrReps.rightName}
-                        onChange={(e) => setObrReps((prev) => ({ ...prev, rightName: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Printed Name"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-500">Position / Designation</label>
-                      <input
-                        type="text"
-                        value={obrReps.rightPosition}
-                        onChange={(e) => setObrReps((prev) => ({ ...prev, rightPosition: e.target.value }))}
-                        className="mt-0.5 h-7 w-full rounded border border-slate-300 bg-white px-2 text-xs focus:border-sky-500 focus:outline-none"
-                        placeholder="Designation"
-                      />
-                    </div>
-                  </div>
+                <div className="space-y-3">
+                  <SignatoryCard
+                    title="Head, Requesting Office"
+                    name={obrReps.leftName}
+                    designation={obrReps.leftPosition}
+                    onNameChange={(v) => setObrReps((prev) => ({ ...prev, leftName: v }))}
+                    onDesignationChange={(v) => setObrReps((prev) => ({ ...prev, leftPosition: v }))}
+                  />
+                  <SignatoryCard
+                    title="Head, Budget Unit"
+                    name={obrReps.rightName}
+                    designation={obrReps.rightPosition}
+                    onNameChange={(v) => setObrReps((prev) => ({ ...prev, rightName: v }))}
+                    onDesignationChange={(v) => setObrReps((prev) => ({ ...prev, rightPosition: v }))}
+                  />
                 </div>
-              </>
+              </div>
             ) : null}
-
-          </div>
+          </aside>
 
         </div>{/* end flex row */}
 
         {/* Footer */}
-        <div className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-border bg-card px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             {!isUpdateMode ? (
               <>
                 <button
                   type="button"
                   onClick={saveDraft}
-                  className="inline-flex h-9 items-center justify-center rounded border border-slate-300 bg-white px-4 text-sm font-medium transition hover:bg-slate-50"
+                  className={BTN_OUTLINE}
                 >
+                  <Save className="size-4" />
                   Save Draft
                 </button>
                 {hasDraft ? (
                   <button
                     type="button"
                     onClick={clearDraft}
-                    className="inline-flex h-9 items-center justify-center rounded border border-slate-300 bg-white px-4 text-sm font-medium transition hover:bg-slate-50"
+                    className={`${BTN_OUTLINE} text-muted-foreground hover:text-destructive`}
                   >
+                    <Trash2 className="size-4" />
                     Clear Draft
                   </button>
                 ) : null}
@@ -2153,11 +2380,17 @@ export default function NewRequestModal({
           </div>
 
           <div className="flex items-center justify-end gap-2">
+            {hasBrandViolations ? (
+              <span className="mr-1 text-xs font-medium text-destructive">
+                Remove brand names to {isUpdateMode ? "update" : "submit"}
+              </span>
+            ) : null}
             <button
+              type="button"
               onClick={onClose}
-              className="inline-flex h-9 items-center justify-center rounded border border-slate-300 bg-white px-4 text-sm font-medium transition hover:bg-slate-50"
+              className={BTN_OUTLINE}
             >
-              Close
+              Cancel
             </button>
             <button
               type="button"
@@ -2165,6 +2398,15 @@ export default function NewRequestModal({
                 const missing = getMissingDetails()
                 if (missing.length) {
                   setSubmitError(`Required: ${missing.join(", ")}`)
+                  return
+                }
+                if (hasBrandViolations) {
+                  const first = brandViolations[0]
+                  setActiveTab("pr")
+                  setActivePrPage(first.page)
+                  setSubmitError(
+                    "Brand names and brand-specific models are not allowed in the Item Description. Remove the highlighted text before submitting."
+                  )
                   return
                 }
                 setSubmitError(null)
@@ -2236,8 +2478,9 @@ export default function NewRequestModal({
                 setPendingSubmitPayload(payload)
                 setConfirmSubmitOpen(true)
               }}
-              className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-medium text-white transition hover:bg-sky-700"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-info px-4 text-sm font-medium text-info-foreground shadow-xs transition hover:bg-info/90"
             >
+              <Send className="size-4" />
               {submitLabel}
             </button>
           </div>
@@ -2255,43 +2498,43 @@ export default function NewRequestModal({
               }
             }}
           >
-            <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                <div className="text-base font-semibold text-slate-900">
+            <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <div className="text-base font-semibold text-foreground">
                   {submitLabel === "Update" ? "Confirm Update" : "Confirm Submit Request"}
                 </div>
               </div>
-              <div className="px-5 py-4 text-sm text-slate-700 space-y-3">
+              <div className="px-5 py-4 text-sm text-foreground/80 space-y-3">
                 <p>
                   Are you sure you want to {submitLabel === "Update" ? "update" : "submit"} this request?
                 </p>
                 {pendingSubmitPayload && (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 text-xs text-slate-600 space-y-1.5">
+                  <div className="rounded-lg border border-border bg-muted/60 p-3.5 text-xs text-muted-foreground space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-slate-700">Department:</span>
-                      <span className="text-slate-800 font-medium">{pendingSubmitPayload.department || "N/A"}</span>
+                      <span className="font-semibold text-foreground/80">Department:</span>
+                      <span className="text-foreground font-medium">{pendingSubmitPayload.department || "N/A"}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="font-semibold text-slate-700">Amount:</span>
-                      <span className="text-sky-700 font-semibold">{pendingSubmitPayload.amount || "N/A"}</span>
+                      <span className="font-semibold text-foreground/80">Amount:</span>
+                      <span className="text-info font-semibold">{pendingSubmitPayload.amount || "N/A"}</span>
                     </div>
                     {pendingSubmitPayload.purpose && (
-                      <div className="pt-1 border-t border-slate-200/60 text-slate-600">
-                        <span className="font-semibold text-slate-700">Purpose:</span>{" "}
+                      <div className="pt-1 border-t border-border/60 text-muted-foreground">
+                        <span className="font-semibold text-foreground/80">Purpose:</span>{" "}
                         <span className="line-clamp-2">{pendingSubmitPayload.purpose}</span>
                       </div>
                     )}
                   </div>
                 )}
               </div>
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
                 <button
                   type="button"
                   onClick={() => {
                     setConfirmSubmitOpen(false)
                     setPendingSubmitPayload(null)
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 >
                   Close
                 </button>
@@ -2304,7 +2547,7 @@ export default function NewRequestModal({
                     if (!payload) return
                     onSubmit?.(payload)
                   }}
-                  className="inline-flex h-9 items-center justify-center rounded bg-sky-600 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-sky-700"
+                  className="inline-flex h-9 items-center justify-center rounded bg-info/10 px-4 text-sm font-medium text-info transition hover:bg-info/15 ring-1 ring-inset ring-info/25"
                 >
                   {submitLabel === "Update" ? "Confirm Update" : "Confirm & Submit"}
                 </button>

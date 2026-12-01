@@ -1,4 +1,4 @@
-import Barcode from "react-barcode"
+import TrackingQrCode from "./TrackingQrCode"
 
 export type ObrTemplateModel = {
   payee: string
@@ -73,14 +73,14 @@ function shouldShowBarcode(model: ObrTemplateModel): boolean {
     })
   }
 
-  // OBR only: need BAC approval
+  // Show as soon as the document is transferable (GSO approved), matching the
+  // Transfer button on the user's Pre-validation tab. OBR-only also accepts BAC.
   if (model.hasObr && !model.hasPr) {
-    return hasApproved('bac')
+    return hasApproved('gso') || hasApproved('bac')
   }
 
-  // PR only or PR+OBR: need both GSO and BAC approval
   if (model.hasPr) {
-    return hasApproved('gso') && hasApproved('bac')
+    return hasApproved('gso')
   }
 
   // Default: show if document is approved/completed
@@ -156,16 +156,8 @@ export default function ObrTemplatePreview({ model, className }: ObrTemplatePrev
               </div>
 
               {shouldShowBarcode(model) ? (
-                <div className="absolute top-0.5 right-[80px]" style={{ lineHeight: 0 }}>
-                  <Barcode
-                    value={String(model.trackingNo || '').trim()}
-                    format="CODE128"
-                    width={0.6}
-                    height={14}
-                    displayValue={true}
-                    fontSize={7}
-                    margin={0}
-                  />
+                <div className="absolute top-0.5 right-[80px]">
+                  <TrackingQrCode value={String(model.trackingNo || '').trim()} size={52} fontSize={7} />
                 </div>
               ) : null}
             </div>

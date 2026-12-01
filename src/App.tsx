@@ -5,6 +5,8 @@ import ProcurementDashboardPage from "./procurementusers/pages/ProcurementDashbo
 import UserDashboardPage from "./users/pages/UserDashboardPage"
 import ToastHost from "./components/ToastHost"
 import { useScheduleGuard } from "./hooks/useScheduleGuard"
+import PublicTrackingPage from "./pages/PublicTrackingPage"
+import { getTrackingNoFromLocation } from "./lib/trackingUrl"
 
 type User = {
   username: string
@@ -53,6 +55,12 @@ function App() {
     window.addEventListener('auth:logout', onLogout)
     return () => window.removeEventListener('auth:logout', onLogout)
   }, [onLogout])
+
+  // Public QR-code tracking page (/track/<trackingNo>) — no login required.
+  const publicTrackingNo = getTrackingNoFromLocation()
+  if (publicTrackingNo) {
+    return <PublicTrackingPage trackingNo={publicTrackingNo} />
+  }
 
   // If user is logged in
   if (user) {

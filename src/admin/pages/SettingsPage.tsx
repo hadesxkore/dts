@@ -1,12 +1,21 @@
 import {
-  Calendar,
   CalendarDays,
   CalendarOff,
   CalendarPlus,
+  CircleCheck,
+  CircleX,
   Clock,
+  Copy,
   Eye,
+  FileText,
+  KeyRound,
+  LayoutTemplate,
+  LoaderCircle,
   Plus,
   Repeat,
+  Save,
+  Settings as SettingsIcon,
+  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react"
@@ -71,6 +80,36 @@ type SpecialDateEntry = {
   to: string | null
   description: string
   section: SpecialDateSection
+}
+
+const WEEKDAYS: Array<{ key: WeekdayKey; label: string; short: string }> = [
+  { key: "monday", label: "Monday", short: "MON" },
+  { key: "tuesday", label: "Tuesday", short: "TUE" },
+  { key: "wednesday", label: "Wednesday", short: "WED" },
+  { key: "thursday", label: "Thursday", short: "THU" },
+  { key: "friday", label: "Friday", short: "FRI" },
+  { key: "saturday", label: "Saturday", short: "SAT" },
+  { key: "sunday", label: "Sunday", short: "SUN" },
+]
+
+const TEMPLATE_CARDS: Array<{ type: TemplateType; name: string; description: string; paper: string; tone: string }> = [
+  { type: "PR", name: "Purchase Request", description: "Item list, quantities and signatories submitted by the requesting office.", paper: "Appendix 47 · Letter", tone: "bg-primary/10 text-primary" },
+  { type: "OBR", name: "Obligation Request", description: "Budget obligation, responsibility center, account code and certifications.", paper: "Letter", tone: "bg-success/10 text-success" },
+  { type: "PO", name: "Purchase Order", description: "Supplier, delivery terms and items awarded for the purchase.", paper: "Letter", tone: "bg-warning/12 text-warning" },
+  { type: "DV", name: "Disbursement Voucher", description: "Payee, amount and approvals for releasing payment.", paper: "Letter", tone: "bg-info/10 text-info" },
+]
+
+const SETTINGS_INPUT =
+  "h-9 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
+
+/** Minutes between two "HH:MM" times (0 when invalid). */
+function minutesBetween(from: string, to: string): number {
+  const parse = (t: string) => {
+    const m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(t || ""))
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN
+  }
+  const diff = parse(to) - parse(from)
+  return Number.isFinite(diff) && diff > 0 ? diff : 0
 }
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api'
@@ -213,6 +252,7 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmNewPassword, setConfirmNewPassword] = useState("")
   const [passwordSaving, setPasswordSaving] = useState(false)
+  const [showPasswords, setShowPasswords] = useState(false)
 
   async function updatePassword() {
     if (!currentPassword || !newPassword || !confirmNewPassword) {
@@ -289,29 +329,65 @@ export default function SettingsPage() {
 
   const tabs = useMemo(
     () => [
-      { key: "pr-and-obr" as const, label: "Templates" },
-      { key: "default-schedule" as const, label: "Default Schedule" },
-      { key: "special-dates" as const, label: "Special Dates" },
-      { key: "change-password" as const, label: "Change Password" },
+      { key: "pr-and-obr" as const, label: "Templates", description: "PR, OBR, PO & DV forms", icon: <LayoutTemplate className="size-4" /> },
+      { key: "default-schedule" as const, label: "Default Schedule", description: "Working days & hours", icon: <Clock className="size-4" /> },
+      { key: "special-dates" as const, label: "Special Dates", description: "Holidays & events", icon: <CalendarDays className="size-4" /> },
+      { key: "change-password" as const, label: "Change Password", description: "Account security", icon: <KeyRound className="size-4" /> },
     ],
     []
   )
 
+  const scheduleSummary = useMemo(() => {
+    const days = WEEKDAYS.filter((d) => defaultSchedule[d.key]?.enabled)
+    const minutes = days.reduce((sum, d) => sum + minutesBetween(defaultSchedule[d.key].from, defaultSchedule[d.key].to), 0)
+    return { workingDays: days.length, hours: Math.round((minutes / 60) * 10) / 10 }
+  }, [defaultSchedule])
+
+  const passwordChecks = useMemo(
+    () => [
+      { label: "At least 8 characters", ok: newPassword.length >= 8 },
+      { label: "Uppercase & lowercase letters", ok: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword) },
+      { label: "At least one number", ok: /\d/.test(newPassword) },
+      { label: "At least one symbol", ok: /[^A-Za-z0-9]/.test(newPassword) },
+    ],
+    [newPassword]
+  )
+  const passwordScore = passwordChecks.filter((c) => c.ok).length
+  const passwordsMatch = confirmNewPassword.length > 0 && confirmNewPassword === newPassword
+
+  const sortedSpecialDates = (section: SpecialDateSection) =>
+    specialDates
+      .filter((d) => d.section === section)
+      .slice()
+      .sort((a, b) => (section === "recurrent" ? a.date.slice(5).localeCompare(b.date.slice(5)) : a.date.localeCompare(b.date)))
+
+  const deleteSpecialDate = (id: string) => {
+    const next = specialDates.filter((x) => x.id !== id)
+    setSpecialDates(next)
+    saveSpecialDates(next)
+    toast.success("Special date removed.")
+  }
+
+  const activeTabInfo = tabs.find((t) => t.key === tab) ?? tabs[0]
+
   return (
     <div className="w-full space-y-6">
-      <header className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-inset ring-blue-700/10">
-            The Bunker &bull; Bataan Capitol DTS
-          </span>
+      <header className="flex items-start gap-3">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <SettingsIcon className="size-5" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">System Settings</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Configure print templates, working hours, special calendar dates, and account security.
+          </p>
         </div>
-        <div className="text-xl font-bold tracking-tight text-slate-900">System Settings</div>
-        <div className="text-xs text-slate-500">Configure default working hours, special calendar dates, templates, and account security</div>
       </header>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-sm">
-        <div className="border-b border-slate-100 bg-slate-50/50 px-4 pt-4 lg:px-6">
-          <div className="flex flex-wrap gap-2">
+      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        {/* Section navigation */}
+        <nav aria-label="Settings sections" className="lg:sticky lg:top-4 lg:self-start">
+          <div className="flex gap-1 overflow-x-auto rounded-xl border border-border/80 bg-card p-1.5 shadow-xs lg:flex-col">
             {tabs.map((t) => {
               const isActive = tab === t.key
               return (
@@ -319,202 +395,177 @@ export default function SettingsPage() {
                   key={t.key}
                   type="button"
                   onClick={() => setTab(t.key)}
-                  className={`inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition focus:outline-none focus-visible:outline-none ${isActive
-                    ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`group flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                    isActive ? "bg-primary/10 text-primary" : "text-foreground/80 hover:bg-muted"
+                  }`}
                 >
-                  {t.label}
+                  <span
+                    className={`inline-flex size-8 shrink-0 items-center justify-center rounded-md transition ${
+                      isActive ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground group-hover:text-foreground"
+                    }`}
+                  >
+                    {t.icon}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap text-sm font-medium">{t.label}</span>
+                    <span className={`hidden truncate text-[11px] lg:block ${isActive ? "text-primary/80" : "text-muted-foreground"}`}>
+                      {t.description}
+                    </span>
+                  </span>
                 </button>
               )
             })}
           </div>
-          <div className="h-3" />
-        </div>
+        </nav>
 
-        <div className="p-4 lg:p-6">
-          {tab === "pr-and-obr" ? (
-            <div className="space-y-4">
-              <div>
-                <div className="text-base font-bold tracking-tight text-slate-900">Templates</div>
-                <div className="mt-0.5 text-xs text-slate-500">
-                  Manage the official print templates used for PR, OBR, PO, and DV forms across provincial departments.
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
-                <div className="relative w-full overflow-auto">
-                  <table className="w-full caption-bottom text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-                    <thead className="bg-blue-600 text-white">
-                      <tr>
-                        <th className="h-10 px-4 text-left align-middle text-[11px] font-bold uppercase tracking-wider text-white">
-                          Templates
-                        </th>
-                        <th className="h-10 px-4 text-left align-middle text-[11px] font-bold uppercase tracking-wider text-white">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      <tr className="transition-colors hover:bg-slate-50/80">
-                        <td className="px-4 py-3.5 align-middle font-semibold text-slate-800">PR (Purchase Request)</td>
-                        <td className="px-4 py-3.5 align-middle">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setActiveTemplate("PR")}
-                              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
-                              title="View / Edit PR Template"
-                            >
-                              <Eye className="size-3.5" />
-                              View / Edit
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      <tr className="transition-colors hover:bg-slate-50/80">
-                        <td className="px-4 py-3.5 align-middle font-semibold text-slate-800">OBR (Obligation Request)</td>
-                        <td className="px-4 py-3.5 align-middle">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setActiveTemplate("OBR")}
-                              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
-                              title="View / Edit OBR Template"
-                            >
-                              <Eye className="size-3.5" />
-                              View / Edit
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      <tr className="transition-colors hover:bg-slate-50/80">
-                        <td className="px-4 py-3.5 align-middle font-semibold text-slate-800">PO (Purchase Order)</td>
-                        <td className="px-4 py-3.5 align-middle">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setActiveTemplate("PO")}
-                              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
-                              title="View / Edit PO Template"
-                            >
-                              <Eye className="size-3.5" />
-                              View / Edit
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      <tr className="transition-colors hover:bg-slate-50/80">
-                        <td className="px-4 py-3.5 align-middle font-semibold text-slate-800">DV (Disbursement Voucher)</td>
-                        <td className="px-4 py-3.5 align-middle">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setActiveTemplate("DV")}
-                              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none"
-                              title="View / Edit DV Template"
-                            >
-                              <Eye className="size-3.5" />
-                              View / Edit
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+        {/* Section content */}
+        <section className="min-w-0 rounded-xl border border-border/80 bg-card shadow-xs">
+          <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between lg:px-6">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                {tab === "pr-and-obr"
+                  ? "Print Templates"
+                  : tab === "default-schedule"
+                    ? "Default Working Schedule"
+                    : tab === "special-dates"
+                      ? "Special Dates & Holidays"
+                      : "Change Password"}
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {tab === "pr-and-obr"
+                  ? "Manage the official print templates used for PR, OBR, PO and DV forms across provincial departments."
+                  : tab === "default-schedule"
+                    ? "Official working hours per day, used for Turn-Around Time (TAT) and office deadlines."
+                    : tab === "special-dates"
+                      ? "Non-working holidays and custom working days that override the default schedule."
+                      : "Update the password of your administrator account."}
+              </p>
             </div>
-          ) : tab === "default-schedule" ? (
-            <div className="space-y-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-base font-bold tracking-tight text-slate-900">Default Working Schedules</div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    Configure official working hours per day for tracking Turn-Around Time (TAT) and departmental SLA.
+            {tab === "default-schedule" ? (
+              <button
+                type="button"
+                onClick={saveSchedule}
+                disabled={scheduleSaving}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-60"
+              >
+                {scheduleSaving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+                {scheduleSaving ? "Saving…" : "Save Schedule"}
+              </button>
+            ) : tab === "special-dates" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSpecialDateDraft({ date: "", from: "08:00", to: "17:00", description: "", section: "recurrent", noWorkSchedule: false })
+                  setSpecialDateDraftError(null)
+                  setIsAddSpecialDateOpen(true)
+                }}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90"
+              >
+                <Plus className="size-4" />
+                Add Date
+              </button>
+            ) : null}
+          </div>
+
+          <div className="p-5 lg:p-6" aria-label={activeTabInfo.label}>
+            {tab === "pr-and-obr" ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {TEMPLATE_CARDS.map((c) => (
+                  <div
+                    key={c.type}
+                    className="group flex flex-col rounded-xl border border-border/80 bg-card p-4 shadow-xs transition hover:border-primary/40 hover:shadow-sm"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${c.tone}`}>
+                        {c.type}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-foreground">{c.name}</div>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{c.description}</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <FileText className="size-3.5" />
+                        {c.paper}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTemplate(c.type)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-xs font-medium text-foreground shadow-xs transition group-hover:border-primary/40 group-hover:text-primary hover:bg-primary/5"
+                      >
+                        <Eye className="size-3.5" />
+                        View / Edit
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : tab === "default-schedule" ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-border/80 bg-muted/30 px-4 py-3">
+                    <div className="text-xl font-semibold tabular-nums text-foreground">{scheduleSummary.workingDays}</div>
+                    <div className="text-xs text-muted-foreground">Working days / week</div>
+                  </div>
+                  <div className="rounded-lg border border-border/80 bg-muted/30 px-4 py-3">
+                    <div className="text-xl font-semibold tabular-nums text-foreground">{scheduleSummary.hours}</div>
+                    <div className="text-xs text-muted-foreground">Working hours / week</div>
+                  </div>
+                  <div className="col-span-2 flex items-center rounded-lg border border-dashed border-border px-4 py-3 sm:col-span-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDefaultSchedule((v) => {
+                          const mon = v.monday
+                          const next = { ...v }
+                          for (const k of ["tuesday", "wednesday", "thursday", "friday"] as const) next[k] = { ...mon }
+                          return next
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Copy className="size-3.5" />
+                      Copy Monday to Tue–Fri
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={saveSchedule}
-                  disabled={scheduleSaving}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 active:scale-95 focus:outline-none focus-visible:outline-none disabled:opacity-60"
-                >
-                  <Clock className="size-3.5" />
-                  {scheduleSaving ? "Saving..." : "Save Schedules"}
-                </button>
-              </div>
 
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {(
-                  [
-                    { key: "monday", label: "Monday" },
-                    { key: "tuesday", label: "Tuesday" },
-                    { key: "wednesday", label: "Wednesday" },
-                    { key: "thursday", label: "Thursday" },
-                    { key: "friday", label: "Friday" },
-                    { key: "saturday", label: "Saturday" },
-                    { key: "sunday", label: "Sunday" },
-                  ] as const
-                ).map((d) => {
-                  const day = defaultSchedule[d.key]
-                  return (
-                    <div
-                      key={d.key}
-                      className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition-all ${
-                        day.enabled
-                          ? "border-blue-200/80 ring-1 ring-blue-500/10 hover:shadow-md hover:border-blue-300"
-                          : "border-slate-200/70 bg-slate-50/40 opacity-75 hover:opacity-100"
-                      }`}
-                    >
-                      {/* Card Header */}
-                      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 p-4">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`flex size-9 items-center justify-center rounded-xl transition-colors ${
-                              day.enabled
-                                ? "bg-blue-50 text-blue-600 ring-1 ring-blue-500/15"
-                                : "bg-slate-100 text-slate-400"
-                            }`}
-                          >
-                            <Clock className="size-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <div
-                              className={`truncate text-sm font-bold tracking-tight ${
-                                day.enabled ? "text-slate-900" : "text-slate-600"
+                <div className="overflow-hidden rounded-xl border border-border/80">
+                  {WEEKDAYS.map((d, idx) => {
+                    const day = defaultSchedule[d.key]
+                    const mins = day.enabled ? minutesBetween(day.from, day.to) : 0
+                    const invalid = day.enabled && (!day.from || !day.to || mins <= 0)
+                    return (
+                      <div
+                        key={d.key}
+                        className={`flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center ${idx > 0 ? "border-t border-border" : ""} ${
+                          day.enabled ? "bg-card" : "bg-muted/30"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center justify-between gap-3 sm:w-56">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`inline-flex size-9 items-center justify-center rounded-lg text-xs font-bold ${
+                                day.enabled ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
                               }`}
                             >
-                              {d.label}
-                            </div>
-                            <div className="mt-0.5 text-xs">
-                              {day.enabled ? (
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
-                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                  Working Day
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                                  <span className="size-1.5 rounded-full bg-slate-300" />
-                                  Closed / Off
-                                </span>
-                              )}
+                              {d.short}
+                            </span>
+                            <div>
+                              <div className={`text-sm font-medium ${day.enabled ? "text-foreground" : "text-muted-foreground"}`}>{d.label}</div>
+                              <div className={`text-[11px] ${day.enabled ? "text-success" : "text-muted-foreground"}`}>
+                                {day.enabled ? "Working day" : "Closed / Off"}
+                              </div>
                             </div>
                           </div>
-                        </div>
-
-                        {/* Toggle Switch */}
-                        <label
-                          htmlFor={`${d.key}-enabled`}
-                          className="inline-flex cursor-pointer items-center select-none"
-                          title={day.enabled ? "Disable working schedule" : "Enable working schedule"}
-                        >
-                          <input
-                            id={`${d.key}-enabled`}
-                            type="checkbox"
-                            className="sr-only"
-                            checked={day.enabled}
-                            onChange={() =>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={day.enabled}
+                            aria-label={`${d.label} working day`}
+                            onClick={() =>
                               setDefaultSchedule((v) => ({
                                 ...v,
                                 [d.key]: {
@@ -525,367 +576,257 @@ export default function SettingsPage() {
                                 },
                               }))
                             }
-                          />
-                          <span
-                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-                              day.enabled
-                                ? "border-blue-600 bg-blue-600 shadow-sm shadow-blue-500/25"
-                                : "border-slate-300 bg-slate-200"
+                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors sm:hidden ${
+                              day.enabled ? "bg-primary" : "bg-input"
                             }`}
                           >
-                            <span
-                              className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${
-                                day.enabled ? "translate-x-5" : "translate-x-0.5"
-                              }`}
-                            />
+                            <span className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${day.enabled ? "translate-x-5" : "translate-x-0.5"}`} />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-1 flex-wrap items-center gap-2">
+                          <input
+                            id={`${d.key}-from`}
+                            type="time"
+                            aria-label={`${d.label} start time`}
+                            value={day.from}
+                            disabled={!day.enabled}
+                            onChange={(e) => setDefaultSchedule((v) => ({ ...v, [d.key]: { ...v[d.key], from: e.target.value } }))}
+                            className={`${SETTINGS_INPUT} w-32 ${invalid ? "border-destructive/50" : ""}`}
+                          />
+                          <span className="text-xs text-muted-foreground">to</span>
+                          <input
+                            id={`${d.key}-to`}
+                            type="time"
+                            aria-label={`${d.label} end time`}
+                            value={day.to}
+                            disabled={!day.enabled}
+                            onChange={(e) => setDefaultSchedule((v) => ({ ...v, [d.key]: { ...v[d.key], to: e.target.value } }))}
+                            className={`${SETTINGS_INPUT} w-32 ${invalid ? "border-destructive/50" : ""}`}
+                          />
+                          <span className={`ml-1 text-xs tabular-nums ${invalid ? "text-destructive" : "text-muted-foreground"}`}>
+                            {!day.enabled ? "—" : invalid ? "Check times" : `${Math.round((mins / 60) * 10) / 10} hrs`}
                           </span>
-                        </label>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={day.enabled}
+                          aria-label={`${d.label} working day`}
+                          onClick={() =>
+                            setDefaultSchedule((v) => ({
+                              ...v,
+                              [d.key]: {
+                                ...v[d.key],
+                                enabled: !v[d.key].enabled,
+                                from: !v[d.key].enabled ? v[d.key].from || "08:00" : v[d.key].from,
+                                to: !v[d.key].enabled ? v[d.key].to || "17:00" : v[d.key].to,
+                              },
+                            }))
+                          }
+                          className={`relative hidden h-6 w-11 shrink-0 items-center rounded-full transition-colors sm:inline-flex ${
+                            day.enabled ? "bg-primary" : "bg-input"
+                          }`}
+                        >
+                          <span className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${day.enabled ? "translate-x-5" : "translate-x-0.5"}`} />
+                        </button>
                       </div>
-
-                      {/* Card Body - Time Inputs */}
-                      <div className="p-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="grid gap-1.5">
-                            <label
-                              htmlFor={`${d.key}-from`}
-                              className={`text-[11px] font-semibold transition-colors ${
-                                day.enabled ? "text-slate-700" : "text-slate-400"
-                              }`}
-                            >
-                              From
-                            </label>
-                            <input
-                              id={`${d.key}-from`}
-                              type="time"
-                              className={`h-10 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-800 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
-                                !day.enabled
-                                  ? "border-l-slate-300 bg-slate-100 opacity-40 cursor-not-allowed text-slate-400"
-                                  : ""
-                              }`}
-                              value={day.from}
-                              disabled={!day.enabled}
-                              onChange={(e) =>
-                                setDefaultSchedule((v) => ({
-                                  ...v,
-                                  [d.key]: { ...v[d.key], from: e.target.value },
-                                }))
-                              }
-                            />
-                          </div>
-
-                          <div className="grid gap-1.5">
-                            <label
-                              htmlFor={`${d.key}-to`}
-                              className={`text-[11px] font-semibold transition-colors ${
-                                day.enabled ? "text-slate-700" : "text-slate-400"
-                              }`}
-                            >
-                              To
-                            </label>
-                            <input
-                              id={`${d.key}-to`}
-                              type="time"
-                              className={`h-10 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-800 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
-                                !day.enabled
-                                  ? "border-l-slate-300 bg-slate-100 opacity-40 cursor-not-allowed text-slate-400"
-                                  : ""
-                              }`}
-                              value={day.to}
-                              disabled={!day.enabled}
-                              onChange={(e) =>
-                                setDefaultSchedule((v) => ({
-                                  ...v,
-                                  [d.key]: { ...v[d.key], to: e.target.value },
-                                }))
-                              }
-                            />
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] text-muted-foreground">Changes take effect after you click “Save Schedule”.</p>
+              </div>
+            ) : tab === "special-dates" ? (
+              <div className="grid gap-5 xl:grid-cols-2">
+                {(
+                  [
+                    { section: "recurrent" as const, title: "Recurrent", subtitle: "Repeats every year", icon: <Repeat className="size-4" />, tone: "bg-primary/10 text-primary" },
+                    { section: "non-recurrent" as const, title: "One-time", subtitle: "Declared for a specific date", icon: <CalendarDays className="size-4" />, tone: "bg-success/10 text-success" },
+                  ]
+                ).map((group) => {
+                  const items = sortedSpecialDates(group.section)
+                  return (
+                    <div key={group.section} className="overflow-hidden rounded-xl border border-border/80">
+                      <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className={`inline-flex size-8 items-center justify-center rounded-lg ${group.tone}`}>{group.icon}</span>
+                          <div>
+                            <div className="text-sm font-semibold text-foreground">{group.title}</div>
+                            <div className="text-[11px] text-muted-foreground">{group.subtitle}</div>
                           </div>
                         </div>
+                        <span className="rounded-full bg-card px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground ring-1 ring-border">
+                          {items.length} {items.length === 1 ? "date" : "dates"}
+                        </span>
                       </div>
+
+                      {items.length === 0 ? (
+                        <div className="flex flex-col items-center px-4 py-10 text-center">
+                          <span className="inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                            <CalendarOff className="size-5" />
+                          </span>
+                          <div className="mt-2 text-sm font-medium text-foreground">No {group.title.toLowerCase()} dates yet</div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">Use “Add Date” to create one.</div>
+                        </div>
+                      ) : (
+                        <ul className="divide-y divide-border">
+                          {items.map((d) => {
+                            const dt = new Date(`${d.date}T00:00:00`)
+                            const valid = Number.isFinite(dt.getTime())
+                            return (
+                              <li key={d.id} className="group flex items-center gap-3 px-4 py-3 transition hover:bg-muted/30">
+                                <div className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-lg border border-border bg-card text-center">
+                                  <span className="w-full bg-primary/10 py-0.5 text-[10px] font-semibold uppercase text-primary">
+                                    {valid ? dt.toLocaleDateString(undefined, { month: "short" }) : "—"}
+                                  </span>
+                                  <span className="py-0.5 text-base font-bold leading-tight text-foreground">{valid ? dt.getDate() : "?"}</span>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-sm font-medium text-foreground">{d.description || "Untitled event"}</div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                    <span>
+                                      {valid
+                                        ? group.section === "recurrent"
+                                          ? `Every ${dt.toLocaleDateString(undefined, { month: "long", day: "numeric" })}`
+                                          : dt.toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })
+                                        : d.date}
+                                    </span>
+                                    {!d.from && !d.to ? (
+                                      <span className="inline-flex items-center rounded-full bg-warning/12 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                                        No work
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground/80">
+                                        <Clock className="size-3" />
+                                        {d.from ?? "--"} – {d.to ?? "--"}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteSpecialDate(d.id)}
+                                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                                  title="Remove date"
+                                  aria-label={`Remove ${d.description || d.date}`}
+                                >
+                                  <Trash2 className="size-4" />
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
                     </div>
                   )
                 })}
               </div>
-            </div>
-          ) : tab === "special-dates" ? (
-            <div className="space-y-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-base font-bold tracking-tight text-slate-900">Special Dates & Holidays</div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    Manage non-working holidays and recurrent annual events across provincial offices.
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSpecialDateDraft({
-                      date: "",
-                      from: "08:00",
-                      to: "17:00",
-                      description: "",
-                      section: "recurrent",
-                      noWorkSchedule: false,
-                    })
-                    setIsAddSpecialDateOpen(true)
+            ) : (
+              <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
+                <form
+                  className="space-y-4"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void updatePassword()
                   }}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 active:scale-95 focus:outline-none focus-visible:outline-none"
                 >
-                  <Plus className="size-3.5" />
-                  Add New Date
-                </button>
-              </div>
-
-              <div className="grid gap-5 lg:grid-cols-2">
-                {/* Recurrent Events Card */}
-                <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm flex flex-col">
-                  <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 px-4 py-3 text-white flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex size-7 items-center justify-center rounded-lg bg-white/15 backdrop-blur-sm ring-1 ring-white/20">
-                        <Repeat className="size-3.5 text-white" />
+                  {(
+                    [
+                      { id: "current-password", label: "Current password", value: currentPassword, set: setCurrentPassword, auto: "current-password" },
+                      { id: "new-password", label: "New password", value: newPassword, set: setNewPassword, auto: "new-password" },
+                      { id: "confirm-new-password", label: "Confirm new password", value: confirmNewPassword, set: setConfirmNewPassword, auto: "new-password" },
+                    ]
+                  ).map((f) => (
+                    <div key={f.id} className="space-y-1.5">
+                      <label htmlFor={f.id} className="text-xs font-medium text-foreground/80">
+                        {f.label}
+                      </label>
+                      <div className="relative">
+                        <input
+                          id={f.id}
+                          type={showPasswords ? "text" : "password"}
+                          autoComplete={f.auto}
+                          value={f.value}
+                          onChange={(e) => f.set(e.target.value)}
+                          className={`${SETTINGS_INPUT} w-full pr-10 ${
+                            f.id === "confirm-new-password" && confirmNewPassword && !passwordsMatch ? "border-destructive/50" : ""
+                          }`}
+                        />
+                        {f.id === "confirm-new-password" && confirmNewPassword ? (
+                          <span className={`absolute right-3 top-1/2 -translate-y-1/2 ${passwordsMatch ? "text-success" : "text-destructive"}`}>
+                            {passwordsMatch ? <CircleCheck className="size-4" /> : <CircleX className="size-4" />}
+                          </span>
+                        ) : null}
                       </div>
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-wider text-white">Recurrent Events</div>
-                        <div className="text-[10px] text-blue-100 font-medium">Annual & regular holidays</div>
-                      </div>
+                      {f.id === "new-password" && newPassword ? (
+                        <div className="flex items-center gap-2 pt-1">
+                          <div className="flex flex-1 gap-1">
+                            {[0, 1, 2, 3].map((i) => (
+                              <span
+                                key={i}
+                                className={`h-1.5 flex-1 rounded-full ${
+                                  i < passwordScore
+                                    ? passwordScore <= 1
+                                      ? "bg-destructive"
+                                      : passwordScore <= 2
+                                        ? "bg-warning"
+                                        : "bg-success"
+                                    : "bg-muted"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className="w-12 text-right text-[11px] font-medium text-muted-foreground">
+                            {passwordScore <= 1 ? "Weak" : passwordScore <= 2 ? "Fair" : passwordScore === 3 ? "Good" : "Strong"}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
-                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm ring-1 ring-white/20">
-                      {specialDates.filter((d) => d.section === "recurrent").length} {specialDates.filter((d) => d.section === "recurrent").length === 1 ? "event" : "events"}
-                    </span>
-                  </div>
+                  ))}
 
-                  <div className="overflow-auto flex-1">
-                    <table className="w-full caption-bottom text-sm border-collapse">
-                      <thead className="bg-slate-50/90 border-b border-slate-100 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        <tr>
-                          <th className="px-3.5 py-2.5">Date</th>
-                          <th className="px-3.5 py-2.5">Schedule</th>
-                          <th className="px-3.5 py-2.5">Description</th>
-                          <th className="px-3.5 py-2.5 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {specialDates.filter((d) => d.section === "recurrent").length === 0 ? (
-                          <tr>
-                            <td className="p-8 text-center" colSpan={4}>
-                              <div className="flex flex-col items-center justify-center">
-                                <div className="flex size-11 items-center justify-center rounded-full bg-blue-50 text-blue-500 ring-1 ring-blue-100 mb-2">
-                                  <CalendarOff className="size-5" />
-                                </div>
-                                <div className="text-xs font-semibold text-slate-700">No recurrent events recorded</div>
-                                <div className="text-[11px] text-slate-400 mt-0.5">Click "+ Add New Date" to schedule annual events</div>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : (
-                          specialDates
-                            .filter((d) => d.section === "recurrent")
-                            .map((d) => (
-                              <tr key={d.id} className="hover:bg-blue-50/40 transition-colors">
-                                <td className="px-3.5 py-3 text-xs font-semibold text-slate-900 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5">
-                                    <Calendar className="size-3.5 text-blue-500 shrink-0" />
-                                    <span>{d.date}</span>
-                                  </div>
-                                </td>
-                                <td className="px-3.5 py-3 text-xs text-slate-600 whitespace-nowrap">
-                                  {!d.from && !d.to ? (
-                                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                                      No Work
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                      <Clock className="size-3 text-slate-400" />
-                                      {d.from ?? "--"} &ndash; {d.to ?? "--"}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="px-3.5 py-3 text-xs text-slate-700 font-medium">{d.description || "-"}</td>
-                                <td className="px-3.5 py-3 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const next = specialDates.filter((x) => x.id !== d.id)
-                                      setSpecialDates(next)
-                                      saveSpecialDates(next)
-                                    }}
-                                    className="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-rose-50 border border-rose-200/70 px-2.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white hover:border-rose-600 focus:outline-none active:scale-95"
-                                    title="Delete event"
-                                  >
-                                    <Trash2 className="size-3" />
-                                    Delete
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Non-recurrent Events Card */}
-                <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm flex flex-col">
-                  <div className="bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-700 px-4 py-3 text-white flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex size-7 items-center justify-center rounded-lg bg-white/15 backdrop-blur-sm ring-1 ring-white/20">
-                        <CalendarDays className="size-3.5 text-white" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-wider text-white">Non-recurrent Events</div>
-                        <div className="text-[10px] text-emerald-100 font-medium">One-time declared special days</div>
-                      </div>
-                    </div>
-                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm ring-1 ring-white/20">
-                      {specialDates.filter((d) => d.section === "non-recurrent").length} {specialDates.filter((d) => d.section === "non-recurrent").length === 1 ? "event" : "events"}
-                    </span>
-                  </div>
-
-                  <div className="overflow-auto flex-1">
-                    <table className="w-full caption-bottom text-sm border-collapse">
-                      <thead className="bg-slate-50/90 border-b border-slate-100 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        <tr>
-                          <th className="px-3.5 py-2.5">Date</th>
-                          <th className="px-3.5 py-2.5">Schedule</th>
-                          <th className="px-3.5 py-2.5">Description</th>
-                          <th className="px-3.5 py-2.5 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {specialDates.filter((d) => d.section === "non-recurrent").length === 0 ? (
-                          <tr>
-                            <td className="p-8 text-center" colSpan={4}>
-                              <div className="flex flex-col items-center justify-center">
-                                <div className="flex size-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100 mb-2">
-                                  <CalendarOff className="size-5" />
-                                </div>
-                                <div className="text-xs font-semibold text-slate-700">No non-recurrent events recorded</div>
-                                <div className="text-[11px] text-slate-400 mt-0.5">Click "+ Add New Date" to schedule special dates</div>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : (
-                          specialDates
-                            .filter((d) => d.section === "non-recurrent")
-                            .map((d) => (
-                              <tr key={d.id} className="hover:bg-emerald-50/30 transition-colors">
-                                <td className="px-3.5 py-3 text-xs font-semibold text-slate-900 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5">
-                                    <Calendar className="size-3.5 text-emerald-600 shrink-0" />
-                                    <span>{d.date}</span>
-                                  </div>
-                                </td>
-                                <td className="px-3.5 py-3 text-xs text-slate-600 whitespace-nowrap">
-                                  {!d.from && !d.to ? (
-                                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                                      No Work
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                      <Clock className="size-3 text-slate-400" />
-                                      {d.from ?? "--"} &ndash; {d.to ?? "--"}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="px-3.5 py-3 text-xs text-slate-700 font-medium">{d.description || "-"}</td>
-                                <td className="px-3.5 py-3 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const next = specialDates.filter((x) => x.id !== d.id)
-                                      setSpecialDates(next)
-                                      saveSpecialDates(next)
-                                    }}
-                                    className="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-rose-50 border border-rose-200/70 px-2.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white hover:border-rose-600 focus:outline-none active:scale-95"
-                                    title="Delete event"
-                                  >
-                                    <Trash2 className="size-3" />
-                                    Delete
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                <div className="text-sm font-bold text-slate-900">Change Password</div>
-                <div className="mt-0.5 text-xs text-slate-500">Update your administrator account password.</div>
-
-                <div className="mt-4 grid gap-3">
-                  <div>
-                    <label htmlFor="current-password" className="text-xs font-medium text-slate-600">
-                      Current password
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={showPasswords}
+                        onChange={(e) => setShowPasswords(e.target.checked)}
+                        className="size-3.5 accent-primary"
+                      />
+                      Show passwords
                     </label>
-                    <input
-                      id="current-password"
-                      type="password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="new-password" className="text-xs font-medium text-slate-600">
-                      New password
-                    </label>
-                    <input
-                      id="new-password"
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="confirm-new-password" className="text-xs font-medium text-slate-600">
-                      Confirm new password
-                    </label>
-                    <input
-                      id="confirm-new-password"
-                      type="password"
-                      value={confirmNewPassword}
-                      onChange={(e) => setConfirmNewPassword(e.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-900 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </div>
-
-                  <div className="mt-2 flex justify-end">
                     <button
-                      type="button"
-                      disabled={passwordSaving}
-                      onClick={() => void updatePassword()}
-                      className="inline-flex h-9 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 focus:outline-none focus-visible:outline-none disabled:opacity-60"
+                      type="submit"
+                      disabled={passwordSaving || !currentPassword || newPassword.length < 8 || !passwordsMatch}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {passwordSaving ? "Updating..." : "Update Password"}
+                      {passwordSaving ? <LoaderCircle className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+                      {passwordSaving ? "Updating…" : "Update Password"}
                     </button>
                   </div>
-                </div>
-              </div>
+                </form>
 
-              <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                <div className="text-sm font-bold text-slate-900">Security Guidance</div>
-                <div className="mt-0.5 text-xs text-slate-500">Recommended security practices for Capitol admin accounts.</div>
-                <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-xs text-blue-900 leading-relaxed space-y-2">
-                  <p className="font-semibold text-blue-950">Password Requirements:</p>
-                  <ul className="list-disc pl-4 space-y-1 text-slate-700">
-                    <li>Minimum length: 8 characters</li>
-                    <li>Include both uppercase and lowercase letters</li>
-                    <li>Avoid using predictable patterns or personal names</li>
-                    <li>Do not share administrator credentials with unauthorized staff</li>
+                <aside className="h-fit rounded-xl border border-border/80 bg-muted/30 p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <ShieldCheck className="size-4 text-primary" />
+                    Password requirements
+                  </div>
+                  <ul className="mt-3 space-y-2">
+                    {passwordChecks.map((c) => (
+                      <li key={c.label} className={`flex items-center gap-2 text-xs ${c.ok ? "text-success" : "text-muted-foreground"}`}>
+                        {c.ok ? <CircleCheck className="size-3.5 shrink-0" /> : <span className="size-3.5 shrink-0 rounded-full border border-border" />}
+                        {c.label}
+                      </li>
+                    ))}
                   </ul>
-                </div>
+                  <p className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
+                    Avoid predictable patterns or personal names, and never share administrator credentials with unauthorized staff.
+                  </p>
+                </aside>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </section>
       </div>
 
       {isTemplateModalOpen ? (
@@ -899,8 +840,8 @@ export default function SettingsPage() {
             }
           }}
         >
-          <div className="flex h-[80vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 lg:px-6">
+          <div className="flex h-[80vh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 lg:px-6">
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold">
                   {activeTemplate === "PR"
@@ -916,7 +857,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid flex-1 gap-0 overflow-hidden lg:grid-cols-[1fr_360px]">
-              <div className="h-full overflow-auto bg-slate-50 p-4 lg:p-6">
+              <div className="h-full overflow-auto bg-muted/50 p-4 lg:p-6">
                 {activeTemplate === "OBR" ? (
                   <ObrTemplatePreview model={obrModel} />
                 ) : activeTemplate === "PR" ? (
@@ -926,8 +867,8 @@ export default function SettingsPage() {
                 ) : activeTemplate === "PO" ? (
                   <PoTemplatePreview model={poModel} />
                 ) : (
-                  <div className="mx-auto w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="aspect-3/4 w-full rounded-lg border border-slate-200 bg-white" />
+                  <div className="mx-auto w-full max-w-3xl rounded-lg border border-border bg-card p-4 shadow-sm">
+                    <div className="aspect-3/4 w-full rounded-lg border border-border bg-card" />
                     <div className="mt-3 text-xs text-muted-foreground">
                       Preview placeholder.
                     </div>
@@ -935,7 +876,7 @@ export default function SettingsPage() {
                 )}
               </div>
 
-              <div className="h-full overflow-auto border-l border-slate-200 bg-white p-4 lg:p-6">
+              <div className="h-full overflow-auto border-l border-border bg-card p-4 lg:p-6">
                 {activeTemplate === "OBR" ? (
                   <div>
                     <div className="text-sm font-semibold">Editor</div>
@@ -943,95 +884,95 @@ export default function SettingsPage() {
 
                     <div className="mt-4 grid gap-3">
                       <div className="grid gap-2">
-                        <label htmlFor="obr-no" className="text-xs font-medium text-slate-600">
+                        <label htmlFor="obr-no" className="text-xs font-medium text-muted-foreground">
                           OBR No.
                         </label>
                         <input
                           id="obr-no"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={obrModel.obrNo}
                           onChange={(e) => setObrModel((v) => ({ ...v, obrNo: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="obr-payee" className="text-xs font-medium text-slate-600">
+                        <label htmlFor="obr-payee" className="text-xs font-medium text-muted-foreground">
                           Payee
                         </label>
                         <input
                           id="obr-payee"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={obrModel.payee}
                           onChange={(e) => setObrModel((v) => ({ ...v, payee: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="obr-office" className="text-xs font-medium text-slate-600">
+                        <label htmlFor="obr-office" className="text-xs font-medium text-muted-foreground">
                           Office
                         </label>
                         <input
                           id="obr-office"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={obrModel.office}
                           onChange={(e) => setObrModel((v) => ({ ...v, office: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="obr-address" className="text-xs font-medium text-slate-600">
+                        <label htmlFor="obr-address" className="text-xs font-medium text-muted-foreground">
                           Address
                         </label>
                         <input
                           id="obr-address"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={obrModel.address}
                           onChange={(e) => setObrModel((v) => ({ ...v, address: e.target.value }))}
                         />
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Certified A</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Certified A</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="obr-certified-a-name" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="obr-certified-a-name" className="text-xs font-medium text-muted-foreground">
                             Printed name
                           </label>
                           <input
                             id="obr-certified-a-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={obrModel.certifiedAName}
                             onChange={(e) => setObrModel((v) => ({ ...v, certifiedAName: e.target.value }))}
                           />
-                          <label htmlFor="obr-certified-a-position" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="obr-certified-a-position" className="text-xs font-medium text-muted-foreground">
                             Position
                           </label>
                           <input
                             id="obr-certified-a-position"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={obrModel.certifiedAPosition}
                             onChange={(e) => setObrModel((v) => ({ ...v, certifiedAPosition: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Certified B</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Certified B</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="obr-certified-b-name" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="obr-certified-b-name" className="text-xs font-medium text-muted-foreground">
                             Printed name
                           </label>
                           <input
                             id="obr-certified-b-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={obrModel.certifiedBName}
                             onChange={(e) => setObrModel((v) => ({ ...v, certifiedBName: e.target.value }))}
                           />
-                          <label htmlFor="obr-certified-b-position" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="obr-certified-b-position" className="text-xs font-medium text-muted-foreground">
                             Position
                           </label>
                           <input
                             id="obr-certified-b-position"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={obrModel.certifiedBPosition}
                             onChange={(e) => setObrModel((v) => ({ ...v, certifiedBPosition: e.target.value }))}
                           />
@@ -1041,14 +982,14 @@ export default function SettingsPage() {
                       <div className="pt-2">
                         <button
                           type="button"
-                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus:outline-none focus-visible:outline-none"
+                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                         >
                           Save changes
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTemplate(null)}
-                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                         >
                           Cancel
                         </button>
@@ -1061,72 +1002,72 @@ export default function SettingsPage() {
                     <div className="mt-1 text-sm text-muted-foreground">Edit PR details.</div>
 
                     <div className="mt-4 grid gap-3">
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Requested by</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Requested by</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="pr-requested-name" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="pr-requested-name" className="text-xs font-medium text-muted-foreground">
                             Printed name
                           </label>
                           <input
                             id="pr-requested-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                             value={prModel.requestedByName}
                             disabled
                           />
-                          <label htmlFor="pr-requested-desig" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="pr-requested-desig" className="text-xs font-medium text-muted-foreground">
                             Designation
                           </label>
                           <input
                             id="pr-requested-desig"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                             value={prModel.requestedByDesignation}
                             disabled
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Cash Availability</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Cash Availability</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="pr-cash-name" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="pr-cash-name" className="text-xs font-medium text-muted-foreground">
                             Printed name
                           </label>
                           <input
                             id="pr-cash-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={prModel.cashAvailabilityName}
                             onChange={(e) => setPrModel((v) => ({ ...v, cashAvailabilityName: e.target.value }))}
                           />
-                          <label htmlFor="pr-cash-desig" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="pr-cash-desig" className="text-xs font-medium text-muted-foreground">
                             Designation
                           </label>
                           <input
                             id="pr-cash-desig"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={prModel.cashAvailabilityDesignation}
                             onChange={(e) => setPrModel((v) => ({ ...v, cashAvailabilityDesignation: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Approved by</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Approved by</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="pr-approved-name" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="pr-approved-name" className="text-xs font-medium text-muted-foreground">
                             Printed name
                           </label>
                           <input
                             id="pr-approved-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={prModel.approvedByName}
                             onChange={(e) => setPrModel((v) => ({ ...v, approvedByName: e.target.value }))}
                           />
-                          <label htmlFor="pr-approved-desig" className="text-xs font-medium text-slate-600">
+                          <label htmlFor="pr-approved-desig" className="text-xs font-medium text-muted-foreground">
                             Designation
                           </label>
                           <input
                             id="pr-approved-desig"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={prModel.approvedByDesignation}
                             onChange={(e) => setPrModel((v) => ({ ...v, approvedByDesignation: e.target.value }))}
                           />
@@ -1136,14 +1077,14 @@ export default function SettingsPage() {
                       <div className="pt-2">
                         <button
                           type="button"
-                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus:outline-none focus-visible:outline-none"
+                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                         >
                           Save changes
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTemplate(null)}
-                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                         >
                           Cancel
                         </button>
@@ -1156,100 +1097,100 @@ export default function SettingsPage() {
                     <div className="mt-1 text-sm text-muted-foreground">Edit DV signatories and details.</div>
 
                     <div className="mt-4 grid gap-3">
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Certified A</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Certified A</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="dv-certified-a-name" className="text-xs font-medium text-slate-600">Printed name</label>
+                          <label htmlFor="dv-certified-a-name" className="text-xs font-medium text-muted-foreground">Printed name</label>
                           <input
                             id="dv-certified-a-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedAName}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedAName: e.target.value }))}
                           />
-                          <label htmlFor="dv-certified-a-pos" className="text-xs font-medium text-slate-600">Position</label>
+                          <label htmlFor="dv-certified-a-pos" className="text-xs font-medium text-muted-foreground">Position</label>
                           <input
                             id="dv-certified-a-pos"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedAPosition}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedAPosition: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Certified B</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Certified B</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="dv-certified-b-name" className="text-xs font-medium text-slate-600">Printed name</label>
+                          <label htmlFor="dv-certified-b-name" className="text-xs font-medium text-muted-foreground">Printed name</label>
                           <input
                             id="dv-certified-b-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedBName}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedBName: e.target.value }))}
                           />
-                          <label htmlFor="dv-certified-b-pos" className="text-xs font-medium text-slate-600">Position</label>
+                          <label htmlFor="dv-certified-b-pos" className="text-xs font-medium text-muted-foreground">Position</label>
                           <input
                             id="dv-certified-b-pos"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedBPosition}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedBPosition: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Certified C – Funds Available</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Certified C – Funds Available</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="dv-certified-c-name" className="text-xs font-medium text-slate-600">Printed name</label>
+                          <label htmlFor="dv-certified-c-name" className="text-xs font-medium text-muted-foreground">Printed name</label>
                           <input
                             id="dv-certified-c-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedCName}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedCName: e.target.value }))}
                           />
-                          <label htmlFor="dv-certified-c-pos" className="text-xs font-medium text-slate-600">Position</label>
+                          <label htmlFor="dv-certified-c-pos" className="text-xs font-medium text-muted-foreground">Position</label>
                           <input
                             id="dv-certified-c-pos"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedCPosition}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedCPosition: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Approved for Payment (D)</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Approved for Payment (D)</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="dv-approved-name" className="text-xs font-medium text-slate-600">Printed name</label>
+                          <label htmlFor="dv-approved-name" className="text-xs font-medium text-muted-foreground">Printed name</label>
                           <input
                             id="dv-approved-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.approvedForPaymentName}
                             onChange={(e) => setDvModel((v) => ({ ...v, approvedForPaymentName: e.target.value }))}
                           />
-                          <label htmlFor="dv-approved-pos" className="text-xs font-medium text-slate-600">Position</label>
+                          <label htmlFor="dv-approved-pos" className="text-xs font-medium text-muted-foreground">Position</label>
                           <input
                             id="dv-approved-pos"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.approvedForPaymentPosition}
                             onChange={(e) => setDvModel((v) => ({ ...v, approvedForPaymentPosition: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Certified Correct (Footer)</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Certified Correct (Footer)</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="dv-correct-name" className="text-xs font-medium text-slate-600">Printed name</label>
+                          <label htmlFor="dv-correct-name" className="text-xs font-medium text-muted-foreground">Printed name</label>
                           <input
                             id="dv-correct-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedCorrectName}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedCorrectName: e.target.value }))}
                           />
-                          <label htmlFor="dv-correct-pos" className="text-xs font-medium text-slate-600">Position</label>
+                          <label htmlFor="dv-correct-pos" className="text-xs font-medium text-muted-foreground">Position</label>
                           <input
                             id="dv-correct-pos"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={dvModel.certifiedCorrectPosition}
                             onChange={(e) => setDvModel((v) => ({ ...v, certifiedCorrectPosition: e.target.value }))}
                           />
@@ -1259,14 +1200,14 @@ export default function SettingsPage() {
                       <div className="pt-2">
                         <button
                           type="button"
-                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus:outline-none focus-visible:outline-none"
+                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                         >
                           Save changes
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTemplate(null)}
-                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                         >
                           Cancel
                         </button>
@@ -1280,89 +1221,89 @@ export default function SettingsPage() {
 
                     <div className="mt-4 grid gap-3">
                       <div className="grid gap-2">
-                        <label htmlFor="po-supplier" className="text-xs font-medium text-slate-600">Supplier</label>
+                        <label htmlFor="po-supplier" className="text-xs font-medium text-muted-foreground">Supplier</label>
                         <input
                           id="po-supplier"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={poModel.supplier ?? ""}
                           onChange={(e) => setPoModel((v) => ({ ...v, supplier: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="po-address" className="text-xs font-medium text-slate-600">Supplier Address</label>
+                        <label htmlFor="po-address" className="text-xs font-medium text-muted-foreground">Supplier Address</label>
                         <input
                           id="po-address"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={poModel.address ?? ""}
                           onChange={(e) => setPoModel((v) => ({ ...v, address: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="po-mode" className="text-xs font-medium text-slate-600">Mode of Procurement</label>
+                        <label htmlFor="po-mode" className="text-xs font-medium text-muted-foreground">Mode of Procurement</label>
                         <input
                           id="po-mode"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={poModel.modeOfProcurement ?? ""}
                           onChange={(e) => setPoModel((v) => ({ ...v, modeOfProcurement: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="po-delivery" className="text-xs font-medium text-slate-600">Place of Delivery</label>
+                        <label htmlFor="po-delivery" className="text-xs font-medium text-muted-foreground">Place of Delivery</label>
                         <input
                           id="po-delivery"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={poModel.placeOfDelivery ?? ""}
                           onChange={(e) => setPoModel((v) => ({ ...v, placeOfDelivery: e.target.value }))}
                         />
                       </div>
 
                       <div className="grid gap-2">
-                        <label htmlFor="po-delivery-term" className="text-xs font-medium text-slate-600">Delivery Term</label>
+                        <label htmlFor="po-delivery-term" className="text-xs font-medium text-muted-foreground">Delivery Term</label>
                         <input
                           id="po-delivery-term"
-                          className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                          className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                           value={poModel.deliveryTerm ?? ""}
                           onChange={(e) => setPoModel((v) => ({ ...v, deliveryTerm: e.target.value }))}
                         />
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Approved by</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Approved by</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="po-approved-name" className="text-xs font-medium text-slate-600">Printed name</label>
+                          <label htmlFor="po-approved-name" className="text-xs font-medium text-muted-foreground">Printed name</label>
                           <input
                             id="po-approved-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={poModel.approvedByName ?? ""}
                             onChange={(e) => setPoModel((v) => ({ ...v, approvedByName: e.target.value }))}
                           />
-                          <label htmlFor="po-approved-desig" className="text-xs font-medium text-slate-600">Designation</label>
+                          <label htmlFor="po-approved-desig" className="text-xs font-medium text-muted-foreground">Designation</label>
                           <input
                             id="po-approved-desig"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={poModel.approvedByDesignation ?? ""}
                             onChange={(e) => setPoModel((v) => ({ ...v, approvedByDesignation: e.target.value }))}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold text-slate-700">Sanggunian Resolution</div>
+                      <div className="rounded-lg border border-border bg-muted/50 p-3">
+                        <div className="text-xs font-semibold text-foreground/80">Sanggunian Resolution</div>
                         <div className="mt-2 grid gap-2">
-                          <label htmlFor="po-sanggunian-no" className="text-xs font-medium text-slate-600">Resolution No.</label>
+                          <label htmlFor="po-sanggunian-no" className="text-xs font-medium text-muted-foreground">Resolution No.</label>
                           <input
                             id="po-sanggunian-no"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={poModel.sanggunianResolutionNo ?? ""}
                             onChange={(e) => setPoModel((v) => ({ ...v, sanggunianResolutionNo: e.target.value }))}
                           />
-                          <label htmlFor="po-secretary-name" className="text-xs font-medium text-slate-600">Secretary Name</label>
+                          <label htmlFor="po-secretary-name" className="text-xs font-medium text-muted-foreground">Secretary Name</label>
                           <input
                             id="po-secretary-name"
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
+                            className="h-9 rounded-md border border-border bg-card px-3 text-sm shadow-sm focus:outline-none focus-visible:outline-none"
                             value={poModel.secretaryName ?? ""}
                             onChange={(e) => setPoModel((v) => ({ ...v, secretaryName: e.target.value }))}
                           />
@@ -1372,14 +1313,14 @@ export default function SettingsPage() {
                       <div className="pt-2">
                         <button
                           type="button"
-                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus:outline-none focus-visible:outline-none"
+                          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                         >
                           Save changes
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTemplate(null)}
-                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                         >
                           Cancel
                         </button>
@@ -1395,7 +1336,7 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={() => setActiveTemplate(null)}
-                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                         >
                           Cancel
                         </button>
@@ -1411,7 +1352,7 @@ export default function SettingsPage() {
 
       {isAddSpecialDateOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
@@ -1420,22 +1361,22 @@ export default function SettingsPage() {
             }
           }}
         >
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl">
+          <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border/90 bg-card shadow-lg">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 px-5 py-4 text-white flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm ring-1 ring-white/20 shadow-sm">
-                  <CalendarPlus className="size-4 text-white" />
+                <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <CalendarPlus className="size-4" />
                 </div>
                 <div>
-                  <div className="text-sm font-bold tracking-tight text-white">Add Special Date / Holiday</div>
-                  <div className="text-[11px] text-blue-100 font-medium">Configure non-working or custom working days</div>
+                  <div className="text-sm font-semibold tracking-tight text-foreground">Add Special Date / Holiday</div>
+                  <div className="text-[11px] text-muted-foreground">Configure non-working or custom working days</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddSpecialDateOpen(false)}
-                className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/10 hover:text-white focus:outline-none"
+                className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none"
                 aria-label="Close"
               >
                 <X className="size-4" />
@@ -1445,13 +1386,13 @@ export default function SettingsPage() {
             {/* Modal Body */}
             <div className="space-y-4 p-5">
               <div className="grid gap-1.5">
-                <label htmlFor="special-date" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="special-date" className="text-xs font-semibold text-foreground/80">
                   Date
                 </label>
                 <input
                   id="special-date"
                   type="date"
-                  className="h-10 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-800 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition placeholder:text-muted-foreground/75 focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                   value={specialDateDraft.date}
                   onChange={(e) => {
                     setSpecialDateDraftError(null)
@@ -1460,14 +1401,14 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-3">
+              <div className="rounded-lg border border-border bg-muted/60 p-3 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700">Working Hours</span>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                  <span className="text-xs font-semibold text-foreground/80">Working Hours</span>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={specialDateDraft.noWorkSchedule}
-                      className="size-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      className="size-3.5 rounded border-input text-primary focus:ring-ring/40"
                       onChange={(e) => {
                         setSpecialDateDraftError(null)
                         const checked = e.target.checked
@@ -1485,15 +1426,15 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5">
-                    <label htmlFor="special-from" className="text-[11px] font-medium text-slate-500">
+                    <label htmlFor="special-from" className="text-[11px] font-medium text-muted-foreground">
                       From
                     </label>
                     <input
                       id="special-from"
                       type="time"
                       disabled={specialDateDraft.noWorkSchedule}
-                      className={`h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-white px-3 text-xs text-slate-800 transition focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
-                        specialDateDraft.noWorkSchedule ? "opacity-40 cursor-not-allowed bg-slate-100" : ""
+                      className={`h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:outline-none focus:ring-2 focus:ring-ring/20 ${
+                        specialDateDraft.noWorkSchedule ? "opacity-40 cursor-not-allowed bg-muted" : ""
                       }`}
                       value={specialDateDraft.from}
                       onChange={(e) => {
@@ -1504,15 +1445,15 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="grid gap-1.5">
-                    <label htmlFor="special-to" className="text-[11px] font-medium text-slate-500">
+                    <label htmlFor="special-to" className="text-[11px] font-medium text-muted-foreground">
                       To
                     </label>
                     <input
                       id="special-to"
                       type="time"
                       disabled={specialDateDraft.noWorkSchedule}
-                      className={`h-9 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-white px-3 text-xs text-slate-800 transition focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
-                        specialDateDraft.noWorkSchedule ? "opacity-40 cursor-not-allowed bg-slate-100" : ""
+                      className={`h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:outline-none focus:ring-2 focus:ring-ring/20 ${
+                        specialDateDraft.noWorkSchedule ? "opacity-40 cursor-not-allowed bg-muted" : ""
                       }`}
                       value={specialDateDraft.to}
                       onChange={(e) => {
@@ -1525,14 +1466,14 @@ export default function SettingsPage() {
               </div>
 
               <div className="grid gap-1.5">
-                <label htmlFor="special-description" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="special-description" className="text-xs font-semibold text-foreground/80">
                   Description / Event Name
                 </label>
                 <input
                   id="special-description"
                   type="text"
                   placeholder="e.g., Araw ng Kagitingan / Provincial Holiday"
-                  className="h-10 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-800 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition placeholder:text-muted-foreground/75 focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                   value={specialDateDraft.description}
                   onChange={(e) => {
                     setSpecialDateDraftError(null)
@@ -1542,12 +1483,12 @@ export default function SettingsPage() {
               </div>
 
               <div className="grid gap-1.5">
-                <label htmlFor="special-section" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="special-section" className="text-xs font-semibold text-foreground/80">
                   Category
                 </label>
                 <select
                   id="special-section"
-                  className="h-10 w-full rounded-lg border border-slate-200 border-l-[3px] border-l-blue-500 bg-slate-50/80 px-3 text-xs text-slate-800 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
                   value={specialDateDraft.section}
                   onChange={(e) => {
                     setSpecialDateDraftError(null)
@@ -1561,17 +1502,17 @@ export default function SettingsPage() {
               </div>
 
               {specialDateDraftError ? (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 flex items-center gap-2">
-                  <span className="size-1.5 rounded-full bg-red-600 shrink-0" />
+                <div className="rounded-lg border border-destructive/25 bg-destructive/8 p-3 text-xs font-medium text-destructive flex items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-destructive shrink-0" />
                   {specialDateDraftError}
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsAddSpecialDateOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none active:scale-95"
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-4 text-xs font-semibold text-foreground/80 shadow-sm transition hover:bg-muted/50 focus:outline-none active:scale-95"
                 >
                   Cancel
                 </button>
@@ -1607,7 +1548,7 @@ export default function SettingsPage() {
                     saveSpecialDates(next)
                     setIsAddSpecialDateOpen(false)
                   }}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 focus:outline-none active:scale-95"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none active:scale-95"
                 >
                   <Plus className="size-3.5" />
                   Save Date

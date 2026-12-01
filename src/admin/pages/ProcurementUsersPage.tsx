@@ -37,13 +37,13 @@ type NewUserFormModel = {
 }
 
 const typeBadgeClass: Record<UserType, string> = {
-  staff: "bg-sky-600 text-white",
-  viewer: "bg-indigo-600 text-white",
+  staff: "bg-info/10 text-info ring-1 ring-inset ring-info/25",
+  viewer: "bg-primary text-white",
 }
 
 const statusBadgeClass: Record<UserStatus, string> = {
-  active: "bg-emerald-600 text-white",
-  archived: "bg-rose-600 text-white",
+  active: "bg-success/10 text-success ring-1 ring-inset ring-success/25",
+  archived: "bg-destructive text-white",
 }
 
 export default function ProcurementUsersPage({ title = "Users" }: ProcurementUsersPageProps) {
@@ -349,14 +349,14 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-base font-semibold tracking-tight text-slate-900">{title}</div>
-          <div className="text-sm text-slate-600">Manage procurement users per office</div>
+          <div className="text-base font-semibold tracking-tight text-foreground">{title}</div>
+          <div className="text-sm text-muted-foreground">Manage procurement users per office</div>
         </div>
 
         <button
           type="button"
           className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-semibold shadow-sm transition focus:outline-none focus-visible:outline-none ${
-            office ? "bg-sky-600 text-white hover:bg-sky-700" : "cursor-not-allowed bg-slate-200 text-slate-500"
+            office ? "bg-info/10 text-info hover:bg-info/15 ring-1 ring-inset ring-info/25" : "cursor-not-allowed bg-muted text-muted-foreground"
           }`}
           onClick={() => {
             if (!office) return
@@ -369,8 +369,8 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
         </button>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="text-sm font-semibold text-slate-900">Please select an Office</div>
+      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="text-sm font-semibold text-foreground">Please select an Office</div>
         <div className="mt-3">
           <select
             aria-label="Office"
@@ -382,7 +382,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
               setQuery("")
               setPageSize(10)
             }}
-            className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
           >
             <option value="">-- Please Select --</option>
             {officeOptions.map((o) => (
@@ -394,23 +394,23 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-lg border border-border bg-card shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="text-sm font-semibold text-slate-900">User List</div>
-            <div className="text-xs text-slate-600">{office ? `Office: ${office}` : "Select an office to view users"}</div>
+            <div className="text-sm font-semibold text-foreground">User List</div>
+            <div className="text-xs text-muted-foreground">{office ? `Office: ${office}` : "Select an office to view users"}</div>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2">
-              <label className="text-sm text-slate-600" htmlFor="entries">
+              <label className="text-sm text-muted-foreground" htmlFor="entries">
                 Show
               </label>
               <select
                 id="entries"
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
-                className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                 disabled={!office}
               >
                 {[10, 25, 50, 100].map((n) => (
@@ -419,18 +419,18 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                   </option>
                 ))}
               </select>
-              <span className="text-sm text-slate-600">entries</span>
+              <span className="text-sm text-muted-foreground">entries</span>
             </div>
 
             <div className="flex items-center gap-2">
-              <label className="text-sm text-slate-600" htmlFor="search">
+              <label className="sr-only" htmlFor="search">
                 Search:
               </label>
               <input
                 id="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="h-9 w-full min-w-56 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                className="h-9 w-full min-w-56 rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                 placeholder="id, name, username..."
                 disabled={!office}
               />
@@ -440,29 +440,29 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
 
         <div className="overflow-auto">
           {error ? (
-            <div className="p-4 text-center text-sm text-rose-600">Error: {error}</div>
+            <div className="p-4 text-center text-sm text-destructive">Error: {error}</div>
           ) : loading ? (
-            <div className="p-4 text-center text-sm text-slate-600">Loading users...</div>
+            <div className="p-4 text-center text-sm text-muted-foreground">Loading users...</div>
           ) : (
-            <table className="w-full min-w-[900px] text-center text-sm border-collapse border border-slate-200 [&_th]:border [&_th]:border-blue-700 [&_td]:border [&_td]:border-slate-200">
-              <thead className="bg-blue-600 text-white">
+            <table className="data-table w-full min-w-[900px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
+              <thead className="bg-muted/60 text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Full Name</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Username</th>
-                  <th className="hidden md:table-cell px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Date Created</th>
-                  <th className="hidden md:table-cell px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Type</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Status</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white">Action</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Full Name</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Username</th>
+                  <th className="hidden md:table-cell px-4 py-3 text-center text-xs font-medium text-muted-foreground">Date Created</th>
+                  <th className="hidden md:table-cell px-4 py-3 text-center text-xs font-medium text-muted-foreground">Type</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Status</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-border">
                 {office ? (
                   visible.length > 0 ? (
                     visible.map((r) => (
-                      <tr key={r.id} className="hover:bg-slate-50">
-                        <td className="px-4 py-3 align-middle text-center font-medium text-slate-900">{r.fullName}</td>
-                        <td className="px-4 py-3 align-middle text-center text-slate-700">{r.username}</td>
-                        <td className="hidden md:table-cell px-4 py-3 align-middle text-center text-slate-700">{r.dateCreated}</td>
+                      <tr key={r.id} className="hover:bg-muted/50">
+                        <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{r.fullName}</td>
+                        <td className="px-4 py-3 align-middle text-center text-foreground/80">{r.username}</td>
+                        <td className="hidden md:table-cell px-4 py-3 align-middle text-center text-foreground/80">{r.dateCreated}</td>
                         <td className="hidden md:table-cell px-4 py-3 align-middle text-center">
                           <span
                             className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${typeBadgeClass[r.type]}`}
@@ -483,8 +483,8 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                               type="button"
                               className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold text-white transition focus:outline-none focus-visible:outline-none ${
                                 r.status === "active"
-                                  ? "bg-rose-600 hover:bg-rose-700"
-                                  : "bg-emerald-600 hover:bg-emerald-700"
+                                  ? "bg-destructive hover:bg-destructive/90"
+                                  : "bg-success hover:bg-success/90"
                               }`}
                               onClick={() => toggleArchive(r)}
                             >
@@ -492,14 +492,14 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                             </button>
                             <button
                               type="button"
-                              className="inline-flex h-8 items-center justify-center rounded-md bg-amber-400 px-3 text-xs font-semibold text-slate-900 transition hover:bg-amber-300 focus:outline-none focus-visible:outline-none"
+                              className="inline-flex h-8 items-center justify-center rounded-md bg-warning/70 px-3 text-xs font-semibold text-foreground transition hover:bg-warning/35 focus:outline-none focus-visible:outline-none"
                               onClick={() => setResetPasswordUser(r)}
                             >
                               Reset Password
                             </button>
                             <button
                               type="button"
-                              className="inline-flex h-8 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                               onClick={() => {
                                 setMoveOfficeUser(r)
                                 setMoveOfficeTarget("")
@@ -511,7 +511,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                             </button>
                             <button
                               type="button"
-                              className="inline-flex h-8 items-center justify-center rounded-md bg-rose-700 px-3 text-xs font-semibold text-white transition hover:bg-rose-800 focus:outline-none focus-visible:outline-none"
+                              className="inline-flex h-8 items-center justify-center rounded-md bg-destructive/90 px-3 text-xs font-semibold text-white transition hover:bg-destructive/90 focus:outline-none focus-visible:outline-none"
                               onClick={() => setDeleteConfirmUser(r)}
                             >
                               <Trash2 className="size-3.5 mr-1" />
@@ -523,14 +523,14 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                     ))
                   ) : (
                     <tr>
-                      <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={6}>
+                      <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={6}>
                         No results.
                       </td>
                     </tr>
                   )
                 ) : (
                   <tr>
-                    <td className="px-4 py-10 text-center text-sm text-slate-600" colSpan={6}>
+                    <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={6}>
                       Select an office to view users.
                     </td>
                   </tr>
@@ -552,68 +552,68 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
             }
           }}
         >
-          <div className="flex max-h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <div className="flex max-h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">New User for {office}</div>
+                <div className="truncate text-sm font-semibold text-foreground">New User for {office}</div>
               </div>
             </div>
 
             <form onSubmit={submitNewUser} className="flex-1 space-y-4 overflow-auto p-4">
               {newUserError ? (
-                <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                <div className="rounded-md border border-destructive/25 bg-destructive/8 px-3 py-2 text-sm text-destructive">
                   {newUserError}
                 </div>
               ) : null}
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuFirstName">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuFirstName">
                     First Name
                   </label>
                   <input
                     id="nuFirstName"
                     value={newUser.firstName}
                     onChange={(e) => setNewUser((p) => ({ ...p, firstName: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuMiddleName">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuMiddleName">
                     Middle Name
                   </label>
                   <input
                     id="nuMiddleName"
                     value={newUser.middleName}
                     onChange={(e) => setNewUser((p) => ({ ...p, middleName: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuLastName">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuLastName">
                     Last Name
                   </label>
                   <input
                     id="nuLastName"
                     value={newUser.lastName}
                     onChange={(e) => setNewUser((p) => ({ ...p, lastName: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuType">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuType">
                     Type
                   </label>
                   <select
                     id="nuType"
                     value={newUser.type}
                     onChange={(e) => setNewUser((p) => ({ ...p, type: e.target.value as UserType }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   >
                     <option value="staff">Staff</option>
                     <option value="viewer">Viewer</option>
@@ -621,21 +621,21 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuUsername">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuUsername">
                     Username
                   </label>
                   <input
                     id="nuUsername"
                     value={newUser.username}
                     onChange={(e) => setNewUser((p) => ({ ...p, username: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-muted/50 px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuPassword">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuPassword">
                     Password
                   </label>
                   <input
@@ -643,12 +643,12 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                     type="password"
                     value={newUser.password}
                     onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-muted/50 px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700" htmlFor="nuConfirmPassword">
+                  <label className="text-xs font-semibold text-foreground/80" htmlFor="nuConfirmPassword">
                     Confirm Password
                   </label>
                   <input
@@ -656,7 +656,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                     type="password"
                     value={newUser.confirmPassword}
                     onChange={(e) => setNewUser((p) => ({ ...p, confirmPassword: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                    className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
                 </div>
               </div>
@@ -664,14 +664,14 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center justify-center rounded bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded bg-success/10 px-4 text-sm font-semibold text-success transition hover:bg-success/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-success/25"
                 >
                   Submit
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsNewUserOpen(false)}
-                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                 >
                   Close
                 </button>
@@ -692,23 +692,23 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
             }
           }}
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
             <div className="flex items-center justify-end px-4 pt-4">
             </div>
 
             <div className="space-y-3 px-6 pb-6 text-center">
-              <div className="mx-auto grid size-16 place-items-center rounded-full border-2 border-amber-300 text-amber-500">
-                <span className="text-3xl font-bold">!</span>
+              <div className="mx-auto grid size-16 place-items-center rounded-full border-2 border-warning/40 text-warning">
+                <span className="text-3xl font-semibold">!</span>
               </div>
-              <div className="text-2xl font-semibold tracking-tight text-slate-900">Are you sure?</div>
-              <div className="text-sm text-slate-600">
-                The account password will be change to <span className="font-semibold text-slate-900">p@ssw0rd</span>
+              <div className="text-2xl font-semibold tracking-tight text-foreground">Are you sure?</div>
+              <div className="text-sm text-muted-foreground">
+                The account password will be change to <span className="font-semibold text-foreground">p@ssw0rd</span>
               </div>
 
               <div className="mt-4 flex items-center justify-center gap-3">
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-md bg-sky-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-info/10 px-6 text-sm font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
                   onClick={() => {
                     if (!resetPasswordUser) return
                     resetPassword(resetPasswordUser)
@@ -718,7 +718,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                 </button>
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-md bg-rose-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-destructive px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-destructive/90 focus:outline-none focus-visible:outline-none"
                   onClick={() => setResetPasswordUser(null)}
                 >
                   Cancel
@@ -740,30 +740,30 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
             }
           }}
         >
-          <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">Move Office</div>
-                <div className="truncate text-xs text-slate-600">{moveOfficeUser?.fullName}</div>
+                <div className="truncate text-sm font-semibold text-foreground">Move Office</div>
+                <div className="truncate text-xs text-muted-foreground">{moveOfficeUser?.fullName}</div>
               </div>
             </div>
 
             <div className="space-y-3 p-4">
               {moveOfficeError ? (
-                <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                <div className="rounded-md border border-destructive/25 bg-destructive/8 px-3 py-2 text-sm text-destructive">
                   {moveOfficeError}
                 </div>
               ) : null}
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700" htmlFor="moveOfficeTarget">
+                <label className="text-xs font-semibold text-foreground/80" htmlFor="moveOfficeTarget">
                   Target Office
                 </label>
                 <select
                   id="moveOfficeTarget"
                   value={moveOfficeTarget}
                   onChange={(e) => setMoveOfficeTarget(e.target.value)}
-                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:outline-none"
+                  className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                 >
                   <option value="">-- Please Select --</option>
                   {officeOptions.map((o) => (
@@ -779,8 +779,8 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                   type="button"
                   className={`inline-flex h-10 items-center justify-center rounded-md px-6 text-sm font-semibold text-white shadow-sm transition focus:outline-none focus-visible:outline-none ${
                     moveOfficeBusy || !moveOfficeTarget
-                      ? "cursor-not-allowed bg-slate-300"
-                      : "bg-sky-600 hover:bg-sky-700"
+                      ? "cursor-not-allowed bg-input"
+                      : "bg-info hover:bg-info/90"
                   }`}
                   disabled={moveOfficeBusy || !moveOfficeTarget}
                   onClick={() => {
@@ -831,7 +831,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                 </button>
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                  className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-6 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
                   onClick={() => setMoveOfficeUser(null)}
                 >
                   Cancel
@@ -854,18 +854,18 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
             }
           }}
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div className="text-sm font-semibold text-slate-900">Delete Procurement User Account</div>
+          <div className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="text-sm font-semibold text-foreground">Delete Procurement User Account</div>
             </div>
-            <div className="px-4 py-4 text-sm text-slate-700">
+            <div className="px-4 py-4 text-sm text-foreground/80">
               Are you sure you want to permanently delete procurement user <span className="font-semibold">"{deleteConfirmUser.fullName}" (@{deleteConfirmUser.username})</span>? This user will no longer be able to log in.
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmUser(null)}
-                className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
               >
                 Cancel
               </button>
@@ -873,7 +873,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                 type="button"
                 onClick={confirmDeleteUser}
                 disabled={loading}
-                className="inline-flex h-9 items-center justify-center rounded bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded bg-destructive px-4 text-sm font-semibold text-white transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
               >
                 Delete User
               </button>
