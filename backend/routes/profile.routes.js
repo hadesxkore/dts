@@ -3,13 +3,23 @@ const { authenticateToken } = require('./auth.routes');
 const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
 const User = require('../models/User');
+const { resolveOfficeEmail } = require('../utils/officeEmail');
 
 const router = express.Router();
 
-function pickProfilePayload(userDoc) {
+// End users and procurement users get the email the admin set for their
+// department/office; admins keep their own.
+async function pickProfilePayload(loaded) {
+  const userDoc = loaded?.doc;
   if (!userDoc) return null;
+  const own = typeof userDoc.officeEmail === 'string' ? userDoc.officeEmail : '';
+  const resolved =
+    loaded.kind === 'admin'
+      ? { email: own, source: own ? 'user' : 'none' }
+      : await resolveOfficeEmail(userDoc.office, own);
   return {
-    officeEmail: typeof userDoc.officeEmail === 'string' ? userDoc.officeEmail : '',
+    officeEmail: resolved.email,
+    officeEmailSource: resolved.source,
     contactNumber: typeof userDoc.contactNumber === 'string' ? userDoc.contactNumber : '',
     deptHead: typeof userDoc.deptHead === 'string' ? userDoc.deptHead : '',
     deptHeadDesignation: typeof userDoc.deptHeadDesignation === 'string' ? userDoc.deptHeadDesignation : '',
@@ -41,7 +51,7 @@ router.get('/', authenticateToken, async (req, res) => {
     const loaded = await loadCurrentUserModel(req.user);
     if (!loaded) return res.status(404).json({ message: 'User not found' });
 
-    res.json({ profile: pickProfilePayload(loaded.doc) });
+    res.json({ profile: await pickProfilePayload(loaded) });
   } catch (error) {
     console.error('Get profile error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -63,7 +73,7 @@ router.patch('/', authenticateToken, async (req, res) => {
     loaded.doc.updatedAt = Date.now();
     await loaded.doc.save();
 
-    res.json({ message: 'Profile updated successfully', profile: pickProfilePayload(loaded.doc) });
+    res.json({ message: 'Profile updated successfully', profile: await pickProfilePayload(loaded) });
   } catch (error) {
     console.error('Update profile error:', error);
     res.status(500).json({ message: 'Server error' });

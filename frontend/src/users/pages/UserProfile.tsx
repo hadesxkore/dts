@@ -19,6 +19,9 @@ export default function UserProfile({ user }: UserProfileProps) {
 
   const [tab, setTab] = useState<ProfileTab>("change_password")
   const [officeEmail, setOfficeEmail] = useState("")
+  // "department" / "office" = set by the admin in Offices, so the user can't edit it here.
+  const [officeEmailSource, setOfficeEmailSource] = useState<string>("")
+  const officeEmailManaged = officeEmailSource === "department" || officeEmailSource === "office"
   const [contactNumber, setContactNumber] = useState("")
   const [deptHead, setDeptHead] = useState("")
   const [deptHeadDesignation, setDeptHeadDesignation] = useState("")
@@ -74,6 +77,7 @@ export default function UserProfile({ user }: UserProfileProps) {
           const data = (await res.json()) as {
             profile?: {
               officeEmail?: string
+              officeEmailSource?: string
               contactNumber?: string
               deptHead?: string
               deptHeadDesignation?: string
@@ -83,6 +87,7 @@ export default function UserProfile({ user }: UserProfileProps) {
           const profile = data?.profile
           if (profile) {
             if (typeof profile.officeEmail === 'string') setOfficeEmail(profile.officeEmail)
+            setOfficeEmailSource(typeof profile.officeEmailSource === 'string' ? profile.officeEmailSource : '')
             if (typeof profile.contactNumber === 'string') setContactNumber(profile.contactNumber)
             if (typeof profile.deptHead === 'string' && profile.deptHead.trim()) setDeptHead(profile.deptHead)
             if (typeof profile.deptHeadDesignation === 'string' && profile.deptHeadDesignation.trim())
@@ -314,13 +319,18 @@ export default function UserProfile({ user }: UserProfileProps) {
               </div>
               <div>
                 <div className="text-sm font-semibold text-foreground">Office Email Address</div>
-                <div className="text-xs text-muted-foreground">Set the email used for official notifications and office communications.</div>
+                <div className="text-xs text-muted-foreground">
+                  {officeEmailManaged
+                    ? "This email is set by the administrator for your office (Offices › Department List)."
+                    : "Set the email used for official notifications and office communications."}
+                </div>
               </div>
             </div>
             <form
               className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
               onSubmit={(e) => {
                 e.preventDefault()
+                if (officeEmailManaged) return
                 ;(async () => {
                   setStatus(null)
                   const emailValue = officeEmail.trim()
@@ -361,10 +371,15 @@ export default function UserProfile({ user }: UserProfileProps) {
                     type="email"
                     value={officeEmail}
                     onChange={(e) => setOfficeEmail(e.target.value)}
+                    readOnly={officeEmailManaged}
                     aria-label="Office Email"
-                    title="Office Email"
+                    title={officeEmailManaged ? "Set by the administrator" : "Office Email"}
                     placeholder="office@domain.com"
-                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
+                    className={
+                      officeEmailManaged
+                        ? "h-9 w-full rounded-lg border border-border bg-muted px-3 text-xs text-foreground focus:outline-none"
+                        : "h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
+                    }
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -385,14 +400,16 @@ export default function UserProfile({ user }: UserProfileProps) {
                   </div>
                 </div>
               </div>
-              <div className="flex items-end justify-end">
-                <button
-                  type="submit"
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
-                >
-                  Update Email
-                </button>
-              </div>
+              {!officeEmailManaged ? (
+                <div className="flex items-end justify-end">
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
+                  >
+                    Update Email
+                  </button>
+                </div>
+              ) : null}
             </form>
           </div>
         ) : (
