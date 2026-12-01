@@ -145,6 +145,8 @@ app.use('/api/tasks', require('./routes/tasks.routes'));
 app.use('/api/profile', require('./routes/profile.routes'));
 app.use('/api/settings', require('./routes/settings.routes'));
 app.use('/api/reports', require('./routes/reports.routes'));
+// Public, read-only document tracking (QR code on PR/OBR forms). No login required.
+app.use('/api/public', require('./routes/public.routes'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

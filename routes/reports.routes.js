@@ -2,6 +2,8 @@ const express = require('express');
 const { authenticateToken } = require('./auth.routes');
 const Document = require('../models/Document');
 const Office = require('../models/Office');
+const { officeActivityHandler } = require('./officeReport');
+const { adminOfficeListHandler, adminOfficeSummaryHandler } = require('./adminOfficeSummary');
 
 const router = express.Router();
 
@@ -626,5 +628,12 @@ router.get('/transaction', authenticateToken, async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
+
+// Office-scoped report for End Users & Procurement Users (single / range / multiple dates)
+router.get('/office-activity', authenticateToken, officeActivityHandler);
+
+// Admin: per-office summary (single / range / multiple dates, selected offices)
+router.get('/admin/offices', authenticateToken, adminOfficeListHandler);
+router.get('/admin/office-summary', authenticateToken, adminOfficeSummaryHandler);
 
 module.exports = router;

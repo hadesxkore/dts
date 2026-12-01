@@ -7,6 +7,7 @@ const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
 const Task = require('../models/Task');
 const { authenticateToken } = require('./auth.routes');
+const { findBrandViolations } = require('../utils/brandDetection');
 
 const router = express.Router();
 
@@ -571,6 +572,23 @@ router.post('/', authenticateToken, async (req, res) => {
 
     if (!trackingNo || !createdBy || !purpose) {
       return res.status(400).json({ message: 'trackingNo, createdBy, and purpose are required.' });
+    }
+
+    const trimmedDriveLink = typeof driveLink === 'string' ? driveLink.trim() : '';
+    if (!trimmedDriveLink || trimmedDriveLink.toUpperCase() === 'N/A') {
+      return res.status(400).json({ message: 'Drive Link is required.' });
+    }
+
+    // Brand names / brand-specific models are not allowed in PR item descriptions.
+    if (prEnabled !== false) {
+      const brandViolations = findBrandViolations(prItems);
+      if (brandViolations.length) {
+        const details = brandViolations.map((v) => `Item ${v.itemNo}: ${v.terms.join(', ')}`).join('; ');
+        return res.status(400).json({
+          message: `Brand names and brand-specific models are not allowed in the Item Description. Remove: ${details}`,
+          brandViolations,
+        });
+      }
     }
 
     const existing = await Document.findOne({ trackingNo: String(trackingNo).trim() });
