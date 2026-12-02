@@ -3,6 +3,8 @@ import { Field, FormError, FormModal } from "../../components/admin/FormModal"
 import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
 import { Landmark, LoaderCircle, Mail, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
+import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
+import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -180,6 +182,28 @@ export default function DepartmentsList() {
     const start = (page - 1) * pageSize
     return filtered.slice(start, start + pageSize)
   }, [filtered, page, pageSize])
+
+  const filteredIds = useMemo(() => filtered.map((d) => d.id), [filtered])
+  const visibleIds = useMemo(() => visible.map((d) => d.id), [visible])
+  const selection = useRowSelection(filteredIds)
+  const headerCheck = selection.pageState(visibleIds)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
+  async function confirmBulkDelete() {
+    const ids = selection.selectedIds
+    if (ids.length === 0) return
+    setBulkDeleting(true)
+    try {
+      const { deleted, failed } = await deleteManyByIds(`${API_URL}/departments`, ids)
+      if (deleted.length > 0) toast.success(`${deleted.length} department${deleted.length === 1 ? "" : "s"} deleted.`)
+      if (failed.length > 0) toast.error(`${failed.length} could not be deleted: ${failed[0].message}`)
+      setBulkDeleteOpen(false)
+      await fetchDepartments()
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
 
   function resetForm() {
     setForm({ name: "", description: "", email: "" })
@@ -381,6 +405,16 @@ export default function DepartmentsList() {
           </div>
         </div>
 
+        <BulkActionBar
+          count={selection.count}
+          total={filtered.length}
+          noun="department"
+          onSelectAll={selection.selectAll}
+          onClear={selection.clear}
+          onDelete={() => setBulkDeleteOpen(true)}
+          busy={bulkDeleting}
+        />
+
         <div className="overflow-auto">
           {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
           {loading && departments.length === 0 ? (
@@ -389,6 +423,15 @@ export default function DepartmentsList() {
           <table className="data-table w-full min-w-[1000px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
             <thead className="bg-muted/60 text-muted-foreground">
               <tr>
+                <th className="w-10 px-4 py-3 text-center">
+                  <SelectCheckbox
+                    label="Select all departments on this page"
+                    checked={headerCheck.checked}
+                    indeterminate={headerCheck.indeterminate}
+                    disabled={visibleIds.length === 0}
+                    onChange={() => selection.togglePage(visibleIds)}
+                  />
+                </th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">ID</th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Department Name</th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Department Description</th>
@@ -400,7 +443,14 @@ export default function DepartmentsList() {
             </thead>
             <tbody className="divide-y divide-border">
               {visible.map((d) => (
-                <tr key={d.id} className="hover:bg-muted/50">
+                <tr key={d.id} className={`hover:bg-muted/50 ${selection.isSelected(d.id) ? "bg-primary/5" : ""}`}>
+                  <td className="w-10 px-4 py-3 align-middle text-center">
+                    <SelectCheckbox
+                      label={`Select ${d.name}`}
+                      checked={selection.isSelected(d.id)}
+                      onChange={() => selection.toggle(d.id)}
+                    />
+                  </td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.id}</td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.name}</td>
                   <td className="px-4 py-3 align-middle text-center text-foreground/80">{d.description}</td>
@@ -455,7 +505,7 @@ export default function DepartmentsList() {
 
               {visible.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={7}>
+                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={8}>
                     No departments found.
                   </td>
                 </tr>
@@ -569,6 +619,16 @@ export default function DepartmentsList() {
           </Field>
         </FormModal>
       ) : null}
+
+      <BulkDeleteModal
+        open={bulkDeleteOpen}
+        count={selection.count}
+        noun="department"
+        previewNames={departments.filter((d) => selection.isSelected(d.id)).map((d) => d.name)}
+        busy={bulkDeleting}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       {/* Delete Confirmation Modal */}
       {deleteConfirm ? (
