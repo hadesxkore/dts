@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight, Folder, FolderOpen, Search, Users } from "lucide-react"
+import { toOfficeAcronym } from "../../utils/officeAcronym"
 
 /** "All Offices › Office name" trail shown above a folder's contents. */
 export function FolderBreadcrumb({
@@ -68,7 +69,9 @@ export function OfficeFolderGrid({
   const [query, setQuery] = useState("")
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return q ? offices.filter((o) => o.toLowerCase().includes(q)) : offices
+    return q
+      ? offices.filter((o) => o.toLowerCase().includes(q) || toOfficeAcronym(o).toLowerCase().includes(q))
+      : offices
   }, [offices, query])
 
   return (
@@ -109,11 +112,14 @@ export function OfficeFolderGrid({
                   <Folder className="size-6 fill-warning/25 group-hover:hidden" />
                   <FolderOpen className="hidden size-6 fill-warning/25 group-hover:block" />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-foreground" title={o}>
+                <span className="min-w-0 flex-1" title={o}>
+                  <span className="block truncate text-base font-bold tracking-wide text-foreground">
+                    {toOfficeAcronym(o) || o}
+                  </span>
+                  <span className="block truncate text-[11px] uppercase leading-tight text-muted-foreground">
                     {o}
                   </span>
-                  <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Users className="size-3.5" />
                     {countsLoading && counts[o] === undefined ? "…" : `${count} ${itemNoun}${count === 1 ? "" : "s"}`}
                   </span>

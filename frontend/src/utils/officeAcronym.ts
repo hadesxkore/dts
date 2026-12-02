@@ -32,19 +32,31 @@ export function toOfficeAcronym(name: string | null | undefined): string {
   const key = raw.toLowerCase().replace(/\s+/g, " ")
   if (KNOWN_ACRONYMS[key]) return KNOWN_ACRONYMS[key]
 
+  // Sub-units: "Office of the Provincial Governor - Bids and Awards" -> "PGO-BA",
+  // "Office of the Provincial Governor-ABE Division" -> "PGO-AD".
+  const sub = raw.match(/^(office\s+of\s+.+?)\s*-\s*(.+)$/i)
+  if (sub) {
+    const head = toOfficeAcronym(sub[1])
+    const tail = initials(sub[2])
+    if (head && tail) return `${head}-${tail}`
+  }
+
   // "Office of the X Y" -> "X Y Office" (Philippine government convention, e.g. PGSO, PGO).
-  let normalized = raw.replace(/^office\s+of\s+(?:the\s+)?(.+)$/i, "$1 Office")
+  // Skip the extra "Office" when the name already ends with it ("Office of the ... Services Office").
+  let normalized = raw.replace(/^office\s+of\s+(?:the\s+)?(.+?)(?:\s+office)?$/i, "$1 Office")
 
   // Drop possessives: "Governor's" -> "Governor".
   normalized = normalized.replace(/['’]s\b/gi, "")
 
-  const letters = normalized
+  return initials(normalized) || raw
+}
+
+function initials(text: string): string {
+  return text
     .split(/[\s/,-]+/)
     .map((w) => w.trim())
     .filter((w) => w && !STOP_WORDS.has(w.toLowerCase()))
     .map((w) => w[0])
     .join("")
     .toUpperCase()
-
-  return letters || raw
 }
