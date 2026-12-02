@@ -873,7 +873,27 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
                   ))}
                 </select>
               </Field>
-              <Field label="Username" htmlFor="euEditUsername" required>
+              <Field
+                label="Username"
+                htmlFor="euEditUsername"
+                required
+                hint={(() => {
+                  const suggested = `${(editUser?.firstName || "").trim().charAt(0)}${(editUser?.lastName || "").trim()}`
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]/g, "")
+                  return suggested && suggested !== (editUser?.username || "") ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditUser((p) => (p ? { ...p, username: suggested } : p))}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      Use suggested: {suggested}
+                    </button>
+                  ) : (
+                    "Used to sign in. Letters and numbers only are recommended."
+                  )
+                })()}
+              >
                 <div className="relative">
                   <AtSign className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <input
