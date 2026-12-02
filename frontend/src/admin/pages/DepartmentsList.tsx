@@ -1,7 +1,25 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Field, FormError, FormModal } from "../../components/admin/FormModal"
 import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
-import { Landmark, LoaderCircle, Mail, Pencil, Plus, Trash2 } from "lucide-react"
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Inbox,
+  Landmark,
+  LoaderCircle,
+  Mail,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  TriangleAlert,
+  Users,
+  X,
+} from "lucide-react"
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
@@ -37,6 +55,7 @@ export default function DepartmentsList() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState<"all" | Department["status"]>("all")
   const [pageSize, setPageSize] = useState(10)
   const [page, setPage] = useState(1)
 
@@ -161,18 +180,38 @@ export default function DepartmentsList() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const base = !q
-      ? departments
-      : departments.filter((d) => d.name.toLowerCase().includes(q) || d.description.toLowerCase().includes(q))
+    const base = departments.filter((d) => {
+      if (statusFilter !== "all" && d.status !== statusFilter) return false
+      if (!q) return true
+      return (
+        d.name.toLowerCase().includes(q) ||
+        d.description.toLowerCase().includes(q) ||
+        emailFor(d).toLowerCase().includes(q) ||
+        String(d.id).includes(q)
+      )
+    })
 
     return [...base].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
-  }, [query, departments])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, statusFilter, departments, officeEmailByDepartment])
+
+  const hasActiveFilters = query.trim() !== "" || statusFilter !== "all"
+
+  const stats = useMemo(
+    () => ({
+      total: departments.length,
+      active: departments.filter((d) => d.status === "active").length,
+      archived: departments.filter((d) => d.status === "archived").length,
+      endUsers: endUsers.length,
+    }),
+    [departments, endUsers]
+  )
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(filtered.length / pageSize)), [filtered.length, pageSize])
 
   useEffect(() => {
     setPage(1)
-  }, [query, pageSize])
+  }, [query, statusFilter, pageSize])
 
   useEffect(() => {
     setPage((p) => Math.min(Math.max(1, p), totalPages))
@@ -354,56 +393,94 @@ export default function DepartmentsList() {
   }
 
   return (
-    <div className="w-full space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+    <div className="w-full space-y-5">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="text-base font-semibold tracking-tight text-foreground">Department List</div>
-          <div className="text-sm text-muted-foreground">Manage departments</div>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Department List</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Provincial departments, their contact email and end users</p>
         </div>
-
-        <button
-          type="button"
-          className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-sm font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
-          onClick={openNewModal}
-        >
+        <button type="button" className={BTN_PRIMARY} onClick={openNewModal}>
+          <Plus className="size-4" />
           New Department
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-muted-foreground" htmlFor="deptEntries">
-              Show
-            </label>
-            <select
-              id="deptEntries"
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus-visible:outline-none"
-            >
-              {[10, 25, 50, 100].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span className="text-sm text-muted-foreground">entries</span>
-          </div>
+      {/* Summary */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total departments" value={stats.total} icon={<Landmark className="size-5" />} tone="primary" />
+        <StatCard label="Active" value={stats.active} icon={<CircleCheck className="size-5" />} tone="success" />
+        <StatCard label="Archived" value={stats.archived} icon={<Archive className="size-5" />} tone="warning" />
+        <StatCard label="End users" value={stats.endUsers} icon={<Users className="size-5" />} tone="info" />
+      </div>
 
-          <div className="flex items-center gap-2">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-xs">
+        {/* Toolbar */}
+        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <label className="sr-only" htmlFor="deptSearch">
-              Search:
+              Search departments
             </label>
             <input
               id="deptSearch"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-full min-w-56 rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
-              placeholder="name, description..."
+              className={`${INPUT} pl-9`}
+              placeholder="Search by name, description, or email..."
             />
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "all" | Department["status"])}
+              className={`${INPUT} w-auto pr-8`}
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="archived">Archived</option>
+            </select>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("")
+                  setStatusFilter("all")
+                }}
+                className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3.5" />
+                Clear
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                fetchDepartments()
+                fetchEndUsers()
+                fetchOffices()
+              }}
+              disabled={loading}
+              title="Refresh"
+              aria-label="Refresh"
+              className="inline-flex size-9 items-center justify-center rounded-md border border-input bg-card text-muted-foreground shadow-xs transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+            >
+              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          </div>
         </div>
+
+        {error ? (
+          <div className="flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-4 py-2.5 text-sm text-destructive">
+            <TriangleAlert className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{error}</span>
+            <button type="button" onClick={() => fetchDepartments()} className="shrink-0 text-xs font-semibold underline underline-offset-2">
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         <BulkActionBar
           count={selection.count}
@@ -415,15 +492,12 @@ export default function DepartmentsList() {
           busy={bulkDeleting}
         />
 
-        <div className="overflow-auto">
-          {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
-          {loading && departments.length === 0 ? (
-            <div className="p-4 text-center text-sm text-muted-foreground">Loading departments...</div>
-          ) : null}
-          <table className="data-table w-full min-w-[1000px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
-            <thead className="bg-muted/60 text-muted-foreground">
-              <tr>
-                <th className="w-10 px-4 py-3 text-center">
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+            <thead className="border-b border-border bg-muted/50">
+              <tr className="text-xs font-medium text-muted-foreground">
+                <th className="h-10 w-10 pl-4 pr-0">
                   <SelectCheckbox
                     label="Select all departments on this page"
                     checked={headerCheck.checked}
@@ -432,121 +506,189 @@ export default function DepartmentsList() {
                     onChange={() => selection.togglePage(visibleIds)}
                   />
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">ID</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Department Name</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Department Description</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Email</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">End Users</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Status</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Action</th>
+                <th className="h-10 px-4 font-medium">Department</th>
+                <th className="h-10 px-4 font-medium">Email</th>
+                <th className="h-10 px-4 font-medium">End Users</th>
+                <th className="h-10 px-4 font-medium">Status</th>
+                <th className="h-10 px-4 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {visible.map((d) => (
-                <tr key={d.id} className={`hover:bg-muted/50 ${selection.isSelected(d.id) ? "bg-primary/5" : ""}`}>
-                  <td className="w-10 px-4 py-3 align-middle text-center">
-                    <SelectCheckbox
-                      label={`Select ${d.name}`}
-                      checked={selection.isSelected(d.id)}
-                      onChange={() => selection.toggle(d.id)}
-                    />
-                  </td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.id}</td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{d.name}</td>
-                  <td className="px-4 py-3 align-middle text-center text-foreground/80">{d.description}</td>
-                  <td className="px-4 py-3 align-middle text-center text-foreground/80">
-                    {emailFor(d)}
-                  </td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">
-                    {endUsersCountByDepartment.get(d.name.trim().toLowerCase()) ?? 0}
-                  </td>
-                  <td className="px-4 py-3 align-middle text-center">
-                    <span
-                      className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${
-                        d.status === "active" ? "bg-success/10 text-success ring-1 ring-inset ring-success/25" : "bg-destructive text-white"
-                      }`}
-                    >
-                      {d.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-middle text-center">
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 min-w-[200px]">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(d)}
-                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
-                      >
-                        <Pencil className="size-3 mr-1" />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleStatus(d)}
-                        className={`inline-flex h-7 items-center justify-center rounded px-3 text-[11px] font-semibold text-white transition focus:outline-none focus-visible:outline-none ${
-                          d.status === "active"
-                            ? "bg-destructive hover:bg-destructive/90"
-                            : "bg-success hover:bg-success/90"
+              {loading && departments.length === 0
+                ? Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={`sk-${i}`}>
+                      {Array.from({ length: 6 }).map((__, j) => (
+                        <td key={j} className="px-4 py-4">
+                          <div className="h-3.5 w-full max-w-[140px] animate-pulse rounded bg-muted" />
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                : visible.map((d) => {
+                    const email = emailFor(d)
+                    const userCount = endUsersCountByDepartment.get(d.name.trim().toLowerCase()) ?? 0
+                    return (
+                      <tr
+                        key={d.id}
+                        className={`transition-colors hover:bg-muted/40 ${d.status === "archived" ? "opacity-70" : ""} ${
+                          selection.isSelected(d.id) ? "bg-primary/5" : ""
                         }`}
                       >
-                        {d.status === "active" ? "Archive" : "Activate"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteConfirm(d)}
-                        className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:pointer-events-none"
-                      >
-                        <Trash2 className="size-3 mr-1" />
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <td className="w-10 py-3 pl-4 pr-0 align-middle">
+                          <SelectCheckbox
+                            label={`Select ${d.name}`}
+                            checked={selection.isSelected(d.id)}
+                            onChange={() => selection.toggle(d.id)}
+                          />
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <div className="flex items-center gap-3">
+                            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                              {d.name.slice(0, 2).toUpperCase() || "—"}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-medium text-foreground" title={d.name}>
+                                {d.name}
+                              </div>
+                              <div className="max-w-[360px] truncate text-xs text-muted-foreground" title={d.description}>
+                                {d.description || <span className="italic">No description</span>}
+                                <span className="text-muted-foreground/60"> · ID {d.id}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          {email ? (
+                            <span className="inline-flex max-w-[240px] items-center gap-1.5 text-foreground/80" title={email}>
+                              <Mail className="size-3.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate">{email}</span>
+                            </span>
+                          ) : (
+                            <span className="text-xs italic text-muted-foreground">Not set</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground/80">
+                            <Users className="size-3.5 text-muted-foreground" />
+                            {userCount}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                              d.status === "active"
+                                ? "bg-success/10 text-success ring-1 ring-inset ring-success/25"
+                                : "bg-muted text-muted-foreground ring-1 ring-inset ring-border"
+                            }`}
+                          >
+                            <span className={`size-1.5 rounded-full ${d.status === "active" ? "bg-success" : "bg-muted-foreground/60"}`} />
+                            {d.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 align-middle">
+                          <div className="flex items-center justify-end gap-0.5">
+                            <IconAction label="Edit department" onClick={() => openEditModal(d)}>
+                              <Pencil className="size-4" />
+                            </IconAction>
+                            {d.status === "active" ? (
+                              <IconAction label="Archive department" tone="danger" onClick={() => toggleStatus(d)}>
+                                <Archive className="size-4" />
+                              </IconAction>
+                            ) : (
+                              <IconAction label="Activate department" tone="success" onClick={() => toggleStatus(d)}>
+                                <ArchiveRestore className="size-4" />
+                              </IconAction>
+                            )}
+                            <IconAction label="Delete department" tone="danger" onClick={() => setDeleteConfirm(d)}>
+                              <Trash2 className="size-4" />
+                            </IconAction>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
 
-              {visible.length === 0 ? (
+              {!loading && visible.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={8}>
-                    No departments found.
+                  <td colSpan={6} className="px-4 py-14">
+                    <div className="flex flex-col items-center text-center">
+                      <span className="inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <Inbox className="size-5" />
+                      </span>
+                      <div className="mt-3 text-sm font-medium text-foreground">
+                        {hasActiveFilters ? "No departments match your filters" : "No departments yet"}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {hasActiveFilters ? "Try a different search or clear the filters." : "Create the first department to get started."}
+                      </div>
+                      {!hasActiveFilters ? (
+                        <button type="button" className={`${BTN_PRIMARY} mt-4`} onClick={openNewModal}>
+                          <Plus className="size-4" />
+                          New Department
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ) : null}
             </tbody>
           </table>
         </div>
-      </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-muted-foreground">
-          {filtered.length === 0
-            ? "Showing 0 to 0 of 0 entries"
-            : (() => {
-                const start = (page - 1) * pageSize + 1
-                const end = Math.min(page * pageSize, filtered.length)
-                return `Showing ${start} to ${end} of ${filtered.length} entries`
-              })()}
-        </div>
-
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
-          >
-            Prev
-          </button>
-          <div className="text-sm text-foreground/80">
-            Page <span className="font-semibold text-foreground">{page}</span> of{" "}
-            <span className="font-semibold text-foreground">{totalPages}</span>
+        {/* Pagination */}
+        <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            {filtered.length === 0 ? (
+              "No departments"
+            ) : (
+              <>
+                Showing <span className="font-medium text-foreground">{(page - 1) * pageSize + 1}</span>–
+                <span className="font-medium text-foreground">{Math.min(filtered.length, page * pageSize)}</span> of{" "}
+                <span className="font-medium text-foreground">{filtered.length}</span> departments
+              </>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:outline-none"
-          >
-            Next
-          </button>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2" htmlFor="deptEntries">
+              Rows per page
+              <select
+                id="deptEntries"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="h-8 rounded-md border border-input bg-card px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                {[10, 25, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                aria-label="Previous page"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-input bg-card text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="px-2 tabular-nums">
+                Page <span className="font-medium text-foreground">{page}</span> of{" "}
+                <span className="font-medium text-foreground">{totalPages}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                aria-label="Next page"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-input bg-card text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -669,6 +811,71 @@ export default function DepartmentsList() {
           </div>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/* ---------- Styles & helpers (match the Offices tab) ---------- */
+
+const INPUT =
+  "h-9 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs transition placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+const BTN_PRIMARY =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+
+function IconAction({
+  label,
+  onClick,
+  children,
+  tone = "default",
+}: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+  tone?: "default" | "danger" | "success"
+}) {
+  const toneClass =
+    tone === "danger"
+      ? "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+      : tone === "success"
+        ? "text-muted-foreground hover:bg-success/10 hover:text-success"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`inline-flex size-8 items-center justify-center rounded-md transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${toneClass}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function StatCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string
+  value: number
+  icon: ReactNode
+  tone: "primary" | "success" | "warning" | "info"
+}) {
+  const toneClass = {
+    primary: "bg-primary/10 text-primary",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/12 text-warning",
+    info: "bg-info/10 text-info",
+  }[tone]
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-card p-4 shadow-xs">
+      <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg ${toneClass}`}>{icon}</span>
+      <div className="min-w-0">
+        <div className="text-2xl font-semibold leading-none tabular-nums text-foreground">{value}</div>
+        <div className="mt-1 truncate text-xs text-muted-foreground">{label}</div>
+      </div>
     </div>
   )
 }

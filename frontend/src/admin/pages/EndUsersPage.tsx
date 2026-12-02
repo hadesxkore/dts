@@ -5,6 +5,7 @@ import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
+import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
 
 type UserStatus = "active" | "archived"
 
@@ -109,6 +110,15 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
 
   const [newUserError, setNewUserError] = useState<string | null>(null)
 
+  const officeCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const r of rows) {
+      const key = String(r.office || "").trim()
+      if (key) counts[key] = (counts[key] ?? 0) + 1
+    }
+    return counts
+  }, [rows])
+
   const officeFiltered = useMemo(() => {
     if (!office) return []
     return rows.filter((r) => String(r.office || "").trim() === office)
@@ -153,7 +163,7 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
 
   function resetNewUserForm() {
     setNewUser({
-      office: "",
+      office: office,
       username: "",
       firstName: "",
       middleName: "",
@@ -423,26 +433,24 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
         </button>
       </div>
 
-      <div className="rounded-lg border border-border/80 bg-card p-4 shadow-sm">
-        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Select Provincial Office Filter</div>
-        <div className="mt-2">
-          <select
-            aria-label="Office"
-            title="Office"
-            value={office}
-            onChange={(e) => setOffice(e.target.value)}
-            className="h-9.5 w-full rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/20"
-          >
-            <option value="">-- All Provincial Offices --</option>
-            {officeOptions.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <FolderBreadcrumb rootLabel="All Offices" current={office} onBack={() => setOffice("")} />
 
+      {!office ? (
+        <OfficeFolderGrid
+          offices={officeOptions}
+          counts={officeCounts}
+          countsLoading={loading && rows.length === 0}
+          title="Offices"
+          subtitle="Open an office folder to manage its end users"
+          onOpen={(o) => {
+            setOffice(o)
+            setQuery("")
+            setPageSize(10)
+          }}
+        />
+      ) : null}
+
+      {office ? (
       <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between bg-muted/50">
           <div className="flex items-center gap-2">
@@ -608,6 +616,7 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
           )}
         </div>
       </div>
+      ) : null}
 
       {isNewUserModalOpen ? (() => {
         const suggestedUsername = `${newUser.firstName.trim().charAt(0)}${newUser.lastName.trim()}`.toLowerCase().replace(/[^a-z0-9]/g, "")

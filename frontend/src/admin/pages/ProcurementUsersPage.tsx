@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
+import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
 
 type UserType = "staff" | "viewer"
 
@@ -258,10 +259,42 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
       setRows([])
       setError(null)
       setLoading(false)
+      fetchOfficeCounts()
       return
     }
     fetchUsers(office)
   }, [office])
+
+  // Per-office user counts shown on the folder cards.
+  const [officeCounts, setOfficeCounts] = useState<Record<string, number>>({})
+  const [countsLoading, setCountsLoading] = useState(false)
+
+  async function fetchOfficeCounts() {
+    try {
+      setCountsLoading(true)
+      const token = localStorage.getItem("token")
+      const response = await fetch(`${API_URL}/procurementusers`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!response.ok) return
+      const data = (await response.json().catch(() => null)) as { users?: { office?: string }[] } | null
+      const counts: Record<string, number> = {}
+      for (const u of data?.users ?? []) {
+        const key = String(u.office || "").trim()
+        if (key) counts[key] = (counts[key] ?? 0) + 1
+      }
+      setOfficeCounts(counts)
+    } catch {
+      // counts are optional; folders still render without them
+    } finally {
+      setCountsLoading(false)
+    }
+  }
+  function openOffice(next: string) {
+    setOffice(next)
+    setQuery("")
+    setPageSize(10)
+  }
 
   function submitNewUser(e: React.FormEvent) {
     e.preventDefault()
@@ -377,47 +410,35 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
           <div className="text-sm text-muted-foreground">Manage procurement users per office</div>
         </div>
 
-        <button
-          type="button"
-          className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-semibold shadow-sm transition focus:outline-none focus-visible:outline-none ${
-            office ? "bg-info/10 text-info hover:bg-info/15 ring-1 ring-inset ring-info/25" : "cursor-not-allowed bg-muted text-muted-foreground"
-          }`}
-          onClick={() => {
-            if (!office) return
-            resetNewUserForm()
-            setIsNewUserOpen(true)
-          }}
-          title={office ? "Create a new user" : "Select an office first"}
-        >
-          New User
-        </button>
-      </div>
-
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-        <div className="text-sm font-semibold text-foreground">Please select an Office</div>
-        <div className="mt-3">
-          <select
-            aria-label="Office"
-            title="Office"
-            value={office}
-            onChange={(e) => {
-              const next = e.target.value
-              setOffice(next)
-              setQuery("")
-              setPageSize(10)
+        {office ? (
+          <button
+            type="button"
+            className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-sm font-semibold text-info shadow-sm ring-1 ring-inset ring-info/25 transition hover:bg-info/15 focus:outline-none focus-visible:outline-none"
+            onClick={() => {
+              resetNewUserForm()
+              setIsNewUserOpen(true)
             }}
-            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
+            title={`Create a new user in ${office}`}
           >
-            <option value="">-- Please Select --</option>
-            {officeOptions.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
-        </div>
+            New User
+          </button>
+        ) : null}
       </div>
 
+      <FolderBreadcrumb rootLabel="All Offices" current={office} onBack={() => setOffice("")} />
+
+      {!office ? (
+        <OfficeFolderGrid
+          offices={officeOptions}
+          counts={officeCounts}
+          countsLoading={countsLoading}
+          title="Offices"
+          subtitle="Open an office folder to manage its procurement users"
+          onOpen={openOffice}
+        />
+      ) : null}
+
+      {office ? (
       <div className="rounded-lg border border-border bg-card shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -590,6 +611,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
           )}
         </div>
       </div>
+      ) : null}
 
       {isNewUserModalOpen ? (
         <div
