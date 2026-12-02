@@ -51,6 +51,21 @@ export function toOfficeAcronym(name: string | null | undefined): string {
   return initials(normalized) || raw
 }
 
+/**
+ * Maps office/department name -> its acronym, taken from the record's description
+ * (where admins keep the acronym, e.g. "PG-ENRO"). Long descriptions are ignored.
+ */
+export function acronymsFrom(records: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!Array.isArray(records)) return out
+  for (const r of records as Array<{ name?: unknown; description?: unknown }>) {
+    const name = String(r?.name ?? "").trim()
+    const desc = String(r?.description ?? "").trim()
+    if (name && desc && desc.length <= 30) out[name] = desc
+  }
+  return out
+}
+
 function initials(text: string): string {
   return text
     .split(/[\s/,-]+/)

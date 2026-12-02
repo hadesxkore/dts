@@ -51,6 +51,7 @@ export function FolderBreadcrumb({
 /** Searchable grid of folder cards, one per office, with an item count on each. */
 export function OfficeFolderGrid({
   offices,
+  acronyms,
   counts,
   countsLoading,
   title = "Offices",
@@ -59,6 +60,8 @@ export function OfficeFolderGrid({
   onOpen,
 }: {
   offices: string[]
+  /** Acronym per office (from its description); falls back to a generated one. */
+  acronyms?: Record<string, string>
   counts: Record<string, number>
   countsLoading?: boolean
   title?: string
@@ -67,12 +70,14 @@ export function OfficeFolderGrid({
   onOpen: (office: string) => void
 }) {
   const [query, setQuery] = useState("")
+  const acronymOf = (o: string) => acronyms?.[o] || toOfficeAcronym(o) || o
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
     return q
-      ? offices.filter((o) => o.toLowerCase().includes(q) || toOfficeAcronym(o).toLowerCase().includes(q))
+      ? offices.filter((o) => o.toLowerCase().includes(q) || acronymOf(o).toLowerCase().includes(q))
       : offices
-  }, [offices, query])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offices, acronyms, query])
 
   return (
     <div className="rounded-lg border border-border bg-card shadow-sm">
@@ -114,7 +119,7 @@ export function OfficeFolderGrid({
                 </span>
                 <span className="min-w-0 flex-1" title={o}>
                   <span className="block truncate text-base font-bold tracking-wide text-foreground">
-                    {toOfficeAcronym(o) || o}
+                    {acronymOf(o)}
                   </span>
                   <span className="block truncate text-[11px] uppercase leading-tight text-muted-foreground">
                     {o}

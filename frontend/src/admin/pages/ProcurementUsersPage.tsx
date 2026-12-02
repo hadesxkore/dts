@@ -4,6 +4,7 @@ import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
+import { acronymsFrom } from "../../utils/officeAcronym"
 
 type UserType = "staff" | "viewer"
 
@@ -52,6 +53,7 @@ const statusBadgeClass: Record<UserStatus, string> = {
 export default function ProcurementUsersPage({ title = "Users" }: ProcurementUsersPageProps) {
   const [office, setOffice] = useState("")
   const [officeOptions, setOfficeOptions] = useState<string[]>([])
+  const [officeAcronyms, setOfficeAcronyms] = useState<Record<string, string>>({})
   const [rows, setRows] = useState<ProcurementUserRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -187,6 +189,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
         // Ensure unique, sorted list
         const uniqueSorted = Array.from(new Set(offices)).sort((a, b) => a.localeCompare(b))
         setOfficeOptions(uniqueSorted)
+        setOfficeAcronyms(acronymsFrom(data?.departments ?? data?.offices))
       } catch {
         // ignore; dropdown will just be empty if offices cannot be loaded
       }
@@ -430,6 +433,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
       {!office ? (
         <OfficeFolderGrid
           offices={officeOptions}
+          acronyms={officeAcronyms}
           counts={officeCounts}
           countsLoading={countsLoading}
           title="Offices"

@@ -6,6 +6,7 @@ import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
+import { acronymsFrom } from "../../utils/officeAcronym"
 
 type UserStatus = "active" | "archived"
 
@@ -58,6 +59,7 @@ const statusBadgeClass: Record<UserStatus, string> = {
 export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps) {
   const [office, setOffice] = useState("")
   const [officeOptions, setOfficeOptions] = useState<string[]>([])
+  const [officeAcronyms, setOfficeAcronyms] = useState<Record<string, string>>({})
   const [rows, setRows] = useState<EndUserRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -198,6 +200,7 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
 
         const uniqueSorted = Array.from(new Set(departments)).sort((a, b) => a.localeCompare(b))
         setOfficeOptions(uniqueSorted)
+        setOfficeAcronyms(acronymsFrom(data?.departments ?? data?.offices))
       } catch {
         // ignore
       }
@@ -438,6 +441,7 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
       {!office ? (
         <OfficeFolderGrid
           offices={officeOptions}
+          acronyms={officeAcronyms}
           counts={officeCounts}
           countsLoading={loading && rows.length === 0}
           title="Offices"
