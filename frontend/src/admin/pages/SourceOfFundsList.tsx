@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Pencil, Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
+import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
+import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -71,6 +73,28 @@ export default function SourceOfFundsList() {
   }, [query, sources])
 
   const visible = useMemo(() => filtered.slice(0, pageSize), [filtered, pageSize])
+
+  const filteredIds = useMemo(() => filtered.map((s) => s.id), [filtered])
+  const visibleIds = useMemo(() => visible.map((s) => s.id), [visible])
+  const selection = useRowSelection(filteredIds)
+  const headerCheck = selection.pageState(visibleIds)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
+  async function confirmBulkDelete() {
+    const ids = selection.selectedIds
+    if (ids.length === 0) return
+    setBulkDeleting(true)
+    try {
+      const { deleted, failed } = await deleteManyByIds(`${API_URL}/source-of-funds`, ids)
+      if (deleted.length > 0) toast.success(`${deleted.length} source${deleted.length === 1 ? "" : "s"} of fund deleted.`)
+      if (failed.length > 0) toast.error(`${failed.length} could not be deleted: ${failed[0].message}`)
+      setBulkDeleteOpen(false)
+      await fetchSources()
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
 
   function resetForm() {
     setForm({ name: "" })
@@ -252,6 +276,16 @@ export default function SourceOfFundsList() {
           </div>
         </div>
 
+        <BulkActionBar
+          count={selection.count}
+          total={filtered.length}
+          noun="source of fund"
+          onSelectAll={selection.selectAll}
+          onClear={selection.clear}
+          onDelete={() => setBulkDeleteOpen(true)}
+          busy={bulkDeleting}
+        />
+
         <div className="overflow-auto">
           {error ? <div className="p-4 text-center text-sm text-destructive">Error: {error}</div> : null}
           {loading && sources.length === 0 ? (
@@ -260,6 +294,15 @@ export default function SourceOfFundsList() {
           <table className="data-table w-full min-w-[900px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
             <thead className="bg-muted/60 text-muted-foreground">
               <tr>
+                <th className="w-10 px-4 py-3 text-center">
+                  <SelectCheckbox
+                    label="Select all sources of fund on this page"
+                    checked={headerCheck.checked}
+                    indeterminate={headerCheck.indeterminate}
+                    disabled={visibleIds.length === 0}
+                    onChange={() => selection.togglePage(visibleIds)}
+                  />
+                </th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">ID</th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Source of Fund</th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Status</th>
@@ -268,7 +311,14 @@ export default function SourceOfFundsList() {
             </thead>
             <tbody className="divide-y divide-border">
               {visible.map((s) => (
-                <tr key={s.id} className="hover:bg-muted/50">
+                <tr key={s.id} className={`hover:bg-muted/50 ${selection.isSelected(s.id) ? "bg-primary/5" : ""}`}>
+                  <td className="w-10 px-4 py-3 align-middle text-center">
+                    <SelectCheckbox
+                      label={`Select ${s.name}`}
+                      checked={selection.isSelected(s.id)}
+                      onChange={() => selection.toggle(s.id)}
+                    />
+                  </td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{s.id}</td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{s.name}</td>
                   <td className="px-4 py-3 align-middle text-center">
@@ -316,7 +366,7 @@ export default function SourceOfFundsList() {
 
               {visible.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={4}>
+                  <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={5}>
                     No source of funds found.
                   </td>
                 </tr>
@@ -386,6 +436,16 @@ export default function SourceOfFundsList() {
           </div>
         </div>
       ) : null}
+
+      <BulkDeleteModal
+        open={bulkDeleteOpen}
+        count={selection.count}
+        noun="source of fund"
+        previewNames={sources.filter((s) => selection.isSelected(s.id)).map((s) => s.name)}
+        busy={bulkDeleting}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       {/* Delete Confirmation Modal */}
       {deleteConfirm ? (

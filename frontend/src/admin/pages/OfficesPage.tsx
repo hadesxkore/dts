@@ -31,6 +31,8 @@ import DepartmentsList from "./DepartmentsList"
 import SourceOfFundsList from "./SourceOfFundsList"
 import OfficeTasksList from "./OfficeTasksList"
 import { toast } from "../../lib/toast"
+import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
+import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 
 type OfficeType = "operating" | "viewing"
 
@@ -626,6 +628,28 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
     [filtered, pageSize, safePage]
   )
   const hasActiveFilters = query.trim() !== "" || statusFilter !== "all" || typeFilter !== "all"
+
+  const filteredIds = useMemo(() => filtered.map((r) => r.id), [filtered])
+  const visibleIds = useMemo(() => visible.map((r) => r.id), [visible])
+  const selection = useRowSelection(filteredIds)
+  const headerCheck = selection.pageState(visibleIds)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
+  async function confirmBulkDelete() {
+    const ids = selection.selectedIds
+    if (ids.length === 0) return
+    setBulkDeleting(true)
+    try {
+      const { deleted, failed } = await deleteManyByIds(`${API_URL}/offices`, ids)
+      if (deleted.length > 0) toast.success(`${deleted.length} office${deleted.length === 1 ? "" : "s"} deleted.`)
+      if (failed.length > 0) toast.error(`${failed.length} could not be deleted: ${failed[0].message}`)
+      setBulkDeleteOpen(false)
+      await fetchOffices()
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
 
   function resetForm() {
     setForm({ name: "", description: "", head: "", headDesignation: "", type: "operating" })
@@ -1225,11 +1249,30 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
               </div>
             ) : null}
 
+            <BulkActionBar
+              count={selection.count}
+              total={filtered.length}
+              noun="office"
+              onSelectAll={selection.selectAll}
+              onClear={selection.clear}
+              onDelete={() => setBulkDeleteOpen(true)}
+              busy={bulkDeleting}
+            />
+
             {/* Table */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[980px] border-collapse text-left text-sm">
                 <thead className="border-b border-border bg-muted/50">
                   <tr className="text-xs font-medium text-muted-foreground">
+                    <th className="h-10 w-10 pl-4 pr-0">
+                      <SelectCheckbox
+                        label="Select all offices on this page"
+                        checked={headerCheck.checked}
+                        indeterminate={headerCheck.indeterminate}
+                        disabled={visibleIds.length === 0}
+                        onChange={() => selection.togglePage(visibleIds)}
+                      />
+                    </th>
                     <th className="h-10 px-4 font-medium">Office</th>
                     <th className="h-10 px-4 font-medium">Office Head</th>
                     <th className="h-10 px-4 font-medium">Email</th>
@@ -1244,7 +1287,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
                   {loading && rows.length === 0
                     ? Array.from({ length: 5 }).map((_, i) => (
                       <tr key={`sk-${i}`}>
-                        {Array.from({ length: 8 }).map((__, j) => (
+                        {Array.from({ length: 9 }).map((__, j) => (
                           <td key={j} className="px-4 py-4">
                             <div className="h-3.5 w-full max-w-[140px] animate-pulse rounded bg-muted" />
                           </td>
@@ -1252,7 +1295,17 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
                       </tr>
                     ))
                     : visible.map((r) => (
-                      <tr key={r.id} className={`transition-colors hover:bg-muted/40 ${r.status === "archived" ? "opacity-70" : ""}`}>
+                      <tr
+                        key={r.id}
+                        className={`transition-colors hover:bg-muted/40 ${r.status === "archived" ? "opacity-70" : ""} ${selection.isSelected(r.id) ? "bg-primary/5" : ""}`}
+                      >
+                        <td className="w-10 py-3 pl-4 pr-0 align-middle">
+                          <SelectCheckbox
+                            label={`Select ${r.name}`}
+                            checked={selection.isSelected(r.id)}
+                            onChange={() => selection.toggle(r.id)}
+                          />
+                        </td>
                         <td className="px-4 py-3 align-middle">
                           <div className="flex items-center gap-3">
                             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
@@ -1357,7 +1410,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
 
                   {!loading && visible.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-14">
+                      <td colSpan={9} className="px-4 py-14">
                         <div className="flex flex-col items-center text-center">
                           <span className="inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
                             <Inbox className="size-5" />
@@ -1542,6 +1595,17 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
               </div>
             </Modal>
           ) : null}
+
+          <BulkDeleteModal
+            open={bulkDeleteOpen}
+            count={selection.count}
+            noun="office"
+            previewNames={rows.filter((r) => selection.isSelected(r.id)).map((r) => r.name)}
+            warning="This action cannot be undone. Consider archiving offices instead."
+            busy={bulkDeleting}
+            onCancel={() => setBulkDeleteOpen(false)}
+            onConfirm={confirmBulkDelete}
+          />
 
           {isDeleteOfficeModalOpen ? (
             <Modal

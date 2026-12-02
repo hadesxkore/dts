@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
+import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
+import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 
 type UserType = "staff" | "viewer"
 
@@ -123,6 +125,28 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
   }, [officeFiltered, query])
 
   const visible = useMemo(() => filtered.slice(0, pageSize), [filtered, pageSize])
+
+  const filteredIds = useMemo(() => filtered.map((r) => r.id), [filtered])
+  const visibleIds = useMemo(() => visible.map((r) => r.id), [visible])
+  const selection = useRowSelection(filteredIds)
+  const headerCheck = selection.pageState(visibleIds)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
+  async function confirmBulkDelete() {
+    const ids = selection.selectedIds
+    if (ids.length === 0) return
+    setBulkDeleting(true)
+    try {
+      const { deleted, failed } = await deleteManyByIds(`${API_URL}/procurementusers`, ids)
+      if (deleted.length > 0) toast.success(`${deleted.length} procurement user account${deleted.length === 1 ? "" : "s"} deleted.`)
+      if (failed.length > 0) toast.error(`${failed.length} could not be deleted: ${failed[0].message}`)
+      setBulkDeleteOpen(false)
+      await fetchUsers()
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
 
   function resetNewUserForm() {
     setNewUser({
@@ -438,6 +462,16 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
           </div>
         </div>
 
+        <BulkActionBar
+          count={selection.count}
+          total={filtered.length}
+          noun="user"
+          onSelectAll={selection.selectAll}
+          onClear={selection.clear}
+          onDelete={() => setBulkDeleteOpen(true)}
+          busy={bulkDeleting}
+        />
+
         <div className="overflow-auto">
           {error ? (
             <div className="p-4 text-center text-sm text-destructive">Error: {error}</div>
@@ -447,6 +481,15 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
             <table className="data-table w-full min-w-[900px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
               <thead className="bg-muted/60 text-muted-foreground">
                 <tr>
+                  <th className="w-10 px-4 py-3 text-center">
+                    <SelectCheckbox
+                      label="Select all users on this page"
+                      checked={headerCheck.checked}
+                      indeterminate={headerCheck.indeterminate}
+                      disabled={visibleIds.length === 0}
+                      onChange={() => selection.togglePage(visibleIds)}
+                    />
+                  </th>
                   <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Full Name</th>
                   <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Username</th>
                   <th className="hidden md:table-cell px-4 py-3 text-center text-xs font-medium text-muted-foreground">Date Created</th>
@@ -459,7 +502,14 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                 {office ? (
                   visible.length > 0 ? (
                     visible.map((r) => (
-                      <tr key={r.id} className="hover:bg-muted/50">
+                      <tr key={r.id} className={`hover:bg-muted/50 ${selection.isSelected(r.id) ? "bg-primary/5" : ""}`}>
+                        <td className="w-10 px-4 py-3 align-middle text-center">
+                          <SelectCheckbox
+                            label={`Select ${r.fullName}`}
+                            checked={selection.isSelected(r.id)}
+                            onChange={() => selection.toggle(r.id)}
+                          />
+                        </td>
                         <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{r.fullName}</td>
                         <td className="px-4 py-3 align-middle text-center text-foreground/80">{r.username}</td>
                         <td className="hidden md:table-cell px-4 py-3 align-middle text-center text-foreground/80">{r.dateCreated}</td>
@@ -523,14 +573,14 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                     ))
                   ) : (
                     <tr>
-                      <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={6}>
+                      <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={7}>
                         No results.
                       </td>
                     </tr>
                   )
                 ) : (
                   <tr>
-                    <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={6}>
+                    <td className="px-4 py-10 text-center text-sm text-muted-foreground" colSpan={7}>
                       Select an office to view users.
                     </td>
                   </tr>
@@ -841,6 +891,17 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
           </div>
         </div>
       ) : null}
+
+      <BulkDeleteModal
+        open={bulkDeleteOpen}
+        count={selection.count}
+        noun="procurement user account"
+        previewNames={rows.filter((r) => selection.isSelected(r.id)).map((r) => `${r.fullName} (@${r.username})`)}
+        warning="These users will no longer be able to log in. This action cannot be undone."
+        busy={bulkDeleting}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       {/* Delete Confirmation Modal */}
       {deleteConfirmUser ? (

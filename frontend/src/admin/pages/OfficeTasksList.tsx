@@ -3,6 +3,8 @@ import { Pencil, Trash2, Clock, Plus, Search, CheckCircle2, ListChecks, LoaderCi
 import { DurationInput, Field, FormModal } from "../../components/admin/FormModal"
 import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
 import { toast } from "../../lib/toast"
+import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
+import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -162,6 +164,28 @@ export default function OfficeTasksList() {
     const start = (currentPage - 1) * pageSize
     return filteredTasks.slice(start, start + pageSize)
   }, [filteredTasks, currentPage, pageSize])
+
+  const filteredIds = useMemo(() => filteredTasks.map((t) => t.id), [filteredTasks])
+  const visibleIds = useMemo(() => visibleTasks.map((t) => t.id), [visibleTasks])
+  const selection = useRowSelection(filteredIds)
+  const headerCheck = selection.pageState(visibleIds)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+
+  async function confirmBulkDelete() {
+    const ids = selection.selectedIds
+    if (ids.length === 0) return
+    setBulkDeleting(true)
+    try {
+      const { deleted, failed } = await deleteManyByIds(`${API_URL}/tasks`, ids)
+      if (deleted.length > 0) toast.success(`${deleted.length} task${deleted.length === 1 ? "" : "s"} deleted.`)
+      if (failed.length > 0) toast.error(`${failed.length} could not be deleted: ${failed[0].message}`)
+      setBulkDeleteOpen(false)
+      await fetchTasks()
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
 
   function resetNewForm() {
     setNewTaskName("")
@@ -396,6 +420,16 @@ export default function OfficeTasksList() {
           </div>
         </div>
 
+        <BulkActionBar
+          count={selection.count}
+          total={filteredTasks.length}
+          noun="task"
+          onSelectAll={selection.selectAll}
+          onClear={selection.clear}
+          onDelete={() => setBulkDeleteOpen(true)}
+          busy={bulkDeleting}
+        />
+
         {/* Table */}
         <div className="overflow-auto">
           {error ? (
@@ -407,6 +441,15 @@ export default function OfficeTasksList() {
           <table className="data-table w-full min-w-[700px] text-center text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
             <thead className="bg-muted/60 text-muted-foreground">
               <tr>
+                <th className="w-10 px-4 py-3 text-center">
+                  <SelectCheckbox
+                    label="Select all tasks on this page"
+                    checked={headerCheck.checked}
+                    indeterminate={headerCheck.indeterminate}
+                    disabled={visibleIds.length === 0}
+                    onChange={() => selection.togglePage(visibleIds)}
+                  />
+                </th>
                 <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground w-16">
                   ID
                 </th>
@@ -426,7 +469,14 @@ export default function OfficeTasksList() {
             </thead>
             <tbody className="divide-y divide-border">
               {visibleTasks.map((t) => (
-                <tr key={t.id} className="hover:bg-muted/50 transition-colors">
+                <tr key={t.id} className={`hover:bg-muted/50 transition-colors ${selection.isSelected(t.id) ? "bg-primary/5" : ""}`}>
+                  <td className="w-10 px-4 py-3 align-middle text-center">
+                    <SelectCheckbox
+                      label={`Select ${t.task}`}
+                      checked={selection.isSelected(t.id)}
+                      onChange={() => selection.toggle(t.id)}
+                    />
+                  </td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground/80">
                     {t.id}
                   </td>
@@ -489,7 +539,7 @@ export default function OfficeTasksList() {
 
               {visibleTasks.length === 0 && !loading ? (
                 <tr>
-                  <td className="px-4 py-12 text-center text-sm text-muted-foreground" colSpan={5}>
+                  <td className="px-4 py-12 text-center text-sm text-muted-foreground" colSpan={6}>
                     No tasks found matching your criteria.
                   </td>
                 </tr>
@@ -729,6 +779,16 @@ export default function OfficeTasksList() {
           </Field>
         </FormModal>
       ) : null}
+
+      <BulkDeleteModal
+        open={bulkDeleteOpen}
+        count={selection.count}
+        noun="task"
+        previewNames={tasks.filter((t) => selection.isSelected(t.id)).map((t) => t.task)}
+        busy={bulkDeleting}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       {/* Delete Confirmation Modal */}
       {deleteConfirm ? (
