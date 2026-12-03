@@ -3,7 +3,7 @@ import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { toast } from "../../lib/toast"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { markSessionAlive } from "../../lib/sessionGuard"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -22,7 +22,6 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [keepMeSignedIn, setKeepMeSignedIn] = useState(true)
 
   const canSubmit = useMemo(() => {
     return username.trim().length > 0 && password.length > 0
@@ -55,11 +54,11 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
         return
       }
 
-      // Store in selected storage
-      const storage = keepMeSignedIn ? localStorage : sessionStorage
-      storage.setItem('token', data.token)
-      storage.setItem('user', JSON.stringify(data.user))
-
+      // The whole app reads the login from localStorage. It still ends when the
+      // browser is closed without logging out (see lib/sessionGuard.ts).
+      localStorage.setItem('token', data.token)
+      localStorage.setItem('user', JSON.stringify(data.user))
+      markSessionAlive()
 
       onLoginSuccess({
         username: data.user.username,
@@ -138,17 +137,6 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="keep-signed-in"
-                  checked={keepMeSignedIn}
-                  onCheckedChange={(v) => setKeepMeSignedIn(v === true)}
-                />
-                <Label htmlFor="keep-signed-in" className="font-normal text-muted-foreground">
-                  Keep me signed in on this computer
-                </Label>
               </div>
 
               {error ? (

@@ -56,6 +56,15 @@ function App() {
     return () => window.removeEventListener('auth:logout', onLogout)
   }, [onLogout])
 
+  // Logging out in one tab logs out every other open tab of the system too.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if ((e.key === 'token' || e.key === null) && !localStorage.getItem('token')) setUser(null)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   // Public QR-code tracking page (/track/<trackingNo>) — no login required.
   const publicTrackingNo = getTrackingNoFromLocation()
   if (publicTrackingNo) {
