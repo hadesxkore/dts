@@ -3,7 +3,7 @@ const Department = require('../models/Department');
 const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
-const { renameUsersOffice } = require('../utils/officeName');
+const { renameOfficeReferences } = require('../utils/officeName');
 
 const router = express.Router();
 
@@ -118,8 +118,8 @@ router.patch('/:departmentId', authenticateToken, requireAdmin, async (req, res)
     const department = await Department.findOneAndUpdate({ departmentId }, update, { new: true });
     if (!department) return res.status(404).json({ message: 'Department not found' });
 
-    // Users store their office by name: keep them attached after a rename.
-    if (previous) await renameUsersOffice(previous.name, department.name);
+    // Users and documents refer to the office by name: carry them over on rename.
+    if (previous) await renameOfficeReferences(previous.name, department.name);
 
     if (parsedEmail) await syncEndUserEmails(department.name, department.email);
 

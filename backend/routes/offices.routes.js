@@ -3,7 +3,7 @@ const Office = require('../models/Office');
 const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
-const { escapeRegex, renameUsersOffice } = require('../utils/officeName');
+const { escapeRegex, renameOfficeReferences } = require('../utils/officeName');
 
 const router = express.Router();
 
@@ -165,8 +165,8 @@ router.patch('/:officeId', authenticateToken, requireAdmin, async (req, res) => 
     const office = await Office.findOneAndUpdate({ officeId }, update, { new: true });
     if (!office) return res.status(404).json({ message: 'Office not found' });
 
-    // Users store their office by name: keep them attached after a rename.
-    await renameUsersOffice(existing.name, office.name);
+    // Users and documents refer to the office by name: carry them over on rename.
+    await renameOfficeReferences(existing.name, office.name);
 
     if (typeof email === 'string') {
       const officeNameRaw = String(office.name || '').trim();
