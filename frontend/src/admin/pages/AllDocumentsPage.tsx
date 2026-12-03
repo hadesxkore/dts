@@ -3008,6 +3008,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             String((preview.row.doc as any)?.preparedByName || '').trim() ||
                             preview.row.doc.createdBy ||
                             '',
+                          preparedByOffice: preview.row.doc.office || "",
                           certifiedAName:
                             String((preview.row.doc as any)?.certifiedAName || '').trim() ||
                             officeHeads[preview.row.doc.office?.toUpperCase() || '']?.head ||
@@ -3066,6 +3067,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                               String((preview.row.doc as any)?.preparedByName || '').trim() ||
                               preview.row.doc.createdBy ||
                               '',
+                            preparedByOffice: preview.row.doc.office || "",
                             certifiedAName:
                               String((preview.row.doc as any)?.certifiedAName || '').trim() ||
                               officeHeads[preview.row.doc.office?.toUpperCase() || '']?.head ||

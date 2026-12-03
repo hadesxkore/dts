@@ -2483,6 +2483,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           accountCode: preview.doc.accountCode || "",
                           amount: preview.doc.amount || "",
                           preparedByName: preview.doc.createdBy || "",
+                          preparedByOffice: preview.doc.office || "",
                           certifiedAName:
                             String(preview.doc.certifiedAName || "").trim() ||
                             String(preview.doc.requestedByName || "").trim() ||
@@ -2533,6 +2534,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                             accountCode: preview.doc.accountCode || "",
                             amount: preview.doc.amount || "",
                             preparedByName: preview.doc.createdBy || "",
+                            preparedByOffice: preview.doc.office || "",
                             certifiedAName:
                               String(preview.doc.certifiedAName || "").trim() ||
                               String(preview.doc.requestedByName || "").trim() ||
