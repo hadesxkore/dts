@@ -2,6 +2,8 @@ const express = require('express');
 const EndUser = require('../models/EndUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
 
+const { moveUser } = require("../utils/moveUser");
+
 const router = express.Router();
 
 // GET /api/endusers - Get all end users
@@ -117,6 +119,20 @@ router.patch('/:id/reset-password', authenticateToken, requireAdmin, async (req,
   } catch (error) {
     console.error('Reset password error:', error);
     res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// POST /:id/move - Move user to another office and/or user list ({ to: "enduser" | "procurement", office })
+router.post("/:id/move", authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { status, body } = await moveUser("enduser", req.params.id, req.body || {});
+    res.status(status).json(body);
+  } catch (error) {
+    console.error("Move user error:", error);
+    if (error && error.code === 11000) {
+      return res.status(400).json({ message: "Username already exists in the target list." });
+    }
+    res.status(500).json({ message: "Server error" });
   }
 });
 

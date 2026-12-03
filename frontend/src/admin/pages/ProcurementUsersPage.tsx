@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
-import { Trash2 } from "lucide-react"
+import { ArrowRightLeft, Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
 import { acronymsFrom } from "../../utils/officeAcronym"
+import { MoveUserModal } from "../../components/admin/MoveUserModal"
 
 type UserType = "staff" | "viewer"
 
@@ -64,10 +65,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
   const [isNewUserOpen, setIsNewUserOpen] = useState(false)
   const [resetPasswordUser, setResetPasswordUser] = useState<ProcurementUserRow | null>(null)
   const [deleteConfirmUser, setDeleteConfirmUser] = useState<ProcurementUserRow | null>(null)
-  const [moveOfficeUser, setMoveOfficeUser] = useState<ProcurementUserRow | null>(null)
-  const [moveOfficeTarget, setMoveOfficeTarget] = useState("")
-  const [moveOfficeError, setMoveOfficeError] = useState<string | null>(null)
-  const [moveOfficeBusy, setMoveOfficeBusy] = useState(false)
+  const [moveUserRow, setMoveUserRow] = useState<ProcurementUserRow | null>(null)
 
   async function confirmDeleteUser() {
     if (!deleteConfirmUser) return
@@ -403,7 +401,6 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
 
   const isNewUserModalOpen = isNewUserOpen
   const isResetPasswordModalOpen = resetPasswordUser !== null
-  const isMoveOfficeModalOpen = moveOfficeUser !== null
 
   return (
     <div className="w-full space-y-4">
@@ -575,14 +572,10 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                             <button
                               type="button"
                               className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
-                              onClick={() => {
-                                setMoveOfficeUser(r)
-                                setMoveOfficeTarget("")
-                                setMoveOfficeError(null)
-                                setMoveOfficeBusy(false)
-                              }}
+                              onClick={() => setMoveUserRow(r)}
                             >
-                              Move Office
+                              <ArrowRightLeft className="size-3.5 mr-1" />
+                              Move to
                             </button>
                             <button
                               type="button"
@@ -805,117 +798,17 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
         </div>
       ) : null}
 
-      {isMoveOfficeModalOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) {
-              setMoveOfficeUser(null)
-            }
+      {moveUserRow ? (
+        <MoveUserModal
+          user={moveUserRow}
+          from="procurement"
+          onClose={() => setMoveUserRow(null)}
+          onMoved={() => {
+            setMoveUserRow(null)
+            fetchUsers(office)
+            fetchOfficeCounts()
           }}
-        >
-          <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-foreground">Move Office</div>
-                <div className="truncate text-xs text-muted-foreground">{moveOfficeUser?.fullName}</div>
-              </div>
-            </div>
-
-            <div className="space-y-3 p-4">
-              {moveOfficeError ? (
-                <div className="rounded-md border border-destructive/25 bg-destructive/8 px-3 py-2 text-sm text-destructive">
-                  {moveOfficeError}
-                </div>
-              ) : null}
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground/80" htmlFor="moveOfficeTarget">
-                  Target Office
-                </label>
-                <select
-                  id="moveOfficeTarget"
-                  value={moveOfficeTarget}
-                  onChange={(e) => setMoveOfficeTarget(e.target.value)}
-                  className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
-                >
-                  <option value="">-- Please Select --</option>
-                  {officeOptions.map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  className={`inline-flex h-10 items-center justify-center rounded-md px-6 text-sm font-semibold text-white shadow-sm transition focus:outline-none focus-visible:outline-none ${
-                    moveOfficeBusy || !moveOfficeTarget
-                      ? "cursor-not-allowed bg-input"
-                      : "bg-info hover:bg-info/90"
-                  }`}
-                  disabled={moveOfficeBusy || !moveOfficeTarget}
-                  onClick={() => {
-                    if (!moveOfficeUser) return
-                    if (!moveOfficeTarget) return
-                    setMoveOfficeBusy(true)
-                    setMoveOfficeError(null)
-                    ;(async () => {
-                      try {
-                        const token = localStorage.getItem('token')
-                        const response = await fetch(`${API_URL}/procurementusers/${moveOfficeUser.id}`, {
-                          method: 'PATCH',
-                          headers: {
-                            'Authorization': `Bearer ${token}`,
-                            'Content-Type': 'application/json'
-                          },
-                          body: JSON.stringify({ office: moveOfficeTarget })
-                        })
-
-                        const raw = await response.text()
-                        let data: any = null
-                        try {
-                          data = raw ? JSON.parse(raw) : null
-                        } catch {
-                          data = null
-                        }
-
-                        if (!response.ok) {
-                          setMoveOfficeError(data?.message || raw || 'Failed to move user')
-                          return
-                        }
-
-                        setMoveOfficeUser(null)
-                        if (office) {
-                          await fetchUsers(office)
-                        }
-                        toast.success('User moved successfully.')
-                      } catch (err) {
-                        setMoveOfficeError(err instanceof Error ? err.message : 'Failed to move user')
-                        toast.error(err instanceof Error ? err.message : 'Failed to move user')
-                      } finally {
-                        setMoveOfficeBusy(false)
-                      }
-                    })()
-                  }}
-                >
-                  Move
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-6 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
-                  onClick={() => setMoveOfficeUser(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        />
       ) : null}
 
       <BulkDeleteModal

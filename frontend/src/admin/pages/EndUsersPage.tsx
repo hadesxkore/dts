@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { AtSign, Trash2, UserPen, UserPlus } from "lucide-react"
+import { ArrowRightLeft, AtSign, Trash2, UserPen, UserPlus } from "lucide-react"
 import { Field, FormError, FormModal, FormSection, PasswordInput } from "../../components/admin/FormModal"
 import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
 import { toast } from "../../lib/toast"
@@ -7,6 +7,7 @@ import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
 import { acronymsFrom } from "../../utils/officeAcronym"
+import { MoveUserModal } from "../../components/admin/MoveUserModal"
 
 type UserStatus = "active" | "archived"
 
@@ -69,6 +70,7 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
   const [isNewUserOpen, setIsNewUserOpen] = useState(false)
   const [resetPasswordUser, setResetPasswordUser] = useState<EndUserRow | null>(null)
   const [deleteConfirmUser, setDeleteConfirmUser] = useState<EndUserRow | null>(null)
+  const [moveUserRow, setMoveUserRow] = useState<EndUserRow | null>(null)
   const [editUserRow, setEditUserRow] = useState<EndUserRow | null>(null)
   const [editUser, setEditUser] = useState<EndUserEditModel | null>(null)
   const [editUserError, setEditUserError] = useState<string | null>(null)
@@ -591,6 +593,14 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
                           </button>
                           <button
                             type="button"
+                            className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
+                            onClick={() => setMoveUserRow(r)}
+                          >
+                            <ArrowRightLeft className="size-3.5 mr-1" />
+                            Move to
+                          </button>
+                          <button
+                            type="button"
                             className="inline-flex h-8 items-center justify-center rounded-md bg-destructive/90 px-3 text-xs font-semibold text-white transition hover:bg-destructive/90 focus:outline-none focus-visible:outline-none"
                             onClick={() => setDeleteConfirmUser(r)}
                           >
@@ -934,6 +944,18 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
             </div>
           </FormSection>
         </FormModal>
+      ) : null}
+
+      {moveUserRow ? (
+        <MoveUserModal
+          user={moveUserRow}
+          from="enduser"
+          onClose={() => setMoveUserRow(null)}
+          onMoved={() => {
+            setMoveUserRow(null)
+            fetchUsers()
+          }}
+        />
       ) : null}
 
       <BulkDeleteModal
