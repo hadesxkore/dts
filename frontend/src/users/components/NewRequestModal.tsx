@@ -1,3 +1,6 @@
+import { formatPreparedByLabel } from "../../lib/preparedBy"
+import bataanObrLogoSrc from "../../assets/templates/bataan-obr-logo.jpg?inline"
+import oneBataanJpgSrc from "../../assets/templates/1bataan.jpg?inline"
 import { obrNoPrefix } from "../../lib/fund"
 import {
   ChevronLeft,
@@ -284,28 +287,6 @@ export default function NewRequestModal({
     }
   }, [isOpen])
 
-  // Format: "First Name - Office" (e.g. "Peter Carlos - PGO")
-  const formatPreparedByLabel = (name: string, office: string) => {
-    if (!name || name === "System Administrator") return name
-    // Handle "LASTNAME, FIRSTNAME MIDDLE" format
-    const commaIdx = name.indexOf(",")
-    let firstName = ""
-    if (commaIdx !== -1) {
-      // Take first word(s) after the comma
-      const afterComma = name.slice(commaIdx + 1).trim()
-      // Take first two words as first name (e.g. "PETER CARLOS")
-      const parts = afterComma.split(/\s+/).filter(Boolean)
-      firstName = parts.slice(0, 2).join(" ")
-    } else {
-      // "FIRSTNAME MIDDLE LASTNAME" — take first two words
-      const parts = name.split(/\s+/).filter(Boolean)
-      firstName = parts.slice(0, 2).join(" ")
-    }
-    // Title-case
-    firstName = firstName.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
-    const officeLabel = String(office || "").trim()
-    return officeLabel ? `${firstName} - ${officeLabel}` : firstName
-  }
   const [deptHeadName, setDeptHeadName] = useState("")
   const [deptHeadDesignation, setDeptHeadDesignation] = useState("")
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -2096,7 +2077,7 @@ export default function NewRequestModal({
                   >
                     <div className="grid grid-cols-[80px_1fr_80px] items-center">
                       <div className="flex justify-center">
-                        <img src="/images/bataan OBR LOGO.jpg" alt="Bataan" className="h-14 w-14 object-contain" />
+                        <img src={bataanObrLogoSrc} alt="Bataan" className="h-14 w-14 object-contain" />
                       </div>
                       <div className="text-center font-sans flex flex-col items-center gap-1">
                         <div className="text-[16px] font-semibold leading-tight">Republic of the Philippines</div>
@@ -2104,7 +2085,7 @@ export default function NewRequestModal({
                         <div className="text-[15px] font-semibold leading-tight">Balanga City, Bataan</div>
                       </div>
                       <div className="flex justify-center">
-                        <img src="/images/1Bataan.jpg" alt="1Bataan" className="h-14 w-14 object-contain" />
+                        <img src={oneBataanJpgSrc} alt="1Bataan" className="h-14 w-14 object-contain" />
                       </div>
                     </div>
 
