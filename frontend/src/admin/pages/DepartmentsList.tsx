@@ -767,6 +767,7 @@ export default function DepartmentsList() {
         count={selection.count}
         noun="department"
         previewNames={departments.filter((d) => selection.isSelected(d.id)).map((d) => d.name)}
+        warning="All user accounts in these departments will be deleted too. This action cannot be undone."
         busy={bulkDeleting}
         onCancel={() => setBulkDeleteOpen(false)}
         onConfirm={confirmBulkDelete}
@@ -789,7 +790,7 @@ export default function DepartmentsList() {
               <div className="text-sm font-semibold text-foreground">Delete Department</div>
             </div>
             <div className="px-4 py-4 text-sm text-foreground/80">
-              Are you sure you want to delete department <span className="font-semibold">"{deleteConfirm.name}"</span>? This action cannot be undone.
+              Are you sure you want to delete department <span className="font-semibold">"{deleteConfirm.name}"</span>? All user accounts in this department will be deleted too. This action cannot be undone.
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
               <button

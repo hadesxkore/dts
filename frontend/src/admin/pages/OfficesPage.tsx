@@ -1601,7 +1601,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
             count={selection.count}
             noun="office"
             previewNames={rows.filter((r) => selection.isSelected(r.id)).map((r) => r.name)}
-            warning="This action cannot be undone. Consider archiving offices instead."
+            warning="All end user and procurement user accounts in these offices will be deleted too. This action cannot be undone. Consider archiving offices instead."
             busy={bulkDeleting}
             onCancel={() => setBulkDeleteOpen(false)}
             onConfirm={confirmBulkDelete}
@@ -1632,7 +1632,8 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
                   <span className="font-semibold text-foreground">"{officeToDelete?.name}"</span> (ID {officeToDelete?.id})?
                 </p>
                 <div className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                  This action cannot be undone. Consider archiving the office instead.
+                  All end user and procurement user accounts in this office will be deleted too. This action cannot
+                  be undone. Consider archiving the office instead.
                 </div>
               </div>
             </Modal>

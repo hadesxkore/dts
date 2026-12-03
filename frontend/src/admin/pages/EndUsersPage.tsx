@@ -6,6 +6,7 @@ import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
+import { officeFolders, sameOffice } from "../../utils/officeFolders"
 import { acronymsFrom } from "../../utils/officeAcronym"
 import { MoveUserModal } from "../../components/admin/MoveUserModal"
 
@@ -114,18 +115,11 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
 
   const [newUserError, setNewUserError] = useState<string | null>(null)
 
-  const officeCounts = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const r of rows) {
-      const key = String(r.office || "").trim()
-      if (key) counts[key] = (counts[key] ?? 0) + 1
-    }
-    return counts
-  }, [rows])
+  const folders = useMemo(() => officeFolders(officeOptions, rows.map((r) => r.office)), [officeOptions, rows])
 
   const officeFiltered = useMemo(() => {
     if (!office) return []
-    return rows.filter((r) => String(r.office || "").trim() === office)
+    return rows.filter((r) => sameOffice(r.office, office))
   }, [office, rows])
 
   const filtered = useMemo(() => {
@@ -442,9 +436,9 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
 
       {!office ? (
         <OfficeFolderGrid
-          offices={officeOptions}
+          offices={folders.folders}
           acronyms={officeAcronyms}
-          counts={officeCounts}
+          counts={folders.counts}
           countsLoading={loading && rows.length === 0}
           title="Offices"
           subtitle="Open an office folder to manage its end users"

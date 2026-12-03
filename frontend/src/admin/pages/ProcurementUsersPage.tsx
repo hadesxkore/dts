@@ -6,6 +6,7 @@ import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
 import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/OfficeFolders"
+import { officeFolders } from "../../utils/officeFolders"
 import { acronymsFrom } from "../../utils/officeAcronym"
 import { MoveUserModal } from "../../components/admin/MoveUserModal"
 
@@ -352,8 +353,9 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
   }, [office])
 
   // Per-office user counts shown on the folder cards.
-  const [officeCounts, setOfficeCounts] = useState<Record<string, number>>({})
+  const [userOffices, setUserOffices] = useState<string[]>([])
   const [countsLoading, setCountsLoading] = useState(false)
+  const folders = useMemo(() => officeFolders(officeOptions, userOffices), [officeOptions, userOffices])
 
   async function fetchOfficeCounts() {
     try {
@@ -364,12 +366,7 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
       })
       if (!response.ok) return
       const data = (await response.json().catch(() => null)) as { users?: { office?: string }[] } | null
-      const counts: Record<string, number> = {}
-      for (const u of data?.users ?? []) {
-        const key = String(u.office || "").trim()
-        if (key) counts[key] = (counts[key] ?? 0) + 1
-      }
-      setOfficeCounts(counts)
+      setUserOffices((data?.users ?? []).map((u) => String(u.office || "")))
     } catch {
       // counts are optional; folders still render without them
     } finally {
@@ -514,9 +511,9 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
 
       {!office ? (
         <OfficeFolderGrid
-          offices={officeOptions}
+          offices={folders.folders}
           acronyms={officeAcronyms}
-          counts={officeCounts}
+          counts={folders.counts}
           countsLoading={countsLoading}
           title="Offices"
           subtitle="Open an office folder to manage its procurement users"

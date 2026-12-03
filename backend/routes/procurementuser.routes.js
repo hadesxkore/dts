@@ -3,6 +3,7 @@ const ProcurementUser = require('../models/ProcurementUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const { moveUser } = require("../utils/moveUser");
+const { officeNameQuery } = require("../utils/officeName");
 
 const router = express.Router();
 
@@ -13,7 +14,8 @@ router.get('/', authenticateToken, async (req, res) => {
     const query = {};
 
     if (typeof office === 'string' && office.trim()) {
-      query.office = office.trim();
+      // Same matching as the folder counts (letter case and stray spaces ignored).
+      query.office = officeNameQuery(office);
     }
 
     const users = await ProcurementUser.find(query).sort({ createdAt: -1 });

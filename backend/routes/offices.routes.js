@@ -3,6 +3,7 @@ const Office = require('../models/Office');
 const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
+const { escapeRegex, renameUsersOffice } = require('../utils/officeName');
 
 const router = express.Router();
 
@@ -152,11 +153,23 @@ router.patch('/:officeId', authenticateToken, requireAdmin, async (req, res) => 
         .filter((t) => Number.isFinite(t.taskId) && t.task);
     }
 
+    if (typeof update.name === 'string') {
+      if (!update.name) return res.status(400).json({ message: 'Office name is required.' });
+      const duplicate = await Office.findOne({
+        officeId: { $ne: officeId },
+        name: { $regex: `^${escapeRegex(update.name)}$`, $options: 'i' },
+      }).select('_id');
+      if (duplicate) return res.status(409).json({ message: 'Office name already exists.' });
+    }
+
     const office = await Office.findOneAndUpdate({ officeId }, update, { new: true });
     if (!office) return res.status(404).json({ message: 'Office not found' });
 
+    // Users store their office by name: keep them attached after a rename.
+    await renameUsersOffice(existing.name, office.name);
+
     if (typeof email === 'string') {
-      const officeNameRaw = String(existing.name || '').trim();
+      const officeNameRaw = String(office.name || '').trim();
       const escaped = officeNameRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const officeQuery = officeNameRaw ? { $regex: `^${escaped}$`, $options: 'i' } : null;
       if (officeQuery) {
