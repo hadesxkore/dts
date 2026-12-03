@@ -6,9 +6,11 @@ import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrT
 import ObrTemplatePdf from "../../components/ObrTemplatePdf"
 import { pdf } from "@react-pdf/renderer"
 import PrTemplatePreview from "../../components/PrTemplatePreview"
+import { splitPrPages } from "../../components/prPages"
 import DvTemplatePreview, { type DvTemplateModel } from "../../components/DvTemplatePreview"
 import PoTemplatePreview, { type PoTemplateModel, type PoItem } from "../../components/PoTemplatePreview"
 import html2canvas from "html2canvas"
+import { inlineCaptureColors } from "../../lib/captureColors"
 import { jsPDF } from "jspdf"
 import { useDocumentSocket } from "../../hooks/useSocket"
 import PreValidationTab from "../components/tabs/PreValidationTab"
@@ -293,7 +295,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           useCORS: true,
           width: 816,
           height: 1056,
-          onclone: (clonedDoc) => {
+          onclone: (clonedDoc, clonedEl) => {
+            inlineCaptureColors(clonedDoc, clonedEl)
             clonedDoc.querySelectorAll('style').forEach((s) => {
               if (s.textContent) {
                 s.textContent = s.textContent
@@ -376,7 +379,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         scrollY: 0,
         x: 0,
         y: 0,
-        onclone: (clonedDoc) => {
+        onclone: (clonedDoc, clonedEl) => {
+          inlineCaptureColors(clonedDoc, clonedEl)
           clonedDoc.querySelectorAll('style').forEach((s) => {
             if (s.textContent) {
               s.textContent = s.textContent
@@ -469,7 +473,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           scrollY: 0,
           x: 0,
           y: 0,
-          onclone: (clonedDoc) => {
+          onclone: (clonedDoc, clonedEl) => {
+            inlineCaptureColors(clonedDoc, clonedEl)
             clonedDoc.querySelectorAll('style').forEach((s) => {
               if (s.textContent) {
                 s.textContent = s.textContent
@@ -551,7 +556,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         scrollY: 0,
         x: 0,
         y: 0,
-        onclone: (clonedDoc) => {
+        onclone: (clonedDoc, clonedEl) => {
+          inlineCaptureColors(clonedDoc, clonedEl)
           clonedDoc.querySelectorAll('style').forEach((s) => {
             if (s.textContent) {
               s.textContent = s.textContent
@@ -644,24 +650,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     return `${days} day(s)`
   }
 
-  const computePrPageCount = (prItems: any[]) => {
-    if (!prItems || prItems.length === 0) return 1
-    const firstPageCapacity = 30
-    const nextPageCapacity = 30
-    const PR_PAGE_BREAK_MARKER = "__PR_PAGE_BREAK__"
-    const hasMarkers = prItems.some((it) => String(it?.description || "").trim() === PR_PAGE_BREAK_MARKER)
-    if (hasMarkers) {
-      let pageCount = 1
-      for (const it of prItems) {
-        if (String(it?.description || "").trim() === PR_PAGE_BREAK_MARKER) {
-          pageCount++
-        }
-      }
-      return pageCount
-    }
-    if (prItems.length <= firstPageCapacity) return 1
-    return 1 + Math.ceil((prItems.length - firstPageCapacity) / nextPageCapacity)
-  }
+  const computePrPageCount = (prItems: any[]) => splitPrPages(prItems).length
 
   const splitActionAndRemarks = (labelRaw: string, byOfficeProp?: string) => {
     const label = String(labelRaw || '').trim()
@@ -2241,12 +2230,13 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     Prev
                   </button>
                   <span className="text-xs font-medium px-2">
-                    Page {prActivePage + 1}
+                    Page {prActivePage + 1} of {computePrPageCount(preview.doc.prItems || [])}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setPrActivePage((p) => p + 1)}
-                    className="px-2 py-1 text-xs bg-card border border-border rounded hover:bg-muted/50"
+                    onClick={() => setPrActivePage((p) => Math.min(p + 1, computePrPageCount(preview.doc.prItems || []) - 1))}
+                    disabled={prActivePage >= computePrPageCount(preview.doc.prItems || []) - 1}
+                    className="px-2 py-1 text-xs bg-card border border-border rounded hover:bg-muted/50 disabled:opacity-50"
                   >
                     Next
                   </button>
@@ -2400,7 +2390,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         trackingNo: preview.doc.trackingNo,
                         fund: preview.doc.fund || "",
                         dvNo: String((preview.doc as any)?.dvNo || "").trim(),
-                        date: (preview.doc as any)?.date || "",
+                        date: (preview.doc as any)?.date || (preview.doc as any)?.createdAt || "",
                         obrNo: String(preview.doc.obrNo || "").trim(),
                         responsibilityCenter: preview.doc.responsibilityCenter || "",
                         particulars: preview.doc.purpose || "",
@@ -2447,7 +2437,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                           trackingNo: preview.doc.trackingNo,
                           fund: preview.doc.fund || "",
                           dvNo: String((preview.doc as any)?.dvNo || "").trim(),
-                          date: (preview.doc as any)?.date || "",
+                          date: (preview.doc as any)?.date || (preview.doc as any)?.createdAt || "",
                           obrNo: String(preview.doc.obrNo || "").trim(),
                           responsibilityCenter: preview.doc.responsibilityCenter || "",
                           particulars: preview.doc.purpose || "",

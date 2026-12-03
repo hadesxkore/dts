@@ -1,8 +1,11 @@
+import { obrNoPrefix } from "../../lib/fund"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Download, History } from "lucide-react"
 import html2canvas from "html2canvas"
+import { inlineCaptureColors } from "../../lib/captureColors"
 import { jsPDF } from "jspdf"
 import PrTemplatePreview from "../../components/PrTemplatePreview"
+import { splitPrPages } from "../../components/prPages"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
 import DvTemplatePreview, { type DvTemplateModel } from "../../components/DvTemplatePreview"
 import PoTemplatePreview, { type PoTemplateModel, type PoItem } from "../../components/PoTemplatePreview"
@@ -204,6 +207,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
   // Preview modal state
   const [preview, setPreview] = useState<{ type: "PR" | "OBR" | "DV" | "PO"; row: ReviewRow } | null>(null)
   const [prActivePage, setPrActivePage] = useState(0)
+  const prPageCount = preview?.type === "PR" ? splitPrPages((preview.row.doc as { prItems?: Array<{ description?: string }> }).prItems).length : 1
   const [prPdfBusy, setPrPdfBusy] = useState(false)
   const [obrPdfBusy, setObrPdfBusy] = useState(false)
   const [dvPdfBusy, setDvPdfBusy] = useState(false)
@@ -242,7 +246,8 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
           scrollY: 0,
           x: 0,
           y: 0,
-          onclone: (clonedDoc) => {
+          onclone: (clonedDoc, clonedEl) => {
+            inlineCaptureColors(clonedDoc, clonedEl)
             clonedDoc.querySelectorAll('style').forEach((s) => {
               if (s.textContent) {
                 s.textContent = s.textContent
@@ -302,7 +307,8 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
         scrollY: 0,
         x: 0,
         y: 0,
-        onclone: (clonedDoc) => {
+        onclone: (clonedDoc, clonedEl) => {
+          inlineCaptureColors(clonedDoc, clonedEl)
           clonedDoc.querySelectorAll('style').forEach((s) => {
             if (s.textContent) {
               s.textContent = s.textContent
@@ -360,7 +366,8 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
         scrollY: 0,
         x: 0,
         y: 0,
-        onclone: (clonedDoc) => {
+        onclone: (clonedDoc, clonedEl) => {
+          inlineCaptureColors(clonedDoc, clonedEl)
           clonedDoc.querySelectorAll('style').forEach((s) => {
             if (s.textContent) {
               s.textContent = s.textContent
@@ -424,7 +431,8 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
           scrollY: 0,
           x: 0,
           y: 0,
-          onclone: (clonedDoc) => {
+          onclone: (clonedDoc, clonedEl) => {
+            inlineCaptureColors(clonedDoc, clonedEl)
             clonedDoc.querySelectorAll('style').forEach((s) => {
               if (s.textContent) {
                 s.textContent = s.textContent
@@ -946,6 +954,27 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                 </div>
               </div>
               <div className="flex items-center gap-2 no-print">
+                {preview.type === "PR" && prPageCount > 1 && (
+                  <div className="mr-2 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setPrActivePage((p) => Math.max(0, p - 1))}
+                      disabled={prActivePage === 0}
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50 disabled:opacity-50"
+                    >
+                      Prev
+                    </button>
+                    <span className="px-2 text-xs font-medium">Page {prActivePage + 1} of {prPageCount}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPrActivePage((p) => Math.min(p + 1, prPageCount - 1))}
+                      disabled={prActivePage >= prPageCount - 1}
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50 disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
                 {preview.type === "PR" && (
                   <button
                     type="button"
@@ -1079,7 +1108,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                         address: "N/A",
                         trackingNo: preview.row.doc.trackingNo,
                         fund: preview.row.doc.fund || "",
-                        obrNo: String(preview.row.doc.obrNo || "").trim() || (preview.row.doc.fund === "SEF" ? "200-26-" : "100-26-"),
+                        obrNo: String(preview.row.doc.obrNo || "").trim() || obrNoPrefix(preview.row.doc.fund, preview.row.doc.createdAt),
                         responsibilityCenter: String((preview.row.doc as any)?.responsibilityCenter || "").trim(),
                         particulars: preview.row.doc.purpose || "",
                         notes: (preview.row.doc as any)?.notes || "",
@@ -1111,7 +1140,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                           address: "N/A",
                           trackingNo: preview.row.doc.trackingNo,
                           fund: preview.row.doc.fund || "",
-                          obrNo: String(preview.row.doc.obrNo || "").trim() || (preview.row.doc.fund === "SEF" ? "200-26-" : "100-26-"),
+                          obrNo: String(preview.row.doc.obrNo || "").trim() || obrNoPrefix(preview.row.doc.fund, preview.row.doc.createdAt),
                           responsibilityCenter: String((preview.row.doc as any)?.responsibilityCenter || "").trim(),
                           particulars: preview.row.doc.purpose || "",
                           notes: (preview.row.doc as any)?.notes || "",

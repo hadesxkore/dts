@@ -1,13 +1,16 @@
+import { obrNoPrefix } from "../../lib/fund"
 import { CircleCheck, Download, History, Pencil, Plus, Route, TriangleAlert, Undo2 } from "lucide-react"
 import HistoryButton from "../../components/HistoryButton"
 import html2canvas from "html2canvas"
+import { inlineCaptureColors } from "../../lib/captureColors"
 import TrackingQrCode from "../../components/TrackingQrCode"
 import { jsPDF } from "jspdf"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
 import ObrTemplatePdf from "../../components/ObrTemplatePdf"
 import { pdf } from "@react-pdf/renderer"
-import PrTemplatePreview from "../../components/PrTemplatePreview"
+import PrTemplatePreview, { type PrTemplateModel } from "../../components/PrTemplatePreview"
+import { splitPrPages } from "../../components/prPages"
 import DvTemplatePreview, { type DvTemplateModel } from "../../components/DvTemplatePreview"
 import PoTemplatePreview, { type PoTemplateModel, type PoItem } from "../../components/PoTemplatePreview"
 import EditPoModal from "../../components/EditPoModal"
@@ -1718,24 +1721,7 @@ export default function ApprovalsPage({
   const obrCaptureRef = useRef<HTMLDivElement | null>(null)
   const obrVisibleRef = useRef<HTMLDivElement | null>(null)
 
-  const computePrPageCount = (prItems: any[]) => {
-    if (!prItems || prItems.length === 0) return 1
-    const firstPageCapacity = 30
-    const nextPageCapacity = 30
-    const PR_PAGE_BREAK_MARKER = "__PR_PAGE_BREAK__"
-    const hasMarkers = prItems.some((it) => String(it?.description || "").trim() === PR_PAGE_BREAK_MARKER)
-    if (hasMarkers) {
-      let pageCount = 1
-      for (const it of prItems) {
-        if (String(it?.description || "").trim() === PR_PAGE_BREAK_MARKER) {
-          pageCount++
-        }
-      }
-      return pageCount
-    }
-    if (prItems.length <= firstPageCapacity) return 1
-    return 1 + Math.ceil((prItems.length - firstPageCapacity) / nextPageCapacity)
-  }
+  const computePrPageCount = (prItems: any[]) => splitPrPages(prItems).length
 
   const capturePrPreviewToPdf = async (_row: ApprovalRow) => {
     const root = prCaptureRef.current
@@ -1772,7 +1758,8 @@ export default function ApprovalsPage({
           scrollY: 0,
           x: 0,
           y: 0,
-          onclone: (clonedDoc) => {
+          onclone: (clonedDoc, clonedEl) => {
+            inlineCaptureColors(clonedDoc, clonedEl)
             clonedDoc.querySelectorAll('style').forEach((s) => {
               if (s.textContent) {
                 s.textContent = s.textContent
@@ -1858,7 +1845,8 @@ export default function ApprovalsPage({
         scrollY: 0,
         x: 0,
         y: 0,
-        onclone: (clonedDoc) => {
+        onclone: (clonedDoc, clonedEl) => {
+          inlineCaptureColors(clonedDoc, clonedEl)
           clonedDoc.querySelectorAll('style').forEach((s) => {
             if (s.textContent) {
               s.textContent = s.textContent
@@ -1941,7 +1929,8 @@ export default function ApprovalsPage({
         scrollY: 0,
         x: 0,
         y: 0,
-        onclone: (clonedDoc) => {
+        onclone: (clonedDoc, clonedEl) => {
+          inlineCaptureColors(clonedDoc, clonedEl)
           clonedDoc.querySelectorAll('style').forEach((s) => {
             if (s.textContent) {
               s.textContent = s.textContent
@@ -2041,7 +2030,8 @@ export default function ApprovalsPage({
           scrollY: 0,
           x: 0,
           y: 0,
-          onclone: (clonedDoc) => {
+          onclone: (clonedDoc, clonedEl) => {
+            inlineCaptureColors(clonedDoc, clonedEl)
             clonedDoc.querySelectorAll('style').forEach((s) => {
               if (s.textContent) {
                 s.textContent = s.textContent
@@ -2290,6 +2280,35 @@ export default function ApprovalsPage({
       totalCost: String(it?.totalCost || ""),
     }))
   }, [preview])
+
+  // One model for both the on-screen PR preview and the hidden copy the PDF is
+  // captured from, so what prints is exactly what is shown.
+  const previewPrModel = useMemo<PrTemplateModel>(() => {
+    const doc: any = preview?.row?.doc || {}
+    const officeHead = officeHeads[String(doc.office || '').toUpperCase()]
+    return {
+      trackingNo: doc.trackingNo,
+      items: previewPrItems,
+      fund: doc.fund || '',
+      department: doc.department || '',
+      section: doc.section || '',
+      prNo: String(doc.prNo || '').trim(),
+      date: String(doc.prDate || '').trim(),
+      fpp: doc.fpp || '',
+      purpose: doc.purpose || '',
+      requestedByName: String(doc.requestedByName || '').trim() || officeHead?.head || 'DEPARTMENT HEAD',
+      requestedByDesignation:
+        String(doc.requestedByDesignation || '').trim() || officeHead?.designation || 'Department Head',
+      cashAvailabilityName: String(doc.cashAvailabilityName || '').trim() || 'ALICIA R. MAGPANTAY',
+      cashAvailabilityDesignation: String(doc.cashAvailabilityDesignation || '').trim() || 'Provincial Treasurer',
+      approvedByName: String(doc.approvedByName || '').trim() || 'JOSE ENRIQUE S. GARCIA III',
+      approvedByDesignation: String(doc.approvedByDesignation || '').trim() || 'Provincial Governor',
+      status: doc.status,
+      logs: doc.logs,
+      hasPr: doc.prEnabled,
+      hasObr: doc.obrEnabled,
+    }
+  }, [preview, previewPrItems, officeHeads])
 
   const shouldShowHeader = Boolean(String(title || "").trim())
 
@@ -2981,11 +3000,12 @@ export default function ApprovalsPage({
                     >
                       Prev
                     </button>
-                    <span className="px-2 text-xs font-medium">Page {prActivePage + 1}</span>
+                    <span className="px-2 text-xs font-medium">Page {prActivePage + 1} of {computePrPageCount(preview.row.doc.prItems || [])}</span>
                     <button
                       type="button"
-                      onClick={() => setPrActivePage((p) => p + 1)}
-                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50"
+                      onClick={() => setPrActivePage((p) => Math.min(p + 1, computePrPageCount(preview.row.doc.prItems || []) - 1))}
+                      disabled={prActivePage >= computePrPageCount(preview.row.doc.prItems || []) - 1}
+                      className="rounded border border-border bg-card px-2 py-1 text-xs hover:bg-muted/50 disabled:opacity-50"
                     >
                       Next
                     </button>
@@ -3072,33 +3092,7 @@ export default function ApprovalsPage({
                   <div className="print-area">
                     <PrTemplatePreview
                       forceShowAllPages
-                      model={{
-                        trackingNo: preview.row.doc.trackingNo,
-                        items: previewPrItems,
-                        fund: preview.row.doc.fund || '',
-                        department: preview.row.doc.department || '',
-                        section: preview.row.doc.section || '',
-                        prNo: String((preview.row.doc as any)?.prNo || '').trim(),
-                        date: String((preview.row.doc as any)?.prDate || '').trim(),
-                        fpp: preview.row.doc.fpp || '',
-                        purpose: preview.row.doc.purpose || '',
-                        requestedByName:
-                          officeHeads[preview.row.doc.office?.toUpperCase() || '']?.head ||
-                          preview.row.doc.requestedByName ||
-                          'DEPARTMENT HEAD',
-                        requestedByDesignation:
-                          officeHeads[preview.row.doc.office?.toUpperCase() || '']?.designation ||
-                          preview.row.doc.requestedByDesignation ||
-                          'Department Head',
-                        cashAvailabilityName: String((preview.row.doc as any)?.cashAvailabilityName || '').trim() || 'ALICIA R. MAGPANTAY',
-                        cashAvailabilityDesignation: String((preview.row.doc as any)?.cashAvailabilityDesignation || '').trim() || 'Provincial Treasurer',
-                        approvedByName: String((preview.row.doc as any)?.approvedByName || '').trim() || 'JOSE ENRIQUE S. GARCIA III',
-                        approvedByDesignation: String((preview.row.doc as any)?.approvedByDesignation || '').trim() || 'Provincial Governor',
-                        status: preview.row.doc.status,
-                        logs: preview.row.doc.logs,
-                        hasPr: preview.row.doc.prEnabled,
-                        hasObr: preview.row.doc.obrEnabled,
-                      }}
+                      model={previewPrModel}
                     />
                   </div>
                 </div>
@@ -3117,7 +3111,7 @@ export default function ApprovalsPage({
                           fund: preview.row.doc.fund || '',
                           obrNo:
                             String((preview.row.doc as any)?.obrNo || '').trim() ||
-                            (preview.row.doc.fund === 'SEF' ? '200-26-' : '100-26-'),
+                            obrNoPrefix(preview.row.doc.fund, preview.row.doc.createdAt),
                           responsibilityCenter: String((preview.row.doc as any)?.responsibilityCenter || '').trim(),
                           particulars:
                             String((preview.row.doc as any)?.obrParticulars || '').trim() ||
@@ -3179,7 +3173,7 @@ export default function ApprovalsPage({
                             fund: preview.row.doc.fund || '',
                             obrNo:
                               String((preview.row.doc as any)?.obrNo || '').trim() ||
-                              (preview.row.doc.fund === 'SEF' ? '200-26-' : '100-26-'),
+                              obrNoPrefix(preview.row.doc.fund, preview.row.doc.createdAt),
                             responsibilityCenter: String((preview.row.doc as any)?.responsibilityCenter || '').trim(),
                             particulars:
                               String((preview.row.doc as any)?.obrParticulars || '').trim() ||
@@ -3277,27 +3271,7 @@ export default function ApprovalsPage({
                 <div className="print-area mx-auto w-[816px]">
                   <PrTemplatePreview
                     activePage={prActivePage}
-                    model={{
-                      trackingNo: preview.row.doc.trackingNo,
-                      items: previewPrItems,
-                      fund: preview.row.doc.fund || '',
-                      department: preview.row.doc.department || '',
-                      section: preview.row.doc.section || '',
-                      prNo: String((preview.row.doc as any)?.prNo || '').trim(),
-                      date: String((preview.row.doc as any)?.prDate || '').trim(),
-                      fpp: preview.row.doc.fpp || '',
-                      purpose: preview.row.doc.purpose || '',
-                      requestedByName: preview.row.doc.requestedByName || 'DEPARTMENT HEAD',
-                      requestedByDesignation: preview.row.doc.requestedByDesignation || 'Department Head',
-                      cashAvailabilityName: String((preview.row.doc as any)?.cashAvailabilityName || '').trim() || 'ALICIA R. MAGPANTAY',
-                      cashAvailabilityDesignation: String((preview.row.doc as any)?.cashAvailabilityDesignation || '').trim() || 'Provincial Treasurer',
-                      approvedByName: String((preview.row.doc as any)?.approvedByName || '').trim() || 'JOSE ENRIQUE S. GARCIA III',
-                      approvedByDesignation: String((preview.row.doc as any)?.approvedByDesignation || '').trim() || 'Provincial Governor',
-                      status: preview.row.doc.status,
-                      logs: preview.row.doc.logs,
-                      hasPr: preview.row.doc.prEnabled,
-                      hasObr: preview.row.doc.obrEnabled,
-                    }}
+                    model={previewPrModel}
                   />
                 </div>
               )}

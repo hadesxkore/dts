@@ -1,3 +1,4 @@
+import { obrNoPrefix } from "../../lib/fund"
 import { X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 
@@ -1660,7 +1661,7 @@ export default function UpdateRequestModal({
                         <div className="grid grid-cols-[1fr_200px] h-8 border-b-2 border-black">
                           <div className="flex items-center justify-center font-semibold">OBLIGATION REQUEST</div>
                           <div className="flex items-center px-2 text-xs border-l-2 border-black">
-                            NO. {formData.fund === "SEF" ? "200-26-" : "100-26-"}
+                            NO. {obrNoPrefix(formData.fund)}
                           </div>
                         </div>
 

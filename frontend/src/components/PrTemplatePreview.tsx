@@ -1,4 +1,5 @@
 import TrackingQrCode from "./TrackingQrCode"
+import { isPrPageBreak, PR_ROWS_PER_PAGE, splitPrPages } from "./prPages"
 
 import type { PrTemplateModel } from "../admin/pages/SettingsPage"
 
@@ -68,8 +69,9 @@ export function PrTemplatePreview({
   activePage?: number
   forceShowAllPages?: boolean
 }) {
-  const items = Array.isArray(model.items) ? model.items : []
-  const PR_PAGE_BREAK_MARKER = "__PR_PAGE_BREAK__"
+  const items = (Array.isArray(model.items) ? model.items : []).filter(
+    (it) => !isPrPageBreak(it)
+  )
 
   const safeNumber = (raw: any) => {
     const s = String(raw || "").trim()
@@ -90,32 +92,7 @@ export function PrTemplatePreview({
     return sum + safeNumber(it.quantity) * safeNumber(it.unitCost)
   }, 0)
 
-  const firstPageCapacity = 25
-  const nextPageCapacity = 25
-
-  const pages: typeof items[] = (() => {
-    const hasMarkers = items.some((it) => String(it?.description || "").trim() === PR_PAGE_BREAK_MARKER)
-    if (hasMarkers) {
-      const acc: typeof items[] = [[]]
-      for (const it of items) {
-        const isMarker = String(it?.description || "").trim() === PR_PAGE_BREAK_MARKER
-        if (isMarker) {
-          acc.push([])
-        } else {
-          acc[acc.length - 1].push(it)
-        }
-      }
-      return acc.length ? acc : [items.filter((it) => String(it?.description || "").trim() !== PR_PAGE_BREAK_MARKER)]
-    }
-
-    if (items.length <= firstPageCapacity) return [items]
-    const first = items.slice(0, firstPageCapacity)
-    const rest = items.slice(firstPageCapacity)
-    const nextPages = Array.from({ length: Math.ceil(rest.length / nextPageCapacity) }).map((_, idx) =>
-      rest.slice(idx * nextPageCapacity, idx * nextPageCapacity + nextPageCapacity)
-    )
-    return [first, ...nextPages]
-  })()
+  const pages = splitPrPages(model.items)
 
   const pageCount = pages.length
 
@@ -139,10 +116,11 @@ export function PrTemplatePreview({
             .slice(0, pageIndex)
             .reduce((sum, pg) => sum + pg.filter((it) => Boolean(String(it?.unit || "").trim())).length, 0)
 
-          const itemRowCount = 25
+          const itemRowCount = PR_ROWS_PER_PAGE
           const totalRowIndex = itemRowCount
 
-          const isVisible = forceShowAllPages || pageIndex === activePage
+          const shownPage = Math.min(Math.max(0, activePage), pageCount - 1)
+          const isVisible = forceShowAllPages || pageIndex === shownPage
 
           return (
             <div
@@ -303,26 +281,26 @@ export function PrTemplatePreview({
                           return (
                             <tr
                               key={rowIndex}
-                              className="border-b border-black last:border-b-0 min-h-[22px]"
+                              className="border-b border-black last:border-b-0 leading-snug"
                             >
-                              <td className="border-r border-black px-1 pt-0.5 pb-1 text-center font-mono align-top text-[10.5px]">
+                              <td className="border-r border-black px-1 py-0.5 text-center font-mono align-top text-[10.5px]">
                                 {displayItemNo || "\u00A0"}
                               </td>
-                              <td className="border-r border-black px-1 pt-0.5 pb-1 text-center align-top text-[10.5px]">
+                              <td className="border-r border-black px-1 py-0.5 text-center align-top text-[10.5px]">
                                 {isCarryRow ? "" : (row?.unit || "\u00A0")}
                               </td>
                               <td
-                                className={`border-r border-black px-2 pt-0.5 pb-1 ${isCarryRow ? "text-center font-bold text-[11px]" : "text-left text-[10.5px] font-normal"} align-top break-words [overflow-wrap:anywhere] break-all leading-normal`}
+                                className={`border-r border-black px-2 py-0.5 ${isCarryRow ? "text-center font-bold text-[11px]" : "text-left text-[10.5px] font-normal"} align-top break-words [overflow-wrap:anywhere]`}
                               >
                                 {isCarryRow ? "BALANCED FORWARDED" : (row?.description || "\u00A0")}
                               </td>
-                              <td className="border-r border-black px-1 pt-0.5 pb-1 text-center tabular-nums align-top text-[10.5px]">
+                              <td className="border-r border-black px-1 py-0.5 text-center tabular-nums align-top text-[10.5px]">
                                 {isCarryRow ? "" : (row?.quantity || "\u00A0")}
                               </td>
-                              <td className="border-r border-black px-1.5 pt-0.5 pb-1 text-right tabular-nums align-top text-[10.5px]">
+                              <td className="border-r border-black px-1.5 py-0.5 text-right tabular-nums align-top text-[10.5px]">
                                 {displayUnitCost || "\u00A0"}
                               </td>
-                              <td className="px-1.5 pt-0.5 pb-1 text-right tabular-nums align-top text-[10.5px]">
+                              <td className="px-1.5 py-0.5 text-right tabular-nums align-top text-[10.5px]">
                                 {displayTotalCost || "\u00A0"}
                               </td>
                             </tr>

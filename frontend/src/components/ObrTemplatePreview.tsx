@@ -1,4 +1,9 @@
+import { splitObrNo } from "../lib/fund"
 import TrackingQrCode from "./TrackingQrCode"
+// Logos are inlined into the bundle (data URLs) so they always show on the
+// template and in the PDF, even if a browser extension or cache blocks /images.
+import bataanSealSrc from "../assets/templates/bataan-seal.png?inline"
+import oneBataanLogoSrc from "../assets/templates/1bataan-logo.png?inline"
 
 export type ObrTemplateModel = {
   payee: string
@@ -122,14 +127,8 @@ export default function ObrTemplatePreview({ model, className }: ObrTemplatePrev
 
   const totalAmountText = computeTotalFromAmount(model.amount || '')
 
-  const obrPrefix = model.fund === "SEF" ? "200-26-" : "100-26-"
-  const obrRaw = String(model.obrNo || "").trim().replace(/^No\.?\s*/i, "")
-  let obrSuffix = obrRaw
-  if (obrSuffix.startsWith("100-26-")) {
-    obrSuffix = obrSuffix.slice("100-26-".length).trim()
-  } else if (obrSuffix.startsWith("200-26-")) {
-    obrSuffix = obrSuffix.slice("200-26-".length).trim()
-  }
+  // "No. 100-26-" / "No. 200-26-": fund code (200 = SEF) and the 2-digit year.
+  const { prefix: obrPrefix, suffix: obrSuffix } = splitObrNo(model.obrNo, model.fund, model.date)
 
   return (
     <div className={className}>
@@ -142,7 +141,7 @@ export default function ObrTemplatePreview({ model, className }: ObrTemplatePrev
             {/* Header: logos + title + barcode */}
             <div className="relative grid grid-cols-[80px_1fr_80px] items-center pt-2 shrink-0 pb-1">
               <div className="flex justify-center">
-                <img src="/images/bataan-seal.png" alt="Bataan" className="h-16 w-16 object-contain ml-2" />
+                <img src={bataanSealSrc} alt="Bataan" className="h-16 w-16 object-contain ml-2" />
               </div>
               <div className="text-center flex flex-col items-center gap-0.5">
                 <div className="text-[15px] font-normal leading-tight">Republic of the Philippines</div>
@@ -152,7 +151,7 @@ export default function ObrTemplatePreview({ model, className }: ObrTemplatePrev
                 </div>
               </div>
               <div className="flex justify-center">
-                <img src="/images/1bataan-logo.png" alt="1Bataan" className="h-16 w-16 object-contain mr-2" />
+                <img src={oneBataanLogoSrc} alt="1Bataan" className="h-16 w-16 object-contain mr-2" />
               </div>
 
               {shouldShowBarcode(model) ? (

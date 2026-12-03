@@ -1,3 +1,8 @@
+// Logos are inlined into the bundle (data URLs) so they always show on the
+// template and in the PDF, even if a browser extension or cache blocks /images.
+import bataanSealSrc from "../assets/templates/bataan-seal.png?inline"
+import oneBataanLogoSrc from "../assets/templates/1bataan-logo.png?inline"
+
 export type DvTemplateModel = {
   /** Top-right fields */
   fund?: string
@@ -131,7 +136,7 @@ export default function DvTemplatePreview({ model, className }: DvTemplatePrevie
                     <tr>
                       <td className="w-[60px] align-middle text-left p-1">
                         <img
-                          src="/images/bataan-seal.png"
+                          src={bataanSealSrc}
                           alt="Provincial Seal"
                           className="h-14 w-14 object-contain inline-block"
                         />
@@ -149,7 +154,7 @@ export default function DvTemplatePreview({ model, className }: DvTemplatePrevie
                       </td>
                       <td className="w-[60px] align-middle text-right p-1">
                         <img
-                          src="/images/1bataan-logo.png"
+                          src={oneBataanLogoSrc}
                           alt="1Bataan"
                           className="h-12 w-12 object-contain inline-block"
                         />

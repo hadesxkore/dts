@@ -242,6 +242,18 @@ input::-ms-clear {
   display: none;
 }
 
+/*
+ * html2canvas (PDF/print capture of the templates) finds each font's text
+ * baseline by putting a 1x1 GIF next to sample text in a hidden div on <body>.
+ * Tailwind's preflight makes every <img> display:block, which drops that GIF
+ * onto its own line, so the baseline is measured too low and ALL text in the
+ * printout lands several pixels below where the template shows it. Keep this
+ * one measuring image inline so the capture matches the screen.
+ */
+body > div > img[width="1"][height="1"][src^="data:image/gif"] {
+  display: inline !important;
+}
+
   @media print {
     .no-print {
       display: none !important;

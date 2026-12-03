@@ -1,3 +1,4 @@
+import { splitObrNo } from "../lib/fund"
 import type { ObrTemplateModel } from "./ObrTemplatePreview"
 import { Document, Page, StyleSheet, Text, View, Image } from "@react-pdf/renderer"
 
@@ -462,14 +463,7 @@ export default function ObrTemplatePdf({ model }: { model: ObrTemplateModel }) {
                     <View style={styles.mainBox}>
                         {/* Title & OBR No */}
                         {(() => {
-                            const obrPrefix = model.fund === "SEF" ? "200-26-" : "100-26-"
-                            const obrRaw = String(model.obrNo || "").trim().replace(/^No\.?\s*/i, "")
-                            let obrSuffix = obrRaw
-                            if (obrSuffix.startsWith("100-26-")) {
-                                obrSuffix = obrSuffix.slice("100-26-".length).trim()
-                            } else if (obrSuffix.startsWith("200-26-")) {
-                                obrSuffix = obrSuffix.slice("200-26-".length).trim()
-                            }
+                            const { prefix: obrPrefix, suffix: obrSuffix } = splitObrNo(model.obrNo, model.fund, model.date)
                             return (
                                 <View style={styles.titleRow}>
                                     <View style={styles.titleCell}>
