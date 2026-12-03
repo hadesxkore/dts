@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import { ArrowRightLeft, Trash2 } from "lucide-react"
+import { ArrowRightLeft, AtSign, Trash2, UserPen } from "lucide-react"
+import { Field, FormError, FormModal } from "../../components/admin/FormModal"
+import { FORM_BTN_OUTLINE, FORM_BTN_PRIMARY, FORM_INPUT } from "../../components/admin/formStyles"
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
@@ -15,6 +17,9 @@ type ProcurementUserRow = {
   id: string
   office: string
   fullName: string
+  firstName: string
+  middleName: string
+  lastName: string
   username: string
   dateCreated: string
   type: UserType
@@ -39,6 +44,20 @@ type NewUserFormModel = {
   lastName: string
   password: string
   confirmPassword: string
+}
+
+type EditUserModel = {
+  firstName: string
+  middleName: string
+  lastName: string
+  username: string
+  type: UserType
+  status: UserStatus
+}
+
+/** First initial + last name, e.g. "Juan Dela Cruz" -> "jdelacruz". */
+function suggestUsername(firstName: string, lastName: string) {
+  return `${firstName.trim().charAt(0)}${lastName.trim()}`.toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 
 const typeBadgeClass: Record<UserType, string> = {
@@ -66,6 +85,69 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
   const [resetPasswordUser, setResetPasswordUser] = useState<ProcurementUserRow | null>(null)
   const [deleteConfirmUser, setDeleteConfirmUser] = useState<ProcurementUserRow | null>(null)
   const [moveUserRow, setMoveUserRow] = useState<ProcurementUserRow | null>(null)
+  const [editUserRow, setEditUserRow] = useState<ProcurementUserRow | null>(null)
+  const [editUser, setEditUser] = useState<EditUserModel | null>(null)
+  const [editUserError, setEditUserError] = useState<string | null>(null)
+  const [editUserBusy, setEditUserBusy] = useState(false)
+
+  function openEditUser(r: ProcurementUserRow) {
+    setEditUserRow(r)
+    setEditUser({
+      firstName: r.firstName,
+      middleName: r.middleName,
+      lastName: r.lastName,
+      username: r.username,
+      type: r.type,
+      status: r.status,
+    })
+    setEditUserError(null)
+  }
+
+  function closeEditUser() {
+    setEditUserRow(null)
+    setEditUser(null)
+  }
+
+  async function submitEditUser(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editUserRow || !editUser || editUserBusy) return
+    const firstName = editUser.firstName.trim()
+    const lastName = editUser.lastName.trim()
+    const username = editUser.username.trim()
+    if (!firstName || !lastName || !username) {
+      setEditUserError("Please fill out all required fields.")
+      return
+    }
+    setEditUserBusy(true)
+    setEditUserError(null)
+    try {
+      const token = localStorage.getItem("token")
+      const response = await fetch(`${API_URL}/procurementusers/${editUserRow.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName,
+          middleName: editUser.middleName.trim(),
+          lastName,
+          username,
+          type: editUser.type,
+          status: editUser.status,
+        }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        setEditUserError(data?.message || "Failed to update user")
+        return
+      }
+      closeEditUser()
+      await fetchUsers(office)
+      toast.success("User updated successfully.")
+    } catch (err) {
+      setEditUserError(err instanceof Error ? err.message : "Failed to update user")
+    } finally {
+      setEditUserBusy(false)
+    }
+  }
 
   async function confirmDeleteUser() {
     if (!deleteConfirmUser) return
@@ -236,6 +318,9 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
         id: u._id,
         office: u.office,
         fullName: u.fullName,
+        firstName: u.firstName || "",
+        middleName: u.middleName || "",
+        lastName: u.lastName || "",
         username: u.username,
         dateCreated: new Date(u.createdAt).toLocaleString(undefined, {
           year: "numeric",
@@ -553,6 +638,13 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                           <div className="flex flex-wrap items-center justify-center gap-1.5 min-w-[200px]">
                             <button
                               type="button"
+                              className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-xs font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
+                              onClick={() => openEditUser(r)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
                               className={`inline-flex h-8 items-center justify-center rounded-md px-3 text-xs font-semibold text-white transition focus:outline-none focus-visible:outline-none ${
                                 r.status === "active"
                                   ? "bg-destructive hover:bg-destructive/90"
@@ -696,9 +788,22 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
                   <input
                     id="nuUsername"
                     value={newUser.username}
-                    onChange={(e) => setNewUser((p) => ({ ...p, username: e.target.value }))}
+                    onChange={(e) => setNewUser((p) => ({ ...p, username: e.target.value.replace(/\s+/g, "") }))}
+                    placeholder="jdelacruz"
                     className="h-9 w-full rounded-md border border-border bg-muted/50 px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
                   />
+                  {(() => {
+                    const suggested = suggestUsername(newUser.firstName, newUser.lastName)
+                    return suggested && !newUser.username ? (
+                      <button
+                        type="button"
+                        onClick={() => setNewUser((p) => ({ ...p, username: suggested }))}
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Use suggested: {suggested}
+                      </button>
+                    ) : null
+                  })()}
                 </div>
               </div>
 
@@ -796,6 +901,123 @@ export default function ProcurementUsersPage({ title = "Users" }: ProcurementUse
             </div>
           </div>
         </div>
+      ) : null}
+
+      {editUserRow && editUser ? (
+        <FormModal
+          title="Edit Procurement User"
+          subtitle={`@${editUserRow.username} · ${editUserRow.office}`}
+          icon={<UserPen className="size-5" />}
+          onClose={closeEditUser}
+          onSubmit={submitEditUser}
+          footer={
+            <>
+              <button type="button" className={FORM_BTN_OUTLINE} onClick={closeEditUser}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={FORM_BTN_PRIMARY}
+                disabled={editUserBusy || !editUser.firstName.trim() || !editUser.lastName.trim() || !editUser.username.trim()}
+              >
+                {editUserBusy ? "Saving..." : "Save Changes"}
+              </button>
+            </>
+          }
+        >
+          <FormError message={editUserError} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="First Name" htmlFor="puEditFirstName" required>
+              <input
+                id="puEditFirstName"
+                value={editUser.firstName}
+                onChange={(e) => setEditUser((p) => (p ? { ...p, firstName: e.target.value } : p))}
+                className={FORM_INPUT}
+              />
+            </Field>
+            <Field label="Middle Name" htmlFor="puEditMiddleName">
+              <input
+                id="puEditMiddleName"
+                value={editUser.middleName}
+                onChange={(e) => setEditUser((p) => (p ? { ...p, middleName: e.target.value } : p))}
+                className={FORM_INPUT}
+              />
+            </Field>
+            <Field label="Last Name" htmlFor="puEditLastName" required>
+              <input
+                id="puEditLastName"
+                value={editUser.lastName}
+                onChange={(e) => setEditUser((p) => (p ? { ...p, lastName: e.target.value } : p))}
+                className={FORM_INPUT}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Username"
+              htmlFor="puEditUsername"
+              required
+              hint={(() => {
+                const suggested = suggestUsername(editUser.firstName, editUser.lastName)
+                return suggested && suggested !== editUser.username ? (
+                  <button
+                    type="button"
+                    onClick={() => setEditUser((p) => (p ? { ...p, username: suggested } : p))}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Use suggested: {suggested}
+                  </button>
+                ) : (
+                  "Used to sign in. Letters and numbers only are recommended."
+                )
+              })()}
+            >
+              <div className="relative">
+                <AtSign className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id="puEditUsername"
+                  autoComplete="off"
+                  value={editUser.username}
+                  onChange={(e) => setEditUser((p) => (p ? { ...p, username: e.target.value.replace(/\s+/g, "") } : p))}
+                  className={`${FORM_INPUT} pl-9`}
+                />
+              </div>
+            </Field>
+            <Field label="Type" htmlFor="puEditType" required>
+              <select
+                id="puEditType"
+                value={editUser.type}
+                onChange={(e) => setEditUser((p) => (p ? { ...p, type: e.target.value as UserType } : p))}
+                className={FORM_INPUT}
+              >
+                <option value="staff">Staff</option>
+                <option value="viewer">Viewer</option>
+              </select>
+            </Field>
+          </div>
+          <Field label="Status" hint="Archived accounts can no longer sign in.">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Account status">
+              {(["active", "archived"] as const).map((st) => {
+                const selected = editUser.status === st
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setEditUser((p) => (p ? { ...p, status: st } : p))}
+                    className={`h-9 rounded-lg border text-sm font-medium capitalize transition ${
+                      selected ? "border-primary bg-primary/5 text-primary ring-2 ring-primary/20" : "border-border text-foreground hover:bg-muted/50"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                )
+              })}
+            </div>
+          </Field>
+          <p className="text-[11px] text-muted-foreground">To change the office or tab, use “Move to”.</p>
+        </FormModal>
       ) : null}
 
       {moveUserRow ? (
