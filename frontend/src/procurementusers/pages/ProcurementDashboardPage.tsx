@@ -12,6 +12,7 @@ import {
   Settings,
 } from "lucide-react"
 import { useEffect, useMemo, useState, useCallback } from "react"
+import { durationToWorkingMs, ensureWorkSettings, exceedsWorkingLimit } from "@/lib/workingTime"
 import { useDocumentSocket } from "../../hooks/useSocket"
 import ApprovalsPage from "../../admin/pages/ApprovalsPage"
 import ReceivedTransferPage from "./ReceivedTransferPage"
@@ -270,6 +271,9 @@ function ProcurementMyDashboard({ officeLabel, reviewCount: reviewBadge }: { off
 
       const token = localStorage.getItem("token")
 
+      // Deadlines count working hours only (Settings → Default Schedule / Special Dates)
+      await ensureWorkSettings()
+
       // Fetch offices for task durations
       const offRes = await fetch(`${API_URL}/offices`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -333,17 +337,8 @@ function ProcurementMyDashboard({ officeLabel, reviewCount: reviewBadge }: { off
       }
 
       const parseDurationToMs = (durationStr: string) => {
-        const s = String(durationStr || '').toLowerCase().trim();
-        if (!s) return 0;
-        const match = s.match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/);
-        if (!match) return 0;
-        const value = parseFloat(match[1]);
-        const unit = match[2];
-        if (unit.startsWith('day')) return value * 24 * 60 * 60 * 1000;
-        if (unit.startsWith('hour') || unit === 'hr' || unit === 'hrs') return value * 60 * 60 * 1000;
-        if (unit.startsWith('min')) return value * 60 * 1000;
-        if (unit.startsWith('sec')) return value * 1000;
-        return 0;
+        // Working time: "1 day" is one working day (Settings → Default Schedule)
+        return durationToWorkingMs(durationStr);
       };
 
       const toWorkItems = (d: any) => {
@@ -424,7 +419,7 @@ function ProcurementMyDashboard({ officeLabel, reviewCount: reviewBadge }: { off
               const ms = parseDurationToMs(task.duration)
               const start = new Date(String(latestMovementLog.createdAt || '')).getTime()
               if (ms > 0 && Number.isFinite(start)) {
-                if (Date.now() > (start + ms)) exceededCount++
+                if (exceedsWorkingLimit(start, Date.now(), ms)) exceededCount++
               }
             }
           }

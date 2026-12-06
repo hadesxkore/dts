@@ -23,6 +23,7 @@ import html2canvas from "html2canvas"
 import { inlineCaptureColors } from "../../lib/captureColors"
 import { jsPDF } from "jspdf"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { durationToWorkingMs, exceedsWorkingLimit, useWorkSettings } from "@/lib/workingTime"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
 import ObrTemplatePdf from "../../components/ObrTemplatePdf"
 import { pdf } from "@react-pdf/renderer"
@@ -274,6 +275,8 @@ type AllDocumentsPageProps = {
 }
 
 export default function AllDocumentsPage({ title = "All Documents", readOnly = false, officePrivileges }: AllDocumentsPageProps) {
+  // Re-render deadline flags when the working schedule / special dates load or change
+  useWorkSettings()
   const [rows, setRows] = useState<RequestRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -974,17 +977,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
   }, [])
 
   function parseDurationToMs(durationStr: string): number {
-    const s = String(durationStr || '').toLowerCase().trim()
-    if (!s) return 0
-    const match = s.match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/)
-    if (!match) return 0
-    const value = parseFloat(match[1])
-    const unit = match[2]
-    if (unit.startsWith('day')) return value * 24 * 60 * 60 * 1000
-    if (unit.startsWith('hour') || unit === 'hr' || unit === 'hrs') return value * 60 * 60 * 1000
-    if (unit.startsWith('min')) return value * 60 * 1000
-    if (unit.startsWith('sec')) return value * 1000
-    return 0
+    // Working time: "1 day" is one working day (Settings → Default Schedule)
+    return durationToWorkingMs(durationStr)
   }
 
   useEffect(() => {
@@ -2297,8 +2291,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                                 const startTime = new Date(String(lastReceivedLog.createdAt)).getTime();
 
                                 if (durationMs > 0 && Number.isFinite(startTime)) {
-                                  const deadline = startTime + durationMs;
-                                  const isExceeded = Date.now() > deadline;
+                                  const isExceeded = exceedsWorkingLimit(startTime, Date.now(), durationMs);
 
                                   if (isExceeded) {
                                     return (
@@ -2483,8 +2476,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       if (taskInfo?.duration) {
                         const durationMs = parseDurationToMs(taskInfo.duration);
                         if (durationMs > 0 && hasStartTime) {
-                          const deadline = startTime + durationMs;
-                          return { isExceeded: Date.now() > deadline, elapsedText, taskFromLabel, officeOfTask };
+                          return { isExceeded: exceedsWorkingLimit(startTime, Date.now(), durationMs), elapsedText, taskFromLabel, officeOfTask };
                         }
                       }
                     }

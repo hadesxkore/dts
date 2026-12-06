@@ -1,5 +1,6 @@
 import { Download, FileText, Search, Plus, History, RotateCcw } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { durationToWorkingMs, exceedsWorkingLimit, useWorkSettings } from "@/lib/workingTime"
 import { toast } from "../../lib/toast"
 import NewRequestModal, { type NewRequestPayload } from "../components/NewRequestModal"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
@@ -142,6 +143,8 @@ type UserDocumentsProps = {
 }
 
 export default function UserDocuments({ showAll = false, onBadgeCountChange, hideReviewLogsButton }: UserDocumentsProps) {
+  // Re-render deadline flags when the working schedule / special dates load or change
+  useWorkSettings()
   const [activeTab, setActiveTab] = useState<TabType>("pre-validation")
   const [searchQuery, setSearchQuery] = useState("")
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -603,17 +606,8 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
   }
 
   const parseDurationToMs = (durationStr: string): number => {
-    const s = String(durationStr || '').toLowerCase().trim()
-    if (!s) return 0
-    const match = s.match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/)
-    if (!match) return 0
-    const value = parseFloat(match[1])
-    const unit = match[2]
-    if (unit.startsWith('day')) return value * 24 * 60 * 60 * 1000
-    if (unit.startsWith('hour') || unit === 'hr' || unit === 'hrs') return value * 60 * 60 * 1000
-    if (unit.startsWith('min')) return value * 60 * 1000
-    if (unit.startsWith('sec')) return value * 1000
-    return 0
+    // Working time: "1 day" is one working day (Settings → Default Schedule)
+    return durationToWorkingMs(durationStr)
   }
 
   const formatLogDate = (raw?: string) => {
@@ -2932,7 +2926,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                       if (!task && officeTasks.length === 1) task = officeTasks[0]
                                       if (task?.duration) {
                                         const limit = parseDurationToMs(task.duration)
-                                        if (limit > 0 && durationMs > limit) return true
+                                        if (limit > 0 && exceedsWorkingLimit(startTs, endTs, limit)) return true
                                       }
                                     }
                                     return false

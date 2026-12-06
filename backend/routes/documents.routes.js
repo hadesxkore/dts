@@ -8,6 +8,7 @@ const ProcurementUser = require('../models/ProcurementUser');
 const Task = require('../models/Task');
 const { authenticateToken } = require('./auth.routes');
 const { findBrandViolations } = require('../utils/brandDetection');
+const { loadWorkSettings, workingMsBetween, durationToWorkingMs, overdueLabel } = require('../utils/workingTime');
 
 const router = express.Router();
 
@@ -37,17 +38,8 @@ router.get('/stats', authenticateToken, async (req, res) => {
 
     const officeStats = {};
 
-    function parseDur(s) {
-      if (!s) return 0;
-      const match = s.toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/);
-      if (!match) return 0;
-      const v = parseFloat(match[1]);
-      const u = match[2];
-      if (u.startsWith('day')) return v * 24 * 3600000;
-      if (u.startsWith('hour') || u === 'hr' || u === 'hrs') return v * 3600000;
-      if (u.startsWith('min')) return v * 60000;
-      return v * 1000;
-    }
+    const workSettings = await loadWorkSettings();
+    const parseDur = (s) => durationToWorkingMs(s, workSettings);
 
     const prevalidationStatuses = new Set([
       'pending',
@@ -133,7 +125,7 @@ router.get('/stats', authenticateToken, async (req, res) => {
               const ms = parseDur(durationStr);
               const start = new Date(latestMovementLog.createdAt).getTime();
               if (ms > 0 && Number.isFinite(start)) {
-                if (Date.now() > (start + ms)) {
+                if (workingMsBetween(start, Date.now(), workSettings, ms + 1) > ms) {
                   exceeded++;
                   officeStats[office].exceeded++;
                 }
@@ -186,17 +178,8 @@ router.get('/overdue', authenticateToken, async (req, res) => {
 
     const documents = await Document.find({}).lean();
 
-    function parseDur(s) {
-      if (!s) return 0;
-      const match = s.toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/);
-      if (!match) return 0;
-      const v = parseFloat(match[1]);
-      const u = match[2];
-      if (u.startsWith('day')) return v * 24 * 3600000;
-      if (u.startsWith('hour') || u === 'hr' || u === 'hrs') return v * 3600000;
-      if (u.startsWith('min')) return v * 60000;
-      return v * 1000;
-    }
+    const workSettings = await loadWorkSettings();
+    const parseDur = (s) => durationToWorkingMs(s, workSettings);
 
     const prevalidationStatuses = new Set([
       'pending',
@@ -254,10 +237,10 @@ router.get('/overdue', authenticateToken, async (req, res) => {
           if (durationStr) {
             const ms = parseDur(durationStr);
             const start = new Date(latestMovementLog.createdAt).getTime();
-            if (ms > 0 && Number.isFinite(start) && Date.now() > (start + ms)) {
-              const overdueMs = Date.now() - (start + ms);
-              const overdueDays = Math.floor(overdueMs / (24 * 3600000));
-              const overdueHours = Math.floor((overdueMs % (24 * 3600000)) / 3600000);
+            const workedMs = ms > 0 && Number.isFinite(start) ? workingMsBetween(start, Date.now(), workSettings) : 0;
+            if (ms > 0 && workedMs > ms) {
+              const overdueMs = workedMs - ms;
+              const { overdueDays, overdueHours, overdueLabel: label } = overdueLabel(overdueMs, workSettings);
               overdueDocs.push({
                 ...doc,
                 _overdueInfo: {
@@ -268,9 +251,7 @@ router.get('/overdue', authenticateToken, async (req, res) => {
                   overdueMs,
                   overdueDays,
                   overdueHours,
-                  overdueLabel: overdueDays > 0
-                    ? `${overdueDays}d ${overdueHours}h overdue`
-                    : `${overdueHours}h overdue`,
+                  overdueLabel: label,
                 },
               });
             }
@@ -309,17 +290,8 @@ router.post('/notify-overdue', authenticateToken, async (req, res) => {
 
     const documents = await Document.find(query).lean();
 
-    function parseDur(s) {
-      if (!s) return 0;
-      const match = s.toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/);
-      if (!match) return 0;
-      const v = parseFloat(match[1]);
-      const u = match[2];
-      if (u.startsWith('day')) return v * 24 * 3600000;
-      if (u.startsWith('hour') || u === 'hr' || u === 'hrs') return v * 3600000;
-      if (u.startsWith('min')) return v * 60000;
-      return v * 1000;
-    }
+    const workSettings = await loadWorkSettings();
+    const parseDur = (s) => durationToWorkingMs(s, workSettings);
 
     const prevalidationStatuses = new Set([
       'pending', 'pending-gso', 'pending-bac', 'ready-transfer',
@@ -367,12 +339,10 @@ router.post('/notify-overdue', authenticateToken, async (req, res) => {
 
       const ms = parseDur(task.duration);
       const start = new Date(latestMovementLog.createdAt).getTime();
-      if (!(ms > 0 && Number.isFinite(start) && Date.now() > (start + ms))) continue;
+      const workedMs = ms > 0 && Number.isFinite(start) ? workingMsBetween(start, Date.now(), workSettings) : 0;
+      if (!(ms > 0 && workedMs > ms)) continue;
 
-      const overdueMs = Date.now() - (start + ms);
-      const overdueDays = Math.floor(overdueMs / (24 * 3600000));
-      const overdueHours = Math.floor((overdueMs % (24 * 3600000)) / 3600000);
-      const overdueLabel = overdueDays > 0 ? `${overdueDays}d ${overdueHours}h overdue` : `${overdueHours}h overdue`;
+      const { overdueLabel: label } = overdueLabel(workedMs - ms, workSettings);
 
       const trackingNo = String(doc.trackingNo || '');
       const purpose = String(doc.purpose || '').slice(0, 80);
@@ -380,8 +350,8 @@ router.post('/notify-overdue', authenticateToken, async (req, res) => {
       const notifPayload = {
         trackingNo,
         title: `⚠️ Overdue Document: #${trackingNo}`,
-        message: `Document "${purpose}" is currently ${overdueLabel} at ${off} (Task: ${taskName}, Allowed: ${task.duration}).`,
-        overdueLabel,
+        message: `Document "${purpose}" is currently ${label} at ${off} (Task: ${taskName}, Allowed: ${task.duration}).`,
+        overdueLabel: label,
         taskName,
         office: off,
         taskDuration: task.duration,
@@ -399,7 +369,7 @@ router.post('/notify-overdue', authenticateToken, async (req, res) => {
           io.to(`user:${creator}`).emit('notification:user', {
             ...notifPayload,
             title: `⚠️ Your document #${trackingNo} is overdue`,
-            message: `Your document "${purpose}" is ${overdueLabel} — currently with ${off} (Task: ${taskName}).`,
+            message: `Your document "${purpose}" is ${label} — currently with ${off} (Task: ${taskName}).`,
           });
         }
       }

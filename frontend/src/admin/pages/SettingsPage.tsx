@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
+import { setWorkSettings } from "@/lib/workingTime"
 import DvTemplatePreview, { type DvTemplateModel } from "../../components/DvTemplatePreview"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
 import PrTemplatePreview from "../../components/PrTemplatePreview"
@@ -220,7 +221,8 @@ export default function SettingsPage() {
         const errData = await res.json().catch(() => ({}))
         toast.error(errData.message || 'Failed to save schedule.')
       } else {
-        toast.success('Schedule saved successfully.')
+        setWorkSettings({ schedule: defaultSchedule })
+        toast.success('Schedule saved. Deadlines now count only these working hours.')
       }
     } catch {
       toast.error('Network error. Could not save schedule.')
@@ -309,10 +311,12 @@ export default function SettingsPage() {
       .catch(() => { })
   }, [])
 
-  async function saveSpecialDates(dates: SpecialDateEntry[]) {
+  /** Saves the whole list. On failure the list on screen goes back to `previous`. */
+  async function saveSpecialDates(dates: SpecialDateEntry[], previous: SpecialDateEntry[], successMessage: string) {
+    setSpecialDates(dates)
     try {
       const token = localStorage.getItem('token')
-      await fetch(`${API_URL}/settings/special-dates`, {
+      const res = await fetch(`${API_URL}/settings/special-dates`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -320,8 +324,21 @@ export default function SettingsPage() {
         },
         body: JSON.stringify({ specialDates: dates }),
       })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSpecialDates(previous)
+        toast.error(data.message || 'Failed to save special dates.')
+        return false
+      }
+      const saved: SpecialDateEntry[] = Array.isArray(data?.specialDates) ? data.specialDates : dates
+      setSpecialDates(saved)
+      setWorkSettings({ specialDates: saved })
+      toast.success(successMessage)
+      return true
     } catch {
-      // silently ignore – the UI already updated optimistically
+      setSpecialDates(previous)
+      toast.error('Network error. Could not save special dates.')
+      return false
     }
   }
 
@@ -363,9 +380,7 @@ export default function SettingsPage() {
 
   const deleteSpecialDate = (id: string) => {
     const next = specialDates.filter((x) => x.id !== id)
-    setSpecialDates(next)
-    saveSpecialDates(next)
-    toast.success("Special date removed.")
+    void saveSpecialDates(next, specialDates, "Special date removed.")
   }
 
   const activeTabInfo = tabs.find((t) => t.key === tab) ?? tabs[0]
@@ -1544,8 +1559,7 @@ export default function SettingsPage() {
                       section: specialDateDraft.section,
                     }
                     const next = [...specialDates, newEntry]
-                    setSpecialDates(next)
-                    saveSpecialDates(next)
+                    void saveSpecialDates(next, specialDates, "Special date saved.")
                     setIsAddSpecialDateOpen(false)
                   }}
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 focus:outline-none active:scale-95"

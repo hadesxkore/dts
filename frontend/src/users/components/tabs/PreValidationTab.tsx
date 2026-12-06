@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react"
+import { exceedsWorkingLimit } from "@/lib/workingTime"
 import { FileText, History, ChevronDown, ChevronRight, Printer, Lock } from "lucide-react"
 import { APPROVED_LOCK_MESSAGE } from "../../../utils/documentLock"
 import { type DocumentRow, type DocumentParticular, type DocumentLog, getSubDocAmount, getMainDocSupplierInfo } from "../../types/documentTypes"
@@ -161,8 +162,7 @@ export default function PreValidationTab({
                     if (taskInfo?.duration) {
                       const durationMs = parseDurationToMs(taskInfo.duration)
                       if (durationMs > 0 && hasStartTime) {
-                        const deadline = startTime + durationMs
-                        return { isExceeded: Date.now() > deadline, elapsedText, taskFromLabel, officeOfTask }
+                        return { isExceeded: exceedsWorkingLimit(startTime, Date.now(), durationMs), elapsedText, taskFromLabel, officeOfTask }
                       }
                     }
                   }

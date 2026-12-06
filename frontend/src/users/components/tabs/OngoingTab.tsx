@@ -1,4 +1,5 @@
 import { Fragment } from "react"
+import { exceedsWorkingLimit } from "@/lib/workingTime"
 import HistoryButton from "../../../components/HistoryButton"
 import { FileText, ChevronDown, ChevronRight, Printer, RotateCcw, Lock } from "lucide-react"
 import { APPROVED_LOCK_MESSAGE } from "../../../utils/documentLock"
@@ -262,7 +263,7 @@ export default function OngoingTab({
                   if (taskInfo?.duration) {
                     const durationMs = parseDurationToMs(taskInfo.duration)
                     if (durationMs > 0 && hasStartTime) {
-                      return { isExceeded: Date.now() > startTime + durationMs, elapsedText, taskFromLabel, officeOfTask }
+                      return { isExceeded: exceedsWorkingLimit(startTime, Date.now(), durationMs), elapsedText, taskFromLabel, officeOfTask }
                     }
                   }
                 }
