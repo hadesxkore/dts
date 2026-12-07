@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Building2, Check, ChevronDown, LoaderCircle, Search, X } from "lucide-react"
-import { toOfficeAcronym } from "../../utils/officeAcronym"
+import { acronymsFrom, toOfficeAcronym } from "../../utils/officeAcronym"
 import { REPORT_INPUT } from "./reportUtils"
 
 export type OfficeOption = { name: string; description: string; type: string; archived: boolean }
@@ -28,6 +28,11 @@ export default function OfficePicker({
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
+  // Offices are shown by acronym (from the office's description, else derived
+  // from its name); the full name is the hover text.
+  const acronyms = useMemo(() => acronymsFrom(options), [options])
+  const acronymOf = (name: string) => acronyms[name] || toOfficeAcronym(name) || name
+
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
@@ -48,7 +53,7 @@ export default function OfficePicker({
     selected.length === 0
       ? "All offices"
       : selected.length <= 2
-        ? selected.map((n) => toOfficeAcronym(n) || n).join(", ")
+        ? selected.map(acronymOf).join(", ")
         : `${selected.length} offices selected`
 
   return (
@@ -74,7 +79,7 @@ export default function OfficePicker({
         <div className="mt-2 flex flex-wrap gap-1">
           {selected.slice(0, 6).map((n) => (
             <span key={n} className="inline-flex h-6 items-center gap-1 rounded-full bg-primary/10 pl-2 pr-0.5 text-[11px] font-medium text-primary" title={n}>
-              {toOfficeAcronym(n) || n}
+              {acronymOf(n)}
               <button type="button" onClick={() => onToggle(n)} className="inline-flex size-5 items-center justify-center rounded-full hover:bg-primary/15" aria-label={`Remove ${n}`}>
                 <X className="size-3" />
               </button>
@@ -134,6 +139,7 @@ export default function OfficePicker({
                   <li key={o.name} role="option" aria-selected={checked}>
                     <button
                       type="button"
+                      title={o.name}
                       onClick={() => onToggle(o.name)}
                       className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition ${checked ? "bg-primary/5" : "hover:bg-muted/50"}`}
                     >
@@ -144,10 +150,7 @@ export default function OfficePicker({
                       >
                         {checked ? <Check className="size-3" /> : null}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-foreground">{o.name}</span>
-                        {o.description ? <span className="block truncate text-[11px] text-muted-foreground">{o.description}</span> : null}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{acronymOf(o.name)}</span>
                       {o.archived ? <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Archived</span> : null}
                     </button>
                   </li>
