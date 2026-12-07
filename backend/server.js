@@ -107,6 +107,9 @@ const connectDB = async (retryCount = 0) => {
       serverSelectionTimeoutMS: 10000,
     });
     console.log(`MongoDB Connected: ${conn.connection.host}`);
+    require('./utils/defaultHolidays').seedRecurrentHolidays()
+      .then((seeded) => { if (seeded) console.log('Default holidays added to Special Dates → Recurrent.'); })
+      .catch((err) => console.error('Could not add default holidays:', err.message));
   } catch (error) {
     console.error(`Error connecting to MongoDB: ${error.message}`);
     console.log(`Retrying MongoDB connection in 5 seconds (attempt ${retryCount + 1})...`);

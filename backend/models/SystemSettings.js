@@ -28,6 +28,9 @@ const systemSettingsSchema = new mongoose.Schema({
     sunday:    { type: dayScheduleSchema, default: () => ({ enabled: false, from: '',       to: ''      }) },
   },
   specialDates: { type: [specialDateSchema], default: [] },
+  // Set once the default Philippine holidays were put in the Recurrent list
+  // (utils/defaultHolidays.js), so restarts don't put them back.
+  recurrentHolidaysSeeded: { type: Boolean, default: false },
   // Which print templates are shown (Settings → Templates). Off = its button is
   // hidden on every page.
   enabledTemplates: {
