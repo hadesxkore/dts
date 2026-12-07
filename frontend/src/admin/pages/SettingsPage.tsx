@@ -118,6 +118,46 @@ const API_URL = RAW_API_URL.replace(/\/$/, '').endsWith('/api')
   ? RAW_API_URL.replace(/\/$/, '')
   : `${RAW_API_URL.replace(/\/$/, '')}/api`
 
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+/** Today in Philippine time as "YYYY-MM-DD". */
+function manilaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+}
+
+/** Month bucket of a special date: "MM" for recurrent dates, "YYYY-MM" for one-time dates. */
+function specialDateMonthKey(date: string, section: SpecialDateSection): string {
+  if (section === "recurrent") return date.length === 10 ? date.slice(5, 7) : date.slice(0, 2)
+  return date.slice(0, 7)
+}
+
+function currentMonthKey(section: SpecialDateSection): string {
+  return specialDateMonthKey(manilaToday(), section)
+}
+
+function isSpecialDateToday(d: { date: string; section: SpecialDateSection }): boolean {
+  const today = manilaToday()
+  if (d.section === "recurrent") return (d.date.length === 10 ? d.date.slice(5) : d.date) === today.slice(5)
+  return d.date === today
+}
+
+/** Already-sorted special dates split into month groups, in order. */
+function groupSpecialDatesByMonth<T extends { date: string }>(items: T[], section: SpecialDateSection) {
+  const groups: { key: string; label: string; items: T[] }[] = []
+  for (const item of items) {
+    const key = specialDateMonthKey(item.date, section)
+    let g = groups[groups.length - 1]
+    if (!g || g.key !== key) {
+      const month = MONTH_NAMES[parseInt(section === "recurrent" ? key : key.slice(5), 10) - 1] ?? "Unknown"
+      g = { key, label: section === "recurrent" ? month : `${month} ${key.slice(0, 4)}`, items: [] }
+      groups.push(g)
+    }
+    g.items.push(item)
+  }
+  return groups
+}
+
 export default function SettingsPage() {
   const [tab, setTab] = useState<SettingsTab>("pr-and-obr")
   const [activeTemplate, setActiveTemplate] = useState<TemplateType | null>(null)
@@ -685,53 +725,82 @@ export default function SettingsPage() {
                           <div className="mt-0.5 text-xs text-muted-foreground">Use “Add Date” to create one.</div>
                         </div>
                       ) : (
-                        <ul className="divide-y divide-border">
-                          {items.map((d) => {
-                            const dt = new Date(`${d.date}T00:00:00`)
-                            const valid = Number.isFinite(dt.getTime())
+                        <div>
+                          {groupSpecialDatesByMonth(items, group.section).map((m) => {
+                            const isCurrent = m.key === currentMonthKey(group.section)
                             return (
-                              <li key={d.id} className="group flex items-center gap-3 px-4 py-3 transition hover:bg-muted/30">
-                                <div className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-lg border border-border bg-card text-center">
-                                  <span className="w-full bg-primary/10 py-0.5 text-[10px] font-semibold uppercase text-primary">
-                                    {valid ? dt.toLocaleDateString(undefined, { month: "short" }) : "—"}
-                                  </span>
-                                  <span className="py-0.5 text-base font-bold leading-tight text-foreground">{valid ? dt.getDate() : "?"}</span>
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-sm font-medium text-foreground">{d.description || "Untitled event"}</div>
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                                    <span>
-                                      {valid
-                                        ? group.section === "recurrent"
-                                          ? `Every ${dt.toLocaleDateString(undefined, { month: "long", day: "numeric" })}`
-                                          : dt.toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })
-                                        : d.date}
-                                    </span>
-                                    {!d.from && !d.to ? (
-                                      <span className="inline-flex items-center rounded-full bg-warning/12 px-2 py-0.5 text-[10px] font-semibold text-warning">
-                                        No work
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground/80">
-                                        <Clock className="size-3" />
-                                        {d.from ?? "--"} – {d.to ?? "--"}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => deleteSpecialDate(d.id)}
-                                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
-                                  title="Remove date"
-                                  aria-label={`Remove ${d.description || d.date}`}
+                              <section key={m.key} className={isCurrent ? "border-l-[3px] border-primary" : "border-l-[3px] border-transparent"}>
+                                <div
+                                  className={`flex items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide ${
+                                    isCurrent ? "bg-primary/10 text-primary" : "bg-muted/30 text-muted-foreground"
+                                  }`}
                                 >
-                                  <Trash2 className="size-4" />
-                                </button>
-                              </li>
+                                  <span className="flex items-center gap-2">
+                                    {m.label}
+                                    {isCurrent && (
+                                      <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-primary-foreground">This month</span>
+                                    )}
+                                  </span>
+                                  <span className="font-medium normal-case tracking-normal tabular-nums">
+                                    {m.items.length} {m.items.length === 1 ? "date" : "dates"}
+                                  </span>
+                                </div>
+                                <ul className="divide-y divide-border border-b border-border">
+                                  {m.items.map((d) => {
+                                    const dt = new Date(`${d.date}T00:00:00`)
+                                    const valid = Number.isFinite(dt.getTime())
+                                    return (
+                                      <li key={d.id} className={`group flex items-center gap-3 px-4 py-3 transition hover:bg-muted/30 ${isCurrent ? "bg-primary/[0.03]" : ""}`}>
+                                        <div className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-lg border border-border bg-card text-center">
+                                          <span className="w-full bg-primary/10 py-0.5 text-[10px] font-semibold uppercase text-primary">
+                                            {valid ? dt.toLocaleDateString(undefined, { month: "short" }) : "—"}
+                                          </span>
+                                          <span className="py-0.5 text-base font-bold leading-tight text-foreground">{valid ? dt.getDate() : "?"}</span>
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex min-w-0 items-center gap-2">
+                                            <span className="truncate text-sm font-medium text-foreground">{d.description || "Untitled event"}</span>
+                                            {isSpecialDateToday(d) && (
+                                              <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Today</span>
+                                            )}
+                                          </div>
+                                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                            <span>
+                                              {valid
+                                                ? group.section === "recurrent"
+                                                  ? `Every ${dt.toLocaleDateString(undefined, { month: "long", day: "numeric" })}`
+                                                  : dt.toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })
+                                                : d.date}
+                                            </span>
+                                            {!d.from && !d.to ? (
+                                              <span className="inline-flex items-center rounded-full bg-warning/12 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                                                No work
+                                              </span>
+                                            ) : (
+                                              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground/80">
+                                                <Clock className="size-3" />
+                                                {d.from ?? "--"} – {d.to ?? "--"}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => deleteSpecialDate(d.id)}
+                                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                                          title="Remove date"
+                                          aria-label={`Remove ${d.description || d.date}`}
+                                        >
+                                          <Trash2 className="size-4" />
+                                        </button>
+                                      </li>
+                                    )
+                                  })}
+                                </ul>
+                              </section>
                             )
                           })}
-                        </ul>
+                        </div>
                       )}
                     </div>
                   )
