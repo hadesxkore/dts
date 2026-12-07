@@ -358,10 +358,7 @@ export default function SourceOfFundsList() {
                     />
                   </td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{s.id}</td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">
-                    {s.name}
-                    {s.acronym && <span className="ml-1 font-semibold text-primary">({s.acronym})</span>}
-                  </td>
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{withAcronym(s)}</td>
                   <td className="px-4 py-3 align-middle text-center">
                     <span
                       className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${
