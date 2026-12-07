@@ -1,3 +1,4 @@
+import { useEnabledTemplates } from "@/lib/templateSettings"
 import { Fragment, useState } from "react"
 import { exceedsWorkingLimit } from "@/lib/workingTime"
 import { FileText, History, ChevronDown, ChevronRight, Printer, Lock } from "lucide-react"
@@ -83,6 +84,8 @@ export default function PreValidationTab({
   parseDurationToMs,
   formatElapsedShort,
 }: Props) {
+  // Settings → Templates: a template switched off has its button hidden here.
+  const templatesOn = useEnabledTemplates()
   const handleOpenRoutingSlip = (doc: DocumentRow) => {
     onRoutingSlip(doc)
   }
@@ -225,15 +228,16 @@ export default function PreValidationTab({
                         <div className="flex items-center gap-1 flex-nowrap overflow-x-auto">
                           {doc.particulars.map((p: DocumentParticular, idx: number) =>
                             p.label === "PR" ? (
-                              <button key={idx} type="button" onClick={() => onPreviewPR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`} title="Preview PR">{p.label}</button>
+                              templatesOn.PR ? <button key={idx} type="button" onClick={() => onPreviewPR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`} title="Preview PR">{p.label}</button> : null
                             ) : p.label === "OBR" ? (
-                              <button key={idx} type="button" onClick={() => onPreviewOBR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`} title="Preview OBR">{p.label}</button>
+                              templatesOn.OBR ? <button key={idx} type="button" onClick={() => onPreviewOBR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`} title="Preview OBR">{p.label}</button> : null
                             ) : (
                               <span key={idx} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`}>{p.label}</span>
                             )
                           )}
                           {Boolean(getMainDocSupplierInfo(doc).supplier) && (
-                            <button
+                            templatesOn.DV ? (
+                              <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); onPreviewDV?.(doc) }}
                               className="inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none"
@@ -241,6 +245,7 @@ export default function PreValidationTab({
                             >
                               DV
                             </button>
+                            ) : null
                           )}
                           {(() => {
                             const href = String(doc.driveLink || "").trim()

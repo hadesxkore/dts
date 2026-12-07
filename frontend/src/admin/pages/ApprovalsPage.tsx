@@ -1,3 +1,4 @@
+import { useEnabledTemplates } from "@/lib/templateSettings"
 import { obrNoPrefix } from "../../lib/fund"
 import { CircleCheck, Download, History, Pencil, Plus, Route, TriangleAlert, Undo2 } from "lucide-react"
 import HistoryButton from "../../components/HistoryButton"
@@ -363,6 +364,8 @@ export default function ApprovalsPage({
   const [query, setQuery] = useState("")
   const [pageSize, setPageSize] = useState(10)
   const [preview, setPreview] = useState<{ type: PreviewType; row: ApprovalRow } | null>(null)
+  // Settings → Templates: a template switched off has its button hidden here.
+  const templatesOn = useEnabledTemplates()
   const [prActivePage, setPrActivePage] = useState(0)
   const [prPdfBusy, setPrPdfBusy] = useState(false)
   const [obrPdfBusy, setObrPdfBusy] = useState(false)
@@ -2644,7 +2647,8 @@ export default function ApprovalsPage({
                     <td className="px-3 py-3 align-top">
                       <div className="flex w-[72px] flex-col gap-2">
                         {r.doc?.obrEnabled === false ? null : (
-                          <button
+                          templatesOn.OBR ? (
+                            <button
                             type="button"
                             onClick={() => setPreview({ type: "OBR", row: r })}
                             className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
@@ -2652,9 +2656,11 @@ export default function ApprovalsPage({
                           >
                             OBR
                           </button>
+                          ) : null
                         )}
                         {r.doc?.prEnabled === false ? null : (
-                          <button
+                          templatesOn.PR ? (
+                            <button
                             type="button"
                             onClick={() => setPreview({ type: "PR", row: r })}
                             className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
@@ -2662,9 +2668,11 @@ export default function ApprovalsPage({
                           >
                             PR
                           </button>
+                          ) : null
                         )}
                         {Boolean(String(r.supplier || (r.doc as any)?.supplier || '').trim()) && (
-                          <button
+                          templatesOn.DV ? (
+                            <button
                             type="button"
                             onClick={() => setPreview({ type: "DV", row: r })}
                             className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'border bg-card text-foreground shadow-xs hover:bg-muted'}`}
@@ -2672,9 +2680,11 @@ export default function ApprovalsPage({
                           >
                             DV
                           </button>
+                          ) : null
                         )}
                         {hasBacTransferredToGsoForPo(r) && (
-                          <button
+                          templatesOn.PO ? (
+                            <button
                             type="button"
                             onClick={() => setPreview({ type: "PO", row: r })}
                             className={`inline-flex h-7 w-full items-center justify-center rounded text-[11px] font-semibold transition focus:outline-none focus-visible:outline-none ${deadlineStatus.isExceeded ? 'bg-card text-destructive hover:bg-destructive/8' : 'bg-success/10 text-success hover:bg-success/15 ring-1 ring-inset ring-success/25'}`}
@@ -2682,6 +2692,7 @@ export default function ApprovalsPage({
                           >
                             PO
                           </button>
+                          ) : null
                         )}
                         <a
                           href={r.attachments.driveLink ?? "#"}

@@ -1,3 +1,4 @@
+import { useEnabledTemplates } from "@/lib/templateSettings"
 import { Fragment } from "react"
 import { exceedsWorkingLimit } from "@/lib/workingTime"
 import HistoryButton from "../../../components/HistoryButton"
@@ -124,6 +125,8 @@ export default function OngoingTab({
   parseDurationToMs,
   formatElapsedShort,
 }: Props) {
+  // Settings → Templates: a template switched off has its button hidden here.
+  const templatesOn = useEnabledTemplates()
   const inferOfficeFromStatus = (statusRaw: string) => {
     const s = String(statusRaw || '').trim().toLowerCase()
     if (!s) return ''
@@ -329,15 +332,16 @@ export default function OngoingTab({
                       <div className="grid grid-cols-2 gap-1">
                         {doc.particulars.map((p, idx) =>
                           p.label === "PR" ? (
-                            <button key={idx} type="button" onClick={() => onPreviewPR(doc)} className={`inline-flex items-center justify-center rounded px-1.5 py-1 text-[10px] font-medium text-white ${p.color} hover:opacity-90 focus:outline-none`}>{p.label}</button>
+                            templatesOn.PR ? <button key={idx} type="button" onClick={() => onPreviewPR(doc)} className={`inline-flex items-center justify-center rounded px-1.5 py-1 text-[10px] font-medium text-white ${p.color} hover:opacity-90 focus:outline-none`}>{p.label}</button> : null
                           ) : p.label === "OBR" ? (
-                            <button key={idx} type="button" onClick={() => onPreviewOBR(doc)} className={`inline-flex items-center justify-center rounded px-1.5 py-1 text-[10px] font-medium text-white ${p.color} hover:opacity-90 focus:outline-none`}>{p.label}</button>
+                            templatesOn.OBR ? <button key={idx} type="button" onClick={() => onPreviewOBR(doc)} className={`inline-flex items-center justify-center rounded px-1.5 py-1 text-[10px] font-medium text-white ${p.color} hover:opacity-90 focus:outline-none`}>{p.label}</button> : null
                           ) : (
                             <span key={idx} className={`inline-flex items-center justify-center rounded px-1.5 py-1 text-[10px] font-medium text-white ${p.color}`}>{p.label}</span>
                           )
                         )}
                         {Boolean(getMainDocSupplierInfo(doc).supplier) && (
-                          <button
+                          templatesOn.DV ? (
+                            <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onPreviewDV?.(doc) }}
                             className="inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none"
@@ -345,6 +349,7 @@ export default function OngoingTab({
                           >
                             DV
                           </button>
+                          ) : null
                         )}
                         {(() => {
                           const href = String(doc.driveLink || "").trim()

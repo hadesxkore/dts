@@ -1,3 +1,4 @@
+import { useEnabledTemplates } from "@/lib/templateSettings"
 import { Fragment } from "react"
 import HistoryButton from "../../../components/HistoryButton"
 import { FileText, ChevronDown, ChevronRight, Printer } from "lucide-react"
@@ -30,6 +31,8 @@ export default function CompletedTab({
   formatPeso,
   formatLogLabelCompact,
 }: Props) {
+  // Settings → Templates: a template switched off has its button hidden here.
+  const templatesOn = useEnabledTemplates()
   return (
     <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-xs">
       <div className="overflow-x-auto">
@@ -78,15 +81,16 @@ export default function CompletedTab({
                       <div className="flex flex-wrap gap-1">
                         {doc.particulars.map((p, idx) =>
                           p.label === "PR" ? (
-                            <button key={idx} type="button" onClick={() => onPreviewPR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`}>{p.label}</button>
+                            templatesOn.PR ? <button key={idx} type="button" onClick={() => onPreviewPR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`}>{p.label}</button> : null
                           ) : p.label === "OBR" ? (
-                            <button key={idx} type="button" onClick={() => onPreviewOBR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`}>{p.label}</button>
+                            templatesOn.OBR ? <button key={idx} type="button" onClick={() => onPreviewOBR(doc)} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`}>{p.label}</button> : null
                           ) : (
                             <span key={idx} className={`inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none`}>{p.label}</span>
                           )
                         )}
                         {Boolean(getMainDocSupplierInfo(doc).supplier) && (
-                          <button
+                          templatesOn.DV ? (
+                            <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onPreviewDV?.(doc) }}
                             className="inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none"
@@ -94,6 +98,7 @@ export default function CompletedTab({
                           >
                             DV
                           </button>
+                          ) : null
                         )}
                         {(() => {
                           const href = String(doc.driveLink || "").trim()

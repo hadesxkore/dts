@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { setWorkSettings } from "@/lib/workingTime"
+import { refreshEnabledTemplates, setEnabledTemplates, useEnabledTemplates } from "@/lib/templateSettings"
 import DvTemplatePreview, { type DvTemplateModel } from "../../components/DvTemplatePreview"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
 import PrTemplatePreview from "../../components/PrTemplatePreview"
@@ -244,6 +245,36 @@ export default function SettingsPage() {
       })
       .catch(() => { /* ignore – use default */ })
   }, [])
+
+  // Settings → Templates: on/off switch per template (off = hidden on every page)
+  const enabledTemplates = useEnabledTemplates()
+  const [templateSaving, setTemplateSaving] = useState<TemplateType | null>(null)
+
+  async function toggleTemplate(type: TemplateType) {
+    const on = !enabledTemplates[type]
+    setTemplateSaving(type)
+    setEnabledTemplates({ [type]: on })
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`${API_URL}/settings/templates`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ enabledTemplates: { [type]: on } }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.message || 'Failed to save.')
+      if (data.enabledTemplates) setEnabledTemplates(data.enabledTemplates)
+      toast.success(on ? `${type} is now shown.` : `${type} is now hidden.`)
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : 'Could not save. Please try again.')
+      void refreshEnabledTemplates()
+    } finally {
+      setTemplateSaving(null)
+    }
+  }
 
   async function saveSchedule() {
     setScheduleSaving(true)
@@ -526,19 +557,38 @@ export default function SettingsPage() {
           <div className="p-5 lg:p-6" aria-label={activeTabInfo.label}>
             {tab === "pr-and-obr" ? (
               <div className="grid gap-4 sm:grid-cols-2">
-                {TEMPLATE_CARDS.map((c) => (
+                {TEMPLATE_CARDS.map((c) => {
+                  const on = enabledTemplates[c.type]
+                  return (
                   <div
                     key={c.type}
-                    className="group flex flex-col rounded-xl border border-border/80 bg-card p-4 shadow-xs transition hover:border-primary/40 hover:shadow-sm"
+                    className={`group flex flex-col rounded-xl border p-4 shadow-xs transition ${
+                      on ? "border-border/80 bg-card hover:border-primary/40 hover:shadow-sm" : "border-dashed border-border bg-muted/30"
+                    }`}
                   >
                     <div className="flex items-start gap-3">
-                      <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${c.tone}`}>
+                      <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${on ? c.tone : "bg-muted text-muted-foreground"}`}>
                         {c.type}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-foreground">{c.name}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className={`text-sm font-semibold ${on ? "text-foreground" : "text-muted-foreground"}`}>{c.name}</div>
                         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{c.description}</p>
                       </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        aria-label={`Show ${c.name}`}
+                        title={on ? "Shown — click to hide" : "Hidden — click to show"}
+                        disabled={templateSaving === c.type}
+                        onClick={() => void toggleTemplate(c.type)}
+                        className="flex shrink-0 items-center gap-1.5 disabled:opacity-60"
+                      >
+                        <span className={`text-[11px] font-semibold ${on ? "text-primary" : "text-muted-foreground"}`}>{on ? "On" : "Off"}</span>
+                        <span className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${on ? "bg-primary" : "bg-muted-foreground/30"}`}>
+                          <span className={`inline-block size-4 rounded-full bg-white shadow-sm transition-transform ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+                        </span>
+                      </button>
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                       <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -554,8 +604,12 @@ export default function SettingsPage() {
                         View / Edit
                       </button>
                     </div>
+                    {!on && (
+                      <p className="mt-2 text-[11px] text-muted-foreground">Hidden: the {c.type} button is not shown on any page.</p>
+                    )}
                   </div>
-                ))}
+                  )
+                })}
               </div>
             ) : tab === "default-schedule" ? (
               <div className="space-y-4">

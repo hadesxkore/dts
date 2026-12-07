@@ -1,3 +1,4 @@
+import { useEnabledTemplates } from "@/lib/templateSettings"
 import { obrNoPrefix } from "../../lib/fund"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Download, History } from "lucide-react"
@@ -206,6 +207,8 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
 
   // Preview modal state
   const [preview, setPreview] = useState<{ type: "PR" | "OBR" | "DV" | "PO"; row: ReviewRow } | null>(null)
+  // Settings → Templates: a template switched off has its button hidden here.
+  const templatesOn = useEnabledTemplates()
   const [prActivePage, setPrActivePage] = useState(0)
   const prPageCount = preview?.type === "PR" ? splitPrPages((preview.row.doc as { prItems?: Array<{ description?: string }> }).prItems).length : 1
   const [prPdfBusy, setPrPdfBusy] = useState(false)
@@ -845,48 +848,56 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
                         <td className="px-4 py-3 align-top">
                           <div className="flex flex-col gap-1">
                             {r.obrAvail ? (
-                              <button
-                                type="button"
-                                onClick={() => setPreview({ type: "OBR", row: r })}
-                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
-                              >
-                                OBR
-                              </button>
+                              templatesOn.OBR ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreview({ type: "OBR", row: r })}
+                                  className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
+                                >
+                                  OBR
+                                </button>
+                              ) : null
                             ) : (
                               <span className="inline-flex items-center justify-center rounded bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                                 OBR
                               </span>
                             )}
                             {r.prAvail ? (
-                              <button
-                                type="button"
-                                onClick={() => setPreview({ type: "PR", row: r })}
-                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
-                              >
-                                PR
-                              </button>
+                              templatesOn.PR ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreview({ type: "PR", row: r })}
+                                  className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
+                                >
+                                  PR
+                                </button>
+                              ) : null
                             ) : (
                               <span className="inline-flex items-center justify-center rounded bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                                 PR
                               </span>
                             )}
                             {Boolean(String(r.supplier || (r.doc as any)?.supplier || "").trim()) && (
-                              <button
-                                type="button"
-                                onClick={() => setPreview({ type: "DV", row: r })}
-                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
-                              >
-                                DV
-                              </button>
+                              templatesOn.DV ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreview({ type: "DV", row: r })}
+                                  className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
+                                >
+                                  DV
+                                </button>
+                              ) : null
                             )}
                             {hasBacTransferredToGsoForPo(r) && (
-                              <button
-                                type="button"
-                                onClick={() => setPreview({ type: "PO", row: r })}
-                                className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
-                              >
-                                PO
-                              </button>
+                              templatesOn.PO ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreview({ type: "PO", row: r })}
+                                  className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
+                                >
+                                  PO
+                                </button>
+                              ) : null
                             )}
                             {r.driveLink ? (
                               <a

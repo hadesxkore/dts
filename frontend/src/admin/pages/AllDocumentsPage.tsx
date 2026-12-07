@@ -1,3 +1,4 @@
+import { useEnabledTemplates } from "@/lib/templateSettings"
 import { obrNoPrefix } from "../../lib/fund"
 import HistoryButton from "../../components/HistoryButton"
 import {
@@ -290,6 +291,8 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
   const [availableFunds, setAvailableFunds] = useState<string[]>([])
   const [phaseFilter, setPhaseFilter] = useState<'all' | 'ongoing' | 'returned' | 'completed'>('all')
   const [preview, setPreview] = useState<{ type: "PR" | "OBR" | "DV" | "PO"; row: RequestRow } | null>(null)
+  // Settings → Templates: a template switched off has its button hidden here.
+  const templatesOn = useEnabledTemplates()
   const [routingSlipDoc, setRoutingSlipDoc] = useState<ApiDocument | null>(null)
   const [logsDoc, setLogsDoc] = useState<RequestRow | null>(null)
   const [historyTab, setHistoryTab] = useState<"prevalidation" | "transactions" | "subdocuments">("transactions")
@@ -2354,25 +2357,30 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       }}
                     />
                     {r.particulars.pr ? (
-                      <button
+                      templatesOn.PR ? (
+                        <button
                         type="button"
                         onClick={() => setPreview({ type: "PR", row: r })}
                         className="inline-flex h-8 items-center justify-center rounded-md bg-info/10 px-3 text-xs font-semibold text-info transition hover:bg-info/15 focus:outline-none focus-visible:outline-none ring-1 ring-inset ring-info/25"
                       >
                         PR
                       </button>
+                      ) : null
                     ) : null}
                     {r.particulars.obr ? (
-                      <button
+                      templatesOn.OBR ? (
+                        <button
                         type="button"
                         onClick={() => setPreview({ type: "OBR", row: r })}
                         className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
                       >
                         OBR
                       </button>
+                      ) : null
                     ) : null}
                     {Boolean(String((r as any).supplier || (r.doc as any)?.supplier || r.status?.supplier?.[0]?.name || '').trim()) && (
-                      <button
+                      templatesOn.DV ? (
+                        <button
                         type="button"
                         onClick={() => setPreview({ type: "DV", row: r })}
                         className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-white transition hover:bg-primary/90 focus:outline-none focus-visible:outline-none"
@@ -2380,6 +2388,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       >
                         DV
                       </button>
+                      ) : null
                     )}
                     {r.particulars.driveLink ? (
                       <button
@@ -2509,7 +2518,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       <td className="w-[1%] px-4 py-3 align-top text-foreground/80">
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1">
-                            <button
+                            <button disabled={!templatesOn.PR}
                               type="button"
                               onClick={() => setPreview({ type: 'PR', row: r })}
                               className="block whitespace-nowrap text-left text-xs font-semibold text-info hover:underline focus:outline-none focus-visible:outline-none"
@@ -2517,7 +2526,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             >
                               PR No: <span className="font-normal text-foreground">{prNo || '—'}</span>
                             </button>
-                            <button
+                            <button disabled={!templatesOn.OBR}
                               type="button"
                               onClick={() => setPreview({ type: 'OBR', row: r })}
                               className="block whitespace-nowrap text-left text-xs font-semibold text-foreground hover:underline focus:outline-none focus-visible:outline-none"
@@ -2595,25 +2604,30 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       <td className="w-[1%] whitespace-nowrap px-4 py-3 align-top">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {r.particulars.pr ? (
-                            <button
+                            templatesOn.PR ? (
+                              <button
                               type="button"
                               onClick={() => setPreview({ type: "PR", row: r })}
                               className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                             >
                               PR
                             </button>
+                            ) : null
                           ) : null}
                           {r.particulars.obr ? (
-                            <button
+                            templatesOn.OBR ? (
+                              <button
                               type="button"
                               onClick={() => setPreview({ type: "OBR", row: r })}
                               className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
                             >
                               OBR
                             </button>
+                            ) : null
                           ) : null}
                           {Boolean(String((r as any).supplier || (r.doc as any)?.supplier || r.status?.supplier?.[0]?.name || '').trim()) && (
-                            <button
+                            templatesOn.DV ? (
+                              <button
                               type="button"
                               onClick={() => setPreview({ type: "DV", row: r })}
                               className="inline-flex h-6 items-center rounded-md border bg-card px-2 text-[11px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus:outline-none"
@@ -2621,9 +2635,11 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             >
                               DV
                             </button>
+                            ) : null
                           )}
                           {hasBacTransferredToGsoForPo(r) && (
-                            <button
+                            templatesOn.PO ? (
+                              <button
                               type="button"
                               onClick={() => setPreview({ type: "PO", row: r })}
                               className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:pointer-events-none"
@@ -2631,6 +2647,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                             >
                               PO
                             </button>
+                            ) : null
                           )}
                           {r.particulars.driveLink ? (
                             <button

@@ -113,4 +113,49 @@ router.put('/special-dates', authenticateToken, async (req, res) => {
   }
 });
 
+const TEMPLATE_TYPES = ['PR', 'OBR', 'PO', 'DV'];
+
+/** { PR, OBR, PO, DV } – a missing value counts as on. */
+function templatesOf(settings) {
+  const saved = settings?.enabledTemplates || {};
+  return Object.fromEntries(TEMPLATE_TYPES.map((t) => [t, saved[t] !== false]));
+}
+
+/** GET /api/settings/templates  – public: which print templates are shown */
+router.get('/templates', async (req, res) => {
+  try {
+    const settings = await SystemSettings.findOne({ key: 'global' }).lean();
+    res.json({ enabledTemplates: templatesOf(settings) });
+  } catch (err) {
+    console.error('GET /api/settings/templates error:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+/** PUT /api/settings/templates  – admin only: { enabledTemplates: { PR: true, PO: false, ... } } */
+router.put('/templates', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    const input = req.body?.enabledTemplates;
+    if (!input || typeof input !== 'object') {
+      return res.status(400).json({ message: 'enabledTemplates is required' });
+    }
+    const $set = {};
+    for (const t of TEMPLATE_TYPES) {
+      if (typeof input[t] === 'boolean') $set[`enabledTemplates.${t}`] = input[t];
+    }
+    const settings = await SystemSettings.findOneAndUpdate(
+      { key: 'global' },
+      { $set },
+      { upsert: true, new: true, runValidators: true }
+    ).lean();
+    res.json({ message: 'Templates saved', enabledTemplates: templatesOf(settings) });
+  } catch (err) {
+    console.error('PUT /api/settings/templates error:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 module.exports = router;

@@ -28,6 +28,14 @@ const systemSettingsSchema = new mongoose.Schema({
     sunday:    { type: dayScheduleSchema, default: () => ({ enabled: false, from: '',       to: ''      }) },
   },
   specialDates: { type: [specialDateSchema], default: [] },
+  // Which print templates are shown (Settings → Templates). Off = its button is
+  // hidden on every page.
+  enabledTemplates: {
+    PR:  { type: Boolean, default: true },
+    OBR: { type: Boolean, default: true },
+    PO:  { type: Boolean, default: true },
+    DV:  { type: Boolean, default: true },
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('SystemSettings', systemSettingsSchema);
