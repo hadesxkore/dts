@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   CalendarDays,
   CalendarOff,
   CalendarPlus,
@@ -8,11 +9,13 @@ import {
   Copy,
   Eye,
   FileText,
+  Hourglass,
   KeyRound,
   LayoutTemplate,
   LoaderCircle,
   Plus,
   Repeat,
+  RotateCcw,
   Save,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -104,14 +107,63 @@ const TEMPLATE_CARDS: Array<{ type: TemplateType; name: string; description: str
 const SETTINGS_INPUT =
   "h-9 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-xs transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
 
+/** Minutes since midnight of an "HH:MM" time (NaN when invalid). */
+function timeToMinutes(t: string | null | undefined): number {
+  const m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(t || ""))
+  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN
+}
+
 /** Minutes between two "HH:MM" times (0 when invalid). */
 function minutesBetween(from: string, to: string): number {
-  const parse = (t: string) => {
-    const m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(t || ""))
-    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN
-  }
-  const diff = parse(to) - parse(from)
+  const diff = timeToMinutes(to) - timeToMinutes(from)
   return Number.isFinite(diff) && diff > 0 ? diff : 0
+}
+
+/** "17:00" → "5:00 PM". */
+function formatTime(t: string | null | undefined): string {
+  const mins = timeToMinutes(t)
+  if (!Number.isFinite(mins)) return "--"
+  const h = Math.floor(mins / 60)
+  const m = String(mins % 60).padStart(2, "0")
+  return `${h % 12 || 12}:${m} ${h >= 12 ? "PM" : "AM"}`
+}
+
+/** 90 → "1h 30m", 480 → "8 hrs". */
+function formatDuration(mins: number): string {
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  if (!m) return `${h} ${h === 1 ? "hr" : "hrs"}`
+  return h ? `${h}h ${m}m` : `${m}m`
+}
+
+/** "Labor Day (Regular Holiday)" → { name: "Labor Day", kind: "Regular Holiday" }. */
+function splitSpecialDateDescription(description: string): { name: string; kind: string | null } {
+  const m = /^(.*\S)\s*\(([^()]+)\)\s*$/.exec(description || "")
+  return m ? { name: m[1], kind: m[2] } : { name: description, kind: null }
+}
+
+function specialDateKindTone(kind: string): string {
+  const k = kind.toLowerCase()
+  if (k.includes("regular")) return "bg-destructive/10 text-destructive"
+  if (k.includes("working") && !k.includes("non-working")) return "bg-success/10 text-success"
+  return "bg-warning/12 text-warning"
+}
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+        checked ? "bg-primary" : "bg-muted-foreground/25"
+      }`}
+    >
+      <span className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-5" : "translate-x-0.5"}`} />
+    </button>
+  )
 }
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api'
@@ -235,13 +287,19 @@ export default function SettingsPage() {
     sunday: { enabled: false, from: '', to: '' },
   })
   const [scheduleSaving, setScheduleSaving] = useState(false)
+  // Last saved schedule, to show unsaved changes and to discard them.
+  const [savedSchedule, setSavedSchedule] = useState(defaultSchedule)
+  const scheduleDirty = JSON.stringify(defaultSchedule) !== JSON.stringify(savedSchedule)
 
   // Load persisted schedule from API
   useEffect(() => {
     fetch(`${API_URL}/settings/schedule`)
       .then((r) => r.ok ? r.json() : null)
       .then((data) => {
-        if (data?.defaultSchedule) setDefaultSchedule(data.defaultSchedule)
+        if (data?.defaultSchedule) {
+          setDefaultSchedule(data.defaultSchedule)
+          setSavedSchedule(data.defaultSchedule)
+        }
       })
       .catch(() => { /* ignore – use default */ })
   }, [])
@@ -293,6 +351,7 @@ export default function SettingsPage() {
         toast.error(errData.message || 'Failed to save schedule.')
       } else {
         setWorkSettings({ schedule: defaultSchedule })
+        setSavedSchedule(defaultSchedule)
         toast.success('Schedule saved. Deadlines now count only these working hours.')
       }
     } catch {
@@ -428,7 +487,10 @@ export default function SettingsPage() {
   const scheduleSummary = useMemo(() => {
     const days = WEEKDAYS.filter((d) => defaultSchedule[d.key]?.enabled)
     const minutes = days.reduce((sum, d) => sum + minutesBetween(defaultSchedule[d.key].from, defaultSchedule[d.key].to), 0)
-    return { workingDays: days.length, hours: Math.round((minutes / 60) * 10) / 10 }
+    const ranges = new Set(days.map((d) => `${defaultSchedule[d.key].from}-${defaultSchedule[d.key].to}`))
+    const first = days[0] ? defaultSchedule[days[0].key] : null
+    const officeHours = !first ? "Closed" : ranges.size === 1 ? `${formatTime(first.from)} – ${formatTime(first.to)}` : "Varies by day"
+    return { workingDays: days.length, hours: Math.round((minutes / 60) * 10) / 10, officeHours }
   }, [defaultSchedule])
 
   const passwordChecks = useMemo(
@@ -529,15 +591,34 @@ export default function SettingsPage() {
               </p>
             </div>
             {tab === "default-schedule" ? (
-              <button
-                type="button"
-                onClick={saveSchedule}
-                disabled={scheduleSaving}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-60"
-              >
-                {scheduleSaving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-                {scheduleSaving ? "Saving…" : "Save Schedule"}
-              </button>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {scheduleDirty && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/12 px-2.5 py-1 text-[11px] font-semibold text-warning">
+                      <span className="size-1.5 rounded-full bg-warning" />
+                      Unsaved changes
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDefaultSchedule(savedSchedule)}
+                      disabled={scheduleSaving}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground shadow-xs transition hover:bg-muted disabled:opacity-60"
+                    >
+                      <RotateCcw className="size-4" />
+                      Discard
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={saveSchedule}
+                  disabled={scheduleSaving || !scheduleDirty}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {scheduleSaving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+                  {scheduleSaving ? "Saving…" : "Save Schedule"}
+                </button>
+              </div>
             ) : tab === "special-dates" ? (
               <button
                 type="button"
@@ -612,17 +693,32 @@ export default function SettingsPage() {
                 })}
               </div>
             ) : tab === "default-schedule" ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border border-border/80 bg-muted/30 px-4 py-3">
-                    <div className="text-xl font-semibold tabular-nums text-foreground">{scheduleSummary.workingDays}</div>
-                    <div className="text-xs text-muted-foreground">Working days / week</div>
-                  </div>
-                  <div className="rounded-lg border border-border/80 bg-muted/30 px-4 py-3">
-                    <div className="text-xl font-semibold tabular-nums text-foreground">{scheduleSummary.hours}</div>
-                    <div className="text-xs text-muted-foreground">Working hours / week</div>
-                  </div>
-                  <div className="col-span-2 flex items-center rounded-lg border border-dashed border-border px-4 py-3 sm:col-span-1">
+              <div className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    { icon: <CalendarCheck className="size-4" />, label: "Working days", value: String(scheduleSummary.workingDays), unit: "of 7 days" },
+                    { icon: <Hourglass className="size-4" />, label: "Hours per week", value: String(scheduleSummary.hours), unit: "hrs" },
+                    { icon: <Clock className="size-4" />, label: "Office hours", value: scheduleSummary.officeHours, unit: "" },
+                  ].map((s) => (
+                    <div key={s.label} className="flex items-center gap-3 rounded-xl border border-border/80 bg-card px-4 py-3.5 shadow-xs">
+                      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">{s.icon}</span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{s.label}</div>
+                        <div className="mt-0.5 flex items-baseline gap-1.5">
+                          <span className="truncate text-lg font-semibold tabular-nums text-foreground">{s.value}</span>
+                          {s.unit && <span className="text-xs text-muted-foreground">{s.unit}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-border/80">
+                  <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
+                    <div>
+                      <div className="text-sm font-semibold text-foreground">Weekly hours</div>
+                      <div className="text-[11px] text-muted-foreground">Turn a day on to set its office hours.</div>
+                    </div>
                     <button
                       type="button"
                       onClick={() =>
@@ -633,121 +729,106 @@ export default function SettingsPage() {
                           return next
                         })
                       }
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-xs font-medium text-foreground shadow-xs transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
                     >
                       <Copy className="size-3.5" />
                       Copy Monday to Tue–Fri
                     </button>
                   </div>
-                </div>
 
-                <div className="overflow-hidden rounded-xl border border-border/80">
-                  {WEEKDAYS.map((d, idx) => {
-                    const day = defaultSchedule[d.key]
-                    const mins = day.enabled ? minutesBetween(day.from, day.to) : 0
-                    const invalid = day.enabled && (!day.from || !day.to || mins <= 0)
-                    return (
-                      <div
-                        key={d.key}
-                        className={`flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center ${idx > 0 ? "border-t border-border" : ""} ${
-                          day.enabled ? "bg-card" : "bg-muted/30"
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center justify-between gap-3 sm:w-56">
+                  <div className="hidden grid-cols-[200px_300px_minmax(0,1fr)_80px] items-center gap-6 border-b border-border px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground lg:grid">
+                    <span>Day</span>
+                    <span>Hours</span>
+                    <div className="flex justify-between normal-case tracking-normal tabular-nums">
+                      {["12 AM", "6 AM", "12 PM", "6 PM", "12 AM"].map((t, i) => (
+                        <span key={i}>{t}</span>
+                      ))}
+                    </div>
+                    <span className="text-right">Total</span>
+                  </div>
+
+                  <ul className="divide-y divide-border">
+                    {WEEKDAYS.map((d) => {
+                      const day = defaultSchedule[d.key]
+                      const mins = day.enabled ? minutesBetween(day.from, day.to) : 0
+                      const invalid = day.enabled && (!day.from || !day.to || mins <= 0)
+                      const start = timeToMinutes(day.from)
+                      const toggleDay = () =>
+                        setDefaultSchedule((v) => ({
+                          ...v,
+                          [d.key]: {
+                            ...v[d.key],
+                            enabled: !v[d.key].enabled,
+                            from: !v[d.key].enabled ? v[d.key].from || "08:00" : v[d.key].from,
+                            to: !v[d.key].enabled ? v[d.key].to || "17:00" : v[d.key].to,
+                          },
+                        }))
+                      return (
+                        <li
+                          key={d.key}
+                          className={`grid items-center gap-3 px-4 py-3 transition sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:gap-6 lg:grid-cols-[200px_300px_minmax(0,1fr)_80px] ${
+                            day.enabled ? "bg-card hover:bg-muted/20" : "bg-muted/25"
+                          }`}
+                        >
                           <div className="flex items-center gap-3">
-                            <span
-                              className={`inline-flex size-9 items-center justify-center rounded-lg text-xs font-bold ${
-                                day.enabled ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-                              }`}
-                            >
-                              {d.short}
-                            </span>
-                            <div>
+                            <Toggle checked={day.enabled} onChange={toggleDay} label={`${d.label} working day`} />
+                            <div className="min-w-0">
                               <div className={`text-sm font-medium ${day.enabled ? "text-foreground" : "text-muted-foreground"}`}>{d.label}</div>
                               <div className={`text-[11px] ${day.enabled ? "text-success" : "text-muted-foreground"}`}>
-                                {day.enabled ? "Working day" : "Closed / Off"}
+                                {day.enabled ? "Working day" : "Closed"}
                               </div>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={day.enabled}
-                            aria-label={`${d.label} working day`}
-                            onClick={() =>
-                              setDefaultSchedule((v) => ({
-                                ...v,
-                                [d.key]: {
-                                  ...v[d.key],
-                                  enabled: !v[d.key].enabled,
-                                  from: !v[d.key].enabled ? v[d.key].from || "08:00" : v[d.key].from,
-                                  to: !v[d.key].enabled ? v[d.key].to || "17:00" : v[d.key].to,
-                                },
-                              }))
-                            }
-                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors sm:hidden ${
-                              day.enabled ? "bg-primary" : "bg-input"
-                            }`}
-                          >
-                            <span className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${day.enabled ? "translate-x-5" : "translate-x-0.5"}`} />
-                          </button>
-                        </div>
 
-                        <div className="flex flex-1 flex-wrap items-center gap-2">
-                          <input
-                            id={`${d.key}-from`}
-                            type="time"
-                            aria-label={`${d.label} start time`}
-                            value={day.from}
-                            disabled={!day.enabled}
-                            onChange={(e) => setDefaultSchedule((v) => ({ ...v, [d.key]: { ...v[d.key], from: e.target.value } }))}
-                            className={`${SETTINGS_INPUT} w-32 ${invalid ? "border-destructive/50" : ""}`}
-                          />
-                          <span className="text-xs text-muted-foreground">to</span>
-                          <input
-                            id={`${d.key}-to`}
-                            type="time"
-                            aria-label={`${d.label} end time`}
-                            value={day.to}
-                            disabled={!day.enabled}
-                            onChange={(e) => setDefaultSchedule((v) => ({ ...v, [d.key]: { ...v[d.key], to: e.target.value } }))}
-                            className={`${SETTINGS_INPUT} w-32 ${invalid ? "border-destructive/50" : ""}`}
-                          />
-                          <span className={`ml-1 text-xs tabular-nums ${invalid ? "text-destructive" : "text-muted-foreground"}`}>
-                            {!day.enabled ? "—" : invalid ? "Check times" : `${Math.round((mins / 60) * 10) / 10} hrs`}
-                          </span>
-                        </div>
+                          {day.enabled ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                id={`${d.key}-from`}
+                                type="time"
+                                aria-label={`${d.label} start time`}
+                                value={day.from}
+                                onChange={(e) => setDefaultSchedule((v) => ({ ...v, [d.key]: { ...v[d.key], from: e.target.value } }))}
+                                className={`${SETTINGS_INPUT} min-w-0 flex-1 ${invalid ? "border-destructive/50" : ""}`}
+                              />
+                              <span className="text-xs text-muted-foreground">to</span>
+                              <input
+                                id={`${d.key}-to`}
+                                type="time"
+                                aria-label={`${d.label} end time`}
+                                value={day.to}
+                                onChange={(e) => setDefaultSchedule((v) => ({ ...v, [d.key]: { ...v[d.key], to: e.target.value } }))}
+                                className={`${SETTINGS_INPUT} min-w-0 flex-1 ${invalid ? "border-destructive/50" : ""}`}
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex h-9 items-center rounded-lg border border-dashed border-border px-3 text-xs text-muted-foreground">
+                              No office hours
+                            </div>
+                          )}
 
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={day.enabled}
-                          aria-label={`${d.label} working day`}
-                          onClick={() =>
-                            setDefaultSchedule((v) => ({
-                              ...v,
-                              [d.key]: {
-                                ...v[d.key],
-                                enabled: !v[d.key].enabled,
-                                from: !v[d.key].enabled ? v[d.key].from || "08:00" : v[d.key].from,
-                                to: !v[d.key].enabled ? v[d.key].to || "17:00" : v[d.key].to,
-                              },
-                            }))
-                          }
-                          className={`relative hidden h-6 w-11 shrink-0 items-center rounded-full transition-colors sm:inline-flex ${
-                            day.enabled ? "bg-primary" : "bg-input"
-                          }`}
-                        >
-                          <span className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${day.enabled ? "translate-x-5" : "translate-x-0.5"}`} />
-                        </button>
-                      </div>
-                    )
-                  })}
+                          <div className="relative hidden h-2 rounded-full bg-muted lg:block" aria-hidden="true">
+                            {[25, 50, 75].map((p) => (
+                              <span key={p} className="absolute inset-y-0 w-px bg-border" style={{ left: `${p}%` }} />
+                            ))}
+                            {day.enabled && !invalid && Number.isFinite(start) && (
+                              <span
+                                className="absolute inset-y-0 rounded-full bg-primary"
+                                style={{ left: `${(start / 1440) * 100}%`, width: `${(mins / 1440) * 100}%` }}
+                              />
+                            )}
+                          </div>
+
+                          <div className={`text-sm tabular-nums sm:text-right ${invalid ? "text-destructive" : day.enabled ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+                            {!day.enabled ? "—" : invalid ? "Check times" : formatDuration(mins)}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
-                <p className="text-[11px] text-muted-foreground">Changes take effect after you click “Save Schedule”.</p>
               </div>
             ) : tab === "special-dates" ? (
-              <div className="grid gap-5 xl:grid-cols-2">
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
                 {(
                   [
                     { section: "recurrent" as const, title: "Recurrent", subtitle: "Repeats every year", icon: <Repeat className="size-4" />, tone: "bg-primary/10 text-primary" },
@@ -756,7 +837,10 @@ export default function SettingsPage() {
                 ).map((group) => {
                   const items = sortedSpecialDates(group.section)
                   return (
-                    <div key={group.section} className="overflow-hidden rounded-xl border border-border/80">
+                    <div
+                      key={group.section}
+                      className={`@container overflow-hidden rounded-xl border border-border/80 ${group.section === "non-recurrent" ? "xl:sticky xl:top-4" : ""}`}
+                    >
                       <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <span className={`inline-flex size-8 items-center justify-center rounded-lg ${group.tone}`}>{group.icon}</span>
@@ -771,7 +855,7 @@ export default function SettingsPage() {
                       </div>
 
                       {items.length === 0 ? (
-                        <div className="flex flex-col items-center px-4 py-10 text-center">
+                        <div className="flex flex-col items-center px-4 py-8 text-center">
                           <span className="inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
                             <CalendarOff className="size-5" />
                           </span>
@@ -803,6 +887,7 @@ export default function SettingsPage() {
                                   {m.items.map((d) => {
                                     const dt = new Date(`${d.date}T00:00:00`)
                                     const valid = Number.isFinite(dt.getTime())
+                                    const { name, kind } = splitSpecialDateDescription(d.description)
                                     return (
                                       <li key={d.id} className={`group flex items-center gap-3 px-4 py-3 transition hover:bg-muted/30 ${isCurrent ? "bg-primary/[0.03]" : ""}`}>
                                         <div className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-lg border border-border bg-card text-center">
@@ -811,29 +896,36 @@ export default function SettingsPage() {
                                           </span>
                                           <span className="py-0.5 text-base font-bold leading-tight text-foreground">{valid ? dt.getDate() : "?"}</span>
                                         </div>
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex min-w-0 items-center gap-2">
-                                            <span className="truncate text-sm font-medium text-foreground">{d.description || "Untitled event"}</span>
-                                            {isSpecialDateToday(d) && (
-                                              <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Today</span>
-                                            )}
-                                          </div>
-                                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                                            <span>
+                                        <div className="min-w-0 flex-1 @lg:flex @lg:items-center @lg:justify-between @lg:gap-4">
+                                          <div className="min-w-0">
+                                            <div className="flex min-w-0 items-center gap-2">
+                                              <span className="truncate text-sm font-medium text-foreground" title={name}>{name || "Untitled event"}</span>
+                                              {isSpecialDateToday(d) && (
+                                                <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Today</span>
+                                              )}
+                                            </div>
+                                            <div className="mt-0.5 text-[11px] text-muted-foreground">
                                               {valid
                                                 ? group.section === "recurrent"
                                                   ? `Every ${dt.toLocaleDateString(undefined, { month: "long", day: "numeric" })}`
                                                   : dt.toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })
                                                 : d.date}
-                                            </span>
+                                            </div>
+                                          </div>
+                                          <div className="mt-1.5 flex shrink-0 flex-wrap items-center gap-1.5 @lg:mt-0 @lg:justify-end">
+                                            {kind && (
+                                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${specialDateKindTone(kind)}`}>
+                                                {kind}
+                                              </span>
+                                            )}
                                             {!d.from && !d.to ? (
-                                              <span className="inline-flex items-center rounded-full bg-warning/12 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                                              <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                                                 No work
                                               </span>
                                             ) : (
                                               <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground/80">
                                                 <Clock className="size-3" />
-                                                {d.from ?? "--"} – {d.to ?? "--"}
+                                                {formatTime(d.from)} – {formatTime(d.to)}
                                               </span>
                                             )}
                                           </div>
