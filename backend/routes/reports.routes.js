@@ -3,7 +3,7 @@ const { authenticateToken } = require('./auth.routes');
 const Document = require('../models/Document');
 const Office = require('../models/Office');
 const { officeActivityHandler } = require('./officeReport');
-const { adminOfficeListHandler, adminOfficeSummaryHandler } = require('./adminOfficeSummary');
+const { adminOfficeListHandler, adminOfficeSummaryHandler, adminProcurementSummaryHandler } = require('./adminOfficeSummary');
 
 const router = express.Router();
 
@@ -635,5 +635,6 @@ router.get('/office-activity', authenticateToken, officeActivityHandler);
 // Admin: per-office summary (single / range / multiple dates, selected offices)
 router.get('/admin/offices', authenticateToken, adminOfficeListHandler);
 router.get('/admin/office-summary', authenticateToken, adminOfficeSummaryHandler);
+router.get('/admin/procurement-summary', authenticateToken, adminProcurementSummaryHandler);
 
 module.exports = router;

@@ -63,3 +63,11 @@ export function periodLabelFor(mode: DateMode, days: string[]): string {
   if (mode === "range") return `${formatDay(days[0])} – ${formatDay(days[days.length - 1])}`
   return `${days.length} selected dates`
 }
+
+/** The report period, shared by the admin End User and Procurement reports. */
+export type ReportPeriodProps = {
+  dates: DateSelection
+  setDates: (d: DateSelection) => void
+  pendingDate: string
+  setPendingDate: (d: string) => void
+}

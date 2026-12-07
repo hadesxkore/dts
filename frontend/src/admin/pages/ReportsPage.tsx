@@ -4,9 +4,7 @@ import {
   BarChart3,
   Building2,
   CalendarDays,
-  Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   FileSpreadsheet,
   FileText,
@@ -14,8 +12,8 @@ import {
   LoaderCircle,
   Printer,
   RefreshCw,
-  Search,
   Undo2,
+  Users,
   X,
   XCircle,
 } from "lucide-react"
@@ -23,8 +21,9 @@ import API_URL from "../../lib/api"
 import { toast } from "../../lib/toast"
 import { toOfficeAcronym } from "../../utils/officeAcronym"
 import { DateSelector, Segmented } from "../../components/reports/reportShared"
+import OfficePicker, { type OfficeOption } from "../../components/reports/OfficePicker"
+import ProcurementReport from "./ProcurementReport"
 import {
-  REPORT_INPUT,
   dateSelectionParams,
   escapeHtml,
   formatDay,
@@ -34,13 +33,12 @@ import {
   validateDateSelection,
   type DateMode,
   type DateSelection,
+  type ReportPeriodProps,
 } from "../../components/reports/reportUtils"
 
 /* ------------------------------------------------------------------ types */
 
 type Bucket = "ongoing" | "returned" | "completed" | "cancelled"
-
-type OfficeOption = { name: string; description: string; type: string; archived: boolean }
 
 type SummaryDocument = {
   id: string
@@ -125,164 +123,16 @@ function DistributionBar({ counts, total }: { counts: Record<Bucket, number>; to
   )
 }
 
-/** Dropdown with search and checkboxes; no selection = all offices. */
-function OfficePicker({
-  options,
-  filtered,
-  loading,
-  selected,
-  onToggle,
-  onChange,
-  search,
-  onSearch,
-}: {
-  options: OfficeOption[]
-  filtered: OfficeOption[]
-  loading: boolean
-  selected: string[]
-  onToggle: (name: string) => void
-  onChange: (names: string[]) => void
-  search: string
-  onSearch: (v: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false)
-    }
-    document.addEventListener("mousedown", onDown)
-    document.addEventListener("keydown", onKey)
-    return () => {
-      document.removeEventListener("mousedown", onDown)
-      document.removeEventListener("keydown", onKey)
-    }
-  }, [open])
-
-  const label =
-    selected.length === 0
-      ? "All offices"
-      : selected.length <= 2
-        ? selected.map((n) => toOfficeAcronym(n) || n).join(", ")
-        : `${selected.length} offices selected`
-
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        className={`flex h-10 w-full items-center gap-2 rounded-lg border bg-card px-3 text-left text-sm shadow-xs transition ${
-          open ? "border-primary ring-2 ring-primary/20" : "border-input hover:border-primary/40"
-        }`}
-      >
-        <Building2 className="size-4 shrink-0 text-muted-foreground" />
-        <span className={`min-w-0 flex-1 truncate ${selected.length ? "font-medium text-foreground" : "text-foreground/80"}`}>{label}</span>
-        {selected.length ? (
-          <span className="rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold tabular-nums text-primary">{selected.length}</span>
-        ) : null}
-        <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      {selected.length ? (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {selected.slice(0, 6).map((n) => (
-            <span key={n} className="inline-flex h-6 items-center gap-1 rounded-full bg-primary/10 pl-2 pr-0.5 text-[11px] font-medium text-primary" title={n}>
-              {toOfficeAcronym(n) || n}
-              <button type="button" onClick={() => onToggle(n)} className="inline-flex size-5 items-center justify-center rounded-full hover:bg-primary/15" aria-label={`Remove ${n}`}>
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
-          {selected.length > 6 ? <span className="self-center text-[11px] text-muted-foreground">+{selected.length - 6} more</span> : null}
-          <button type="button" onClick={() => onChange([])} className="ml-1 self-center text-[11px] font-medium text-muted-foreground hover:text-destructive">
-            Clear
-          </button>
-        </div>
-      ) : (
-        <p className="mt-2 text-[11px] text-muted-foreground">All {options.length || ""} offices are included.</p>
-      )}
-
-      {open ? (
-        <div className="absolute right-0 z-30 mt-2 w-full min-w-[300px] overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-          <div className="border-b border-border p-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                autoFocus
-                value={search}
-                onChange={(e) => onSearch(e.target.value)}
-                placeholder="Search offices…"
-                className={`${REPORT_INPUT} w-full pl-8`}
-                aria-label="Search offices"
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between px-3 py-1.5 text-[11px]">
-            <span className="text-muted-foreground">{selected.length ? `${selected.length} selected` : "None selected = all offices"}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onChange(Array.from(new Set([...selected, ...filtered.map((o) => o.name)])))}
-                className="font-semibold text-primary hover:underline"
-              >
-                Select {search.trim() ? "shown" : "all"}
-              </button>
-              <button type="button" onClick={() => onChange([])} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
-                Clear
-              </button>
-            </div>
-          </div>
-          <ul role="listbox" aria-multiselectable="true" className="max-h-72 overflow-y-auto border-t border-border py-1">
-            {loading ? (
-              <li className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                <LoaderCircle className="size-4 animate-spin" />
-                Loading offices…
-              </li>
-            ) : filtered.length === 0 ? (
-              <li className="py-6 text-center text-xs text-muted-foreground">No offices found.</li>
-            ) : (
-              filtered.map((o) => {
-                const checked = selected.includes(o.name)
-                return (
-                  <li key={o.name} role="option" aria-selected={checked}>
-                    <button
-                      type="button"
-                      onClick={() => onToggle(o.name)}
-                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition ${checked ? "bg-primary/5" : "hover:bg-muted/50"}`}
-                    >
-                      <span
-                        className={`inline-flex size-4 shrink-0 items-center justify-center rounded border ${
-                          checked ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"
-                        }`}
-                      >
-                        {checked ? <Check className="size-3" /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-foreground">{o.name}</span>
-                        {o.description ? <span className="block truncate text-[11px] text-muted-foreground">{o.description}</span> : null}
-                      </span>
-                      {o.archived ? <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Archived</span> : null}
-                    </button>
-                  </li>
-                )
-              })
-            )}
-          </ul>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 /* ------------------------------------------------------------------ page */
 
+type ReportKind = "end-user" | "procurement"
+
+const REPORT_KINDS: Array<{ kind: ReportKind; label: string; description: string; icon: ReactNode }> = [
+  { kind: "end-user", label: "End User Report", description: "Documents filed by requesting offices", icon: <Users className="size-4" /> },
+  { kind: "procurement", label: "Procurement Report", description: "Actions taken by procurement offices", icon: <Building2 className="size-4" /> },
+]
+
+/** Reports page: End User and Procurement reports, sharing the selected period. */
 export default function ReportsPage({ title = "Reports" }: { title?: string }) {
   const today = useMemo(() => toDayKey(new Date()), [])
   const monthStart = useMemo(() => {
@@ -290,6 +140,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
     return toDayKey(new Date(d.getFullYear(), d.getMonth(), 1))
   }, [])
 
+  const [kind, setKind] = useState<ReportKind>("end-user")
   const [dates, setDates] = useState<DateSelection>({
     mode: "range",
     singleDate: today,
@@ -298,7 +149,53 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
     multiDates: [today],
   })
   const [pendingDate, setPendingDate] = useState(today)
+  const period = { dates, setDates, pendingDate, setPendingDate }
 
+  return (
+    <div className="w-full space-y-6">
+      <header className="flex items-start gap-3">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <BarChart3 className="size-5" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">Separate reports for requesting offices (End Users) and procurement offices.</p>
+        </div>
+      </header>
+
+      <div role="tablist" aria-label="Report type" className="grid gap-2 rounded-xl border border-border/80 bg-card p-1.5 shadow-xs sm:grid-cols-2">
+        {REPORT_KINDS.map((k) => {
+          const active = kind === k.kind
+          return (
+            <button
+              key={k.kind}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setKind(k.kind)}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                active ? "bg-primary/10 text-primary" : "text-foreground/80 hover:bg-muted"
+              }`}
+            >
+              <span className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                {k.icon}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{k.label}</span>
+                <span className={`block truncate text-xs ${active ? "text-primary/80" : "text-muted-foreground"}`}>{k.description}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {kind === "end-user" ? <EndUserReport {...period} /> : <ProcurementReport {...period} />}
+    </div>
+  )
+}
+
+/** End User report: documents filed per requesting office, by status. */
+function EndUserReport({ dates, setDates, pendingDate, setPendingDate }: ReportPeriodProps) {
   const [officeOptions, setOfficeOptions] = useState<OfficeOption[]>([])
   const [officesLoading, setOfficesLoading] = useState(false)
   const [officeSearch, setOfficeSearch] = useState("")
@@ -322,7 +219,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
       try {
         setOfficesLoading(true)
         const token = localStorage.getItem("token")
-        const res = await fetch(`${API_URL}/reports/admin/offices`, { headers: { Authorization: `Bearer ${token}` } })
+        const res = await fetch(`${API_URL}/reports/admin/offices?kind=end-user`, { headers: { Authorization: `Bearer ${token}` } })
         if (!res.ok) throw new Error()
         const data = (await res.json()) as { offices?: OfficeOption[] }
         setOfficeOptions(Array.isArray(data.offices) ? data.offices : [])
@@ -441,7 +338,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
       })
       .join("")
 
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>DTS Office Summary – ${escapeHtml(periodLabel)}</title>
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>DTS End User Report – ${escapeHtml(periodLabel)}</title>
       <style>
         *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:28px;font-size:11.5px}
         h1{font-size:18px;margin:0} h2{font-size:13px;margin:18px 0 8px} h3{font-size:13px;margin:0 0 4px} h4{font-size:11.5px;margin:10px 0 4px}
@@ -455,7 +352,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
         @media print{body{margin:12mm}}
       </style></head><body>
       <h1>Bataan Document Tracking System</h1>
-      <div class="muted">Office Summary Report</div>
+      <div class="muted">End User Report — documents filed per requesting office</div>
       <div class="meta"><b>Period:</b> ${escapeHtml(periodLabel)}${
         report.mode === "multiple" ? `<br/><b>Dates:</b> ${escapeHtml(report.days.map((d) => formatDay(d)).join(", "))}` : ""
       }<br/><b>Offices:</b> ${escapeHtml(report.selectedOffices.length ? report.selectedOffices.join(", ") : "All offices")}<br/><b>Details shown:</b> ${escapeHtml(
@@ -479,7 +376,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
       const wb = XLSX.utils.book_new()
       const offices = outputOffices(!hideEmptyOffices)
       const summary: Array<Array<string | number>> = [
-        ["Bataan Document Tracking System — Office Summary Report"],
+        ["Bataan Document Tracking System — End User Report"],
         [],
         ["Period", periodLabel],
         ...(report.mode === "multiple" ? [["Dates", report.days.map((d) => formatDay(d)).join(", ")]] : []),
@@ -503,7 +400,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(details), "Details")
       }
       const fileDate = report.days.length === 1 ? report.days[0] : `${report.days[0]}_to_${report.days[report.days.length - 1]}`
-      XLSX.writeFile(wb, `DTS-Office-Summary-${fileDate}.xlsx`)
+      XLSX.writeFile(wb, `DTS-End-User-Report-${fileDate}.xlsx`)
       toast.success("The report has been exported successfully.")
     } catch {
       toast.error("Unable to export the report. Please try again.")
@@ -517,19 +414,11 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
   return (
     <div className="w-full space-y-6">
       {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <BarChart3 className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Documents filed per office on the selected date(s), by status, with the list of requests.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Documents filed by each requesting office on the selected date(s), by status, with the list of requests.
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setOutputDialog("print")}
@@ -571,7 +460,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
           <div className="w-full space-y-2 lg:w-80 lg:shrink-0">
             <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <Building2 className="size-3.5" />
-              Offices
+              Requesting offices
             </div>
             <OfficePicker
               options={officeOptions}
@@ -629,7 +518,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
           {/* What the numbers are for */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-foreground">Office Summary</h2>
+              <h2 className="text-base font-semibold text-foreground">End User Summary</h2>
               <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground/80">
                 <CalendarDays className="size-3.5 text-muted-foreground" />
                 {periodLabel}
@@ -667,7 +556,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
           <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-semibold text-foreground">Summary per Office</h3>
+                <h3 className="text-sm font-semibold text-foreground">Summary per Requesting Office</h3>
                 <p className="text-xs text-muted-foreground">
                   {visibleOffices.length} {visibleOffices.length === 1 ? "office" : "offices"} · click a row to see its documents
                 </p>
@@ -890,7 +779,7 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
                 </span>
                 <div className="min-w-0">
                   <h2 id="admin-report-output-title" className="text-base font-semibold text-foreground">
-                    {outputDialog === "print" ? "Print Office Summary" : "Export to Excel"}
+                    {outputDialog === "print" ? "Print End User Report" : "Export to Excel"}
                   </h2>
                   <p className="truncate text-xs text-muted-foreground">
                     {officesLabel} · {periodLabel}
