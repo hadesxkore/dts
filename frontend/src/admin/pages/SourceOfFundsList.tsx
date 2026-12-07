@@ -12,8 +12,37 @@ const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
 type SourceOfFund = {
   id: number
   name: string
+  acronym: string
   status: "active" | "archived"
   createdAt: string
+}
+
+/**
+ * Acronym suggested from a fund name: first letter of each word, keeping
+ * numbers/percentages and words already in capitals as they are.
+ * "Special Education Fund" → "SEF", "5% LDRRM Fund" → "5% LDRRMF".
+ */
+function suggestAcronym(name: string): string {
+  const out: string[] = []
+  let letters = ""
+  for (const word of name.trim().split(/\s+/).filter(Boolean)) {
+    if (/\d/.test(word)) {
+      if (letters) out.push(letters)
+      letters = ""
+      out.push(word)
+    } else if (/^[A-Z]{2,}$/.test(word)) {
+      letters += word
+    } else if (/^[a-z]/i.test(word) && !/^(of|and|the|for|in)$/i.test(word)) {
+      letters += word[0].toUpperCase()
+    }
+  }
+  if (letters) out.push(letters)
+  return out.join(" ")
+}
+
+/** "Special Education Fund (SEF)" */
+function withAcronym(s: { name: string; acronym: string }): string {
+  return s.acronym ? `${s.name} (${s.acronym})` : s.name
 }
 
 export default function SourceOfFundsList() {
@@ -29,7 +58,10 @@ export default function SourceOfFundsList() {
 
   const [form, setForm] = useState({
     name: "",
+    acronym: "",
   })
+  // Keep suggesting the acronym from the name until the admin types one.
+  const [acronymTouched, setAcronymTouched] = useState(false)
 
   const [deleteConfirm, setDeleteConfirm] = useState<SourceOfFund | null>(null)
 
@@ -51,6 +83,7 @@ export default function SourceOfFundsList() {
       const mapped: SourceOfFund[] = (data.sourceOfFunds || []).map((s: any) => ({
         id: Number(s.sourceOfFundId || s.id),
         name: String(s.name || ""),
+        acronym: String(s.acronym || ""),
         status: s.status === "archived" ? "archived" : "active",
         createdAt: s.createdAt ? new Date(s.createdAt).toLocaleString() : "",
       }))
@@ -69,7 +102,7 @@ export default function SourceOfFundsList() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return sources
-    return sources.filter((s) => s.name.toLowerCase().includes(q))
+    return sources.filter((s) => s.name.toLowerCase().includes(q) || s.acronym.toLowerCase().includes(q))
   }, [query, sources])
 
   const visible = useMemo(() => filtered.slice(0, pageSize), [filtered, pageSize])
@@ -97,7 +130,8 @@ export default function SourceOfFundsList() {
   }
 
   function resetForm() {
-    setForm({ name: "" })
+    setForm({ name: "", acronym: "" })
+    setAcronymTouched(false)
     setIsEditMode(false)
     setEditId(null)
   }
@@ -110,7 +144,10 @@ export default function SourceOfFundsList() {
   function openEditModal(source: SourceOfFund) {
     setForm({
       name: source.name,
+      // No acronym saved yet: suggest one, so Edit → Save is enough.
+      acronym: source.acronym || suggestAcronym(source.name),
     })
+    setAcronymTouched(Boolean(source.acronym))
     setIsEditMode(true)
     setEditId(source.id)
     setIsModalOpen(true)
@@ -119,6 +156,7 @@ export default function SourceOfFundsList() {
   async function submitForm(e: React.FormEvent) {
     e.preventDefault()
     const name = form.name.trim()
+    const acronym = form.acronym.trim().toUpperCase()
 
     if (!name) return
 
@@ -134,7 +172,7 @@ export default function SourceOfFundsList() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ name, acronym }),
         })
         if (!response.ok) {
           const msg = await response.text().catch(() => "")
@@ -147,7 +185,7 @@ export default function SourceOfFundsList() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ name, acronym }),
         })
         if (!response.ok) {
           const msg = await response.text().catch(() => "")
@@ -320,7 +358,10 @@ export default function SourceOfFundsList() {
                     />
                   </td>
                   <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{s.id}</td>
-                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">{s.name}</td>
+                  <td className="px-4 py-3 align-middle text-center font-medium text-foreground">
+                    {s.name}
+                    {s.acronym && <span className="ml-1 font-semibold text-primary">({s.acronym})</span>}
+                  </td>
                   <td className="px-4 py-3 align-middle text-center">
                     <span
                       className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-semibold ${
@@ -406,11 +447,36 @@ export default function SourceOfFundsList() {
                 <input
                   id="sofName"
                   value={form.name}
-                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                  onChange={(e) => {
+                    const name = e.target.value
+                    setForm((p) => ({ ...p, name, acronym: acronymTouched ? p.acronym : suggestAcronym(name) }))
+                  }}
                   className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
-                  placeholder="e.g., Special Education Fund (SEF)"
+                  placeholder="e.g., Special Education Fund"
                   required
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground/80" htmlFor="sofAcronym">
+                  Acronym
+                </label>
+                <input
+                  id="sofAcronym"
+                  value={form.acronym}
+                  maxLength={20}
+                  onChange={(e) => {
+                    setAcronymTouched(true)
+                    setForm((p) => ({ ...p, acronym: e.target.value.toUpperCase() }))
+                  }}
+                  className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm uppercase text-foreground focus:outline-none focus-visible:outline-none"
+                  placeholder="e.g., SEF"
+                />
+                {form.name.trim() && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Shown as <span className="font-semibold text-foreground">{withAcronym({ name: form.name.trim(), acronym: form.acronym.trim() })}</span>
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">

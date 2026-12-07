@@ -4,6 +4,11 @@ const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const router = express.Router();
 
+/** "sef " → "SEF" (at most 20 characters). */
+function cleanAcronym(v) {
+  return String(v ?? '').trim().toUpperCase().slice(0, 20);
+}
+
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -40,6 +45,7 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     const sourceOfFund = new SourceOfFund({
       sourceOfFundId: nextSourceOfFundId,
       name: trimmedName,
+      acronym: cleanAcronym(req.body?.acronym),
       status: 'active',
     });
 
@@ -62,9 +68,10 @@ router.patch('/:sourceOfFundId', authenticateToken, requireAdmin, async (req, re
       return res.status(400).json({ message: 'Invalid sourceOfFundId' });
     }
 
-    const { name, status } = req.body || {};
+    const { name, status, acronym } = req.body || {};
     const update = {};
     if (typeof name === 'string') update.name = name.trim();
+    if (typeof acronym === 'string') update.acronym = cleanAcronym(acronym);
     if (status === 'active' || status === 'archived') update.status = status;
 
     if (typeof update.name === 'string' && update.name) {
