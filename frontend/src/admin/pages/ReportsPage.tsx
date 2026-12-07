@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   Ban,
+  BarChart3,
   Building2,
+  CalendarDays,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   FileSpreadsheet,
   FileText,
@@ -18,7 +22,7 @@ import {
 import API_URL from "../../lib/api"
 import { toast } from "../../lib/toast"
 import { toOfficeAcronym } from "../../utils/officeAcronym"
-import { DateSelector } from "../../components/reports/reportShared"
+import { DateSelector, Segmented } from "../../components/reports/reportShared"
 import {
   REPORT_INPUT,
   dateSelectionParams,
@@ -76,24 +80,203 @@ type SummaryResponse = {
 
 const BUCKETS: Bucket[] = ["ongoing", "returned", "completed", "cancelled"]
 
-const BUCKET_META: Record<Bucket, { label: string; badge: string; text: string; icon: ReactNode; tone: string }> = {
-  ongoing: { label: "Ongoing", badge: "bg-info/10 text-info ring-info/25", text: "text-info", icon: <Clock className="size-5" />, tone: "bg-info/10 text-info" },
-  returned: { label: "Returned", badge: "bg-warning/12 text-warning ring-warning/25", text: "text-warning", icon: <Undo2 className="size-5" />, tone: "bg-warning/12 text-warning" },
-  completed: { label: "Completed", badge: "bg-success/10 text-success ring-success/25", text: "text-success", icon: <CheckCircle2 className="size-5" />, tone: "bg-success/10 text-success" },
-  cancelled: { label: "Cancelled", badge: "bg-destructive/10 text-destructive ring-destructive/25", text: "text-destructive", icon: <Ban className="size-5" />, tone: "bg-destructive/10 text-destructive" },
+const BUCKET_META: Record<Bucket, { label: string; badge: string; text: string; bar: string; icon: ReactNode; tone: string }> = {
+  ongoing: { label: "Ongoing", badge: "bg-info/10 text-info ring-info/25", text: "text-info", bar: "bg-info", icon: <Clock className="size-4" />, tone: "bg-info/10 text-info" },
+  returned: { label: "Returned", badge: "bg-warning/12 text-warning ring-warning/25", text: "text-warning", bar: "bg-warning", icon: <Undo2 className="size-4" />, tone: "bg-warning/12 text-warning" },
+  completed: { label: "Completed", badge: "bg-success/10 text-success ring-success/25", text: "text-success", bar: "bg-success", icon: <CheckCircle2 className="size-4" />, tone: "bg-success/10 text-success" },
+  cancelled: { label: "Cancelled", badge: "bg-destructive/10 text-destructive ring-destructive/25", text: "text-destructive", bar: "bg-destructive", icon: <Ban className="size-4" />, tone: "bg-destructive/10 text-destructive" },
 }
 
 /* -------------------------------------------------------- small pieces */
 
-function StatCard({ label, value, hint, icon, tone }: { label: string; value: string | number; hint?: string; icon: ReactNode; tone: string }) {
+function StatCard({ bucket, value, percent }: { bucket: Bucket; value: number; percent: number }) {
+  const meta = BUCKET_META[bucket]
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card p-4 shadow-xs">
-      <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg ${tone}`}>{icon}</span>
-      <div className="min-w-0">
-        <div className="truncate text-xl font-semibold leading-tight tabular-nums text-foreground">{value}</div>
-        <div className="mt-0.5 truncate text-xs text-muted-foreground">{label}</div>
-        {hint ? <div className="mt-0.5 truncate text-[11px] text-muted-foreground/80">{hint}</div> : null}
+    <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 shadow-xs">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground">{meta.label}</span>
+        <span className={`inline-flex size-8 items-center justify-center rounded-lg ${meta.tone}`}>{meta.icon}</span>
       </div>
+      <div className="mt-2">
+        <div className="flex items-baseline gap-2">
+          <span className="text-3xl font-semibold leading-none tracking-tight tabular-nums text-foreground">{value}</span>
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">{percent}%</span>
+        </div>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className={`h-full rounded-full transition-all ${meta.bar}`} style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Stacked bar: share of each status in an office's documents. */
+function DistributionBar({ counts, total }: { counts: Record<Bucket, number>; total: number }) {
+  if (!total) return <div className="h-2 rounded-full bg-muted" />
+  return (
+    <div
+      className="flex h-2 overflow-hidden rounded-full bg-muted"
+      title={BUCKETS.map((b) => `${BUCKET_META[b].label}: ${counts[b]}`).join(" · ")}
+    >
+      {BUCKETS.map((b) =>
+        counts[b] ? <div key={b} className={BUCKET_META[b].bar} style={{ width: `${(counts[b] / total) * 100}%` }} /> : null
+      )}
+    </div>
+  )
+}
+
+/** Dropdown with search and checkboxes; no selection = all offices. */
+function OfficePicker({
+  options,
+  filtered,
+  loading,
+  selected,
+  onToggle,
+  onChange,
+  search,
+  onSearch,
+}: {
+  options: OfficeOption[]
+  filtered: OfficeOption[]
+  loading: boolean
+  selected: string[]
+  onToggle: (name: string) => void
+  onChange: (names: string[]) => void
+  search: string
+  onSearch: (v: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [open])
+
+  const label =
+    selected.length === 0
+      ? "All offices"
+      : selected.length <= 2
+        ? selected.map((n) => toOfficeAcronym(n) || n).join(", ")
+        : `${selected.length} offices selected`
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`flex h-10 w-full items-center gap-2 rounded-lg border bg-card px-3 text-left text-sm shadow-xs transition ${
+          open ? "border-primary ring-2 ring-primary/20" : "border-input hover:border-primary/40"
+        }`}
+      >
+        <Building2 className="size-4 shrink-0 text-muted-foreground" />
+        <span className={`min-w-0 flex-1 truncate ${selected.length ? "font-medium text-foreground" : "text-foreground/80"}`}>{label}</span>
+        {selected.length ? (
+          <span className="rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold tabular-nums text-primary">{selected.length}</span>
+        ) : null}
+        <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {selected.length ? (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {selected.slice(0, 6).map((n) => (
+            <span key={n} className="inline-flex h-6 items-center gap-1 rounded-full bg-primary/10 pl-2 pr-0.5 text-[11px] font-medium text-primary" title={n}>
+              {toOfficeAcronym(n) || n}
+              <button type="button" onClick={() => onToggle(n)} className="inline-flex size-5 items-center justify-center rounded-full hover:bg-primary/15" aria-label={`Remove ${n}`}>
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+          {selected.length > 6 ? <span className="self-center text-[11px] text-muted-foreground">+{selected.length - 6} more</span> : null}
+          <button type="button" onClick={() => onChange([])} className="ml-1 self-center text-[11px] font-medium text-muted-foreground hover:text-destructive">
+            Clear
+          </button>
+        </div>
+      ) : (
+        <p className="mt-2 text-[11px] text-muted-foreground">All {options.length || ""} offices are included.</p>
+      )}
+
+      {open ? (
+        <div className="absolute right-0 z-30 mt-2 w-full min-w-[300px] overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+          <div className="border-b border-border p-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                autoFocus
+                value={search}
+                onChange={(e) => onSearch(e.target.value)}
+                placeholder="Search offices…"
+                className={`${REPORT_INPUT} w-full pl-8`}
+                aria-label="Search offices"
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-between px-3 py-1.5 text-[11px]">
+            <span className="text-muted-foreground">{selected.length ? `${selected.length} selected` : "None selected = all offices"}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChange(Array.from(new Set([...selected, ...filtered.map((o) => o.name)])))}
+                className="font-semibold text-primary hover:underline"
+              >
+                Select {search.trim() ? "shown" : "all"}
+              </button>
+              <button type="button" onClick={() => onChange([])} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
+                Clear
+              </button>
+            </div>
+          </div>
+          <ul role="listbox" aria-multiselectable="true" className="max-h-72 overflow-y-auto border-t border-border py-1">
+            {loading ? (
+              <li className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                <LoaderCircle className="size-4 animate-spin" />
+                Loading offices…
+              </li>
+            ) : filtered.length === 0 ? (
+              <li className="py-6 text-center text-xs text-muted-foreground">No offices found.</li>
+            ) : (
+              filtered.map((o) => {
+                const checked = selected.includes(o.name)
+                return (
+                  <li key={o.name} role="option" aria-selected={checked}>
+                    <button
+                      type="button"
+                      onClick={() => onToggle(o.name)}
+                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition ${checked ? "bg-primary/5" : "hover:bg-muted/50"}`}
+                    >
+                      <span
+                        className={`inline-flex size-4 shrink-0 items-center justify-center rounded border ${
+                          checked ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"
+                        }`}
+                      >
+                        {checked ? <Check className="size-3" /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-foreground">{o.name}</span>
+                        {o.description ? <span className="block truncate text-[11px] text-muted-foreground">{o.description}</span> : null}
+                      </span>
+                      {o.archived ? <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Archived</span> : null}
+                    </button>
+                  </li>
+                )
+              })
+            )}
+          </ul>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -151,11 +334,15 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
     })()
   }, [])
 
+  // Only the newest request may update the page (answers can arrive out of order).
+  const requestSeq = useRef(0)
+
   const generate = useCallback(async () => {
     if (selectionError) {
       toast.error(selectionError)
       return
     }
+    const seq = ++requestSeq.current
     try {
       setLoading(true)
       setError(null)
@@ -174,19 +361,24 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
         }
         throw new Error(msg || "Failed to generate the report.")
       }
-      setReport((await res.json()) as SummaryResponse)
+      const data = (await res.json()) as SummaryResponse
+      if (seq !== requestSeq.current) return
+      setReport(data)
       setOfficeTab({})
     } catch (e) {
+      if (seq !== requestSeq.current) return
       setError(e instanceof Error ? e.message : "Failed to generate the report.")
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }, [dates, selectedOffices, selectionError])
 
+  // The report follows the filters: regenerate shortly after the period or offices change.
   useEffect(() => {
-    void generate()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (selectionError) return
+    const t = setTimeout(() => void generate(), 350)
+    return () => clearTimeout(t)
+  }, [generate, selectionError])
 
   /* --------------------------------------------------------- derived */
   const filteredOfficeOptions = useMemo(() => {
@@ -319,22 +511,30 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
   }
 
   /* --------------------------------------------------------- render */
+  const total = report?.totals.total ?? 0
+  const share = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0)
+
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Summary per office of documents filed on the selected date(s), with the list of ongoing requests.
-          </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <BarChart3 className="size-5" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Documents filed per office on the selected date(s), by status, with the list of requests.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setOutputDialog("print")}
             disabled={!report || loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-card px-3.5 text-sm font-medium text-foreground shadow-xs transition hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-sm font-medium text-foreground shadow-xs transition hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Printer className="size-4" />
             Print
@@ -343,19 +543,22 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
             type="button"
             onClick={() => setOutputDialog("excel")}
             disabled={!report || loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-3.5 text-sm font-medium text-success shadow-xs transition hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-success px-3.5 text-sm font-medium text-white shadow-xs transition hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileSpreadsheet className="size-4" />
             Export Excel
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Filters */}
-      <div className="rounded-lg border border-border/80 bg-card shadow-xs">
-        <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="space-y-1.5 p-4">
-            <span className="text-xs font-medium text-foreground/80">Date selection</span>
+      <section className="rounded-xl border border-border/80 bg-card shadow-xs">
+        <div className="flex flex-col gap-5 p-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <CalendarDays className="size-3.5" />
+              Period
+            </div>
             <DateSelector
               value={dates}
               onChange={setDates}
@@ -365,99 +568,46 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
             />
           </div>
 
-          <div className="border-t border-border p-4 lg:border-l lg:border-t-0">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium text-foreground/80">
-                Offices{" "}
-                <span className="font-normal text-muted-foreground">
-                  ({selectedOffices.length ? `${selectedOffices.length} selected` : "all"})
-                </span>
-              </span>
-              <div className="flex items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSelectedOffices(Array.from(new Set([...selectedOffices, ...filteredOfficeOptions.map((o) => o.name)])))}
-                  className="font-medium text-primary hover:underline"
-                >
-                  Select {officeSearch.trim() ? "shown" : "all"}
-                </button>
-                <span className="text-border">|</span>
-                <button type="button" onClick={() => setSelectedOffices([])} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
-                  Clear
-                </button>
-              </div>
+          <div className="w-full space-y-2 lg:w-80 lg:shrink-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <Building2 className="size-3.5" />
+              Offices
             </div>
-            <div className="relative mb-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={officeSearch}
-                onChange={(e) => setOfficeSearch(e.target.value)}
-                placeholder="Search offices..."
-                className={`${REPORT_INPUT} w-full pl-9`}
-                aria-label="Search offices"
-              />
-            </div>
-            <div className="max-h-52 overflow-y-auto rounded-md border border-border">
-              {officesLoading ? (
-                <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                  <LoaderCircle className="size-4 animate-spin" />
-                  Loading offices…
-                </div>
-              ) : filteredOfficeOptions.length === 0 ? (
-                <div className="py-6 text-center text-xs text-muted-foreground">No offices found.</div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {filteredOfficeOptions.map((o) => {
-                    const checked = selectedOffices.includes(o.name)
-                    return (
-                      <li key={o.name}>
-                        <label className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm transition ${checked ? "bg-primary/5" : "hover:bg-muted/40"}`}>
-                          <input type="checkbox" checked={checked} onChange={() => toggleOffice(o.name)} className="size-4 accent-primary" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-foreground">{o.name}</span>
-                            {o.description ? <span className="block truncate text-[11px] text-muted-foreground">{o.description}</span> : null}
-                          </span>
-                          {o.archived ? <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Archived</span> : null}
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-            {selectedOffices.length ? (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {selectedOffices.slice(0, 8).map((n) => (
-                  <span key={n} className="inline-flex h-6 items-center gap-1 rounded-full bg-primary/10 pl-2 pr-0.5 text-[11px] font-medium text-primary">
-                    {toOfficeAcronym(n) || n}
-                    <button type="button" onClick={() => toggleOffice(n)} className="inline-flex size-5 items-center justify-center rounded-full hover:bg-primary/15" aria-label={`Remove ${n}`}>
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                ))}
-                {selectedOffices.length > 8 ? <span className="text-[11px] text-muted-foreground">+{selectedOffices.length - 8} more</span> : null}
-              </div>
-            ) : (
-              <p className="mt-2 text-[11px] text-muted-foreground">No office selected — the report will include all offices.</p>
-            )}
+            <OfficePicker
+              options={officeOptions}
+              loading={officesLoading}
+              selected={selectedOffices}
+              onToggle={toggleOffice}
+              onChange={setSelectedOffices}
+              search={officeSearch}
+              onSearch={setOfficeSearch}
+              filtered={filteredOfficeOptions}
+            />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-muted/30 px-4 py-3">
-          {selectionError ? <span className="text-xs text-destructive">{selectionError}</span> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-border bg-muted/30 px-5 py-2.5 text-xs text-muted-foreground">
+          {selectionError ? (
+            <span className="font-medium text-destructive">{selectionError}</span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              {loading ? <LoaderCircle className="size-3.5 animate-spin text-primary" /> : <CheckCircle2 className="size-3.5 text-success" />}
+              {loading ? "Updating report…" : "The report updates automatically when you change the period or offices."}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => void generate()}
             disabled={loading || Boolean(selectionError)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-foreground/80 transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            Generate Report
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
           </button>
         </div>
-      </div>
+      </section>
 
       {error ? (
-        <div className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           <XCircle className="size-4 shrink-0" />
           <span className="min-w-0 flex-1">{error}</span>
           <button type="button" onClick={() => void generate()} className="text-xs font-semibold underline underline-offset-2">
@@ -469,58 +619,77 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
       {loading && !report ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-[76px] animate-pulse rounded-lg border border-border/80 bg-muted/50" />
+            <div key={i} className="h-[104px] animate-pulse rounded-xl border border-border/80 bg-muted/50" />
           ))}
         </div>
       ) : null}
 
       {report ? (
-        <div className={`space-y-5 transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <div>
-              <span className="font-semibold text-foreground">Office Summary</span> · {officesLabel} ·{" "}
-              <span className="font-medium text-foreground/80">{periodLabel}</span>
+        <div className={`space-y-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
+          {/* What the numbers are for */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-foreground">Office Summary</h2>
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground/80">
+                <CalendarDays className="size-3.5 text-muted-foreground" />
+                {periodLabel}
+              </span>
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground/80" title={report.selectedOffices.join(", ")}>
+                <Building2 className="size-3.5 text-muted-foreground" />
+                {officesLabel}
+              </span>
             </div>
-            <div className="text-[11px]">Generated {new Date(report.generatedAt).toLocaleString()}</div>
+            <span className="text-xs text-muted-foreground">
+              Updated {new Date(report.generatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+            </span>
           </div>
 
           {/* Overall stats */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <StatCard
-              label="Total documents"
-              value={report.totals.total}
-              hint={formatPeso(report.totals.totalAmount)}
-              icon={<FileText className="size-5" />}
-              tone="bg-primary/10 text-primary"
-            />
+            <div className="col-span-2 flex flex-col justify-between rounded-xl border border-primary/20 bg-primary/[0.04] p-4 shadow-xs lg:col-span-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Total documents</span>
+                <span className="inline-flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <FileText className="size-4" />
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className="text-3xl font-semibold leading-none tracking-tight tabular-nums text-foreground">{report.totals.total}</div>
+                <div className="mt-1.5 text-xs font-medium tabular-nums text-foreground/70">{formatPeso(report.totals.totalAmount)}</div>
+              </div>
+            </div>
             {BUCKETS.map((b) => (
-              <StatCard key={b} label={BUCKET_META[b].label} value={report.totals.counts[b]} icon={BUCKET_META[b].icon} tone={BUCKET_META[b].tone} />
+              <StatCard key={b} bucket={b} value={report.totals.counts[b]} percent={share(report.totals.counts[b])} />
             ))}
           </div>
 
           {/* Summary per office */}
-          <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-              <div className="text-sm font-semibold text-foreground">
-                Summary per Office <span className="font-normal text-muted-foreground">({visibleOffices.length})</span>
+          <section className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">Summary per Office</h3>
+                <p className="text-xs text-muted-foreground">
+                  {visibleOffices.length} {visibleOffices.length === 1 ? "office" : "offices"} · click a row to see its documents
+                </p>
               </div>
-              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input type="checkbox" checked={hideEmptyOffices} onChange={(e) => setHideEmptyOffices(e.target.checked)} className="size-3.5 accent-primary" />
                 Hide offices with no documents
               </label>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-                <thead className="border-b border-border bg-muted/50">
-                  <tr className="text-xs text-muted-foreground">
-                    <th className="h-10 px-4 font-medium">Office</th>
+              <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+                <thead className="bg-muted/40">
+                  <tr className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <th className="h-10 px-5">Office</th>
                     {BUCKETS.map((b) => (
-                      <th key={b} className="h-10 px-4 text-right font-medium">
+                      <th key={b} className="h-10 px-3 text-center">
                         {BUCKET_META[b].label}
                       </th>
                     ))}
-                    <th className="h-10 px-4 text-right font-medium">Total</th>
-                    <th className="h-10 px-4 text-right font-medium">Amount</th>
+                    <th className="h-10 w-40 px-3">Distribution</th>
+                    <th className="h-10 px-3 text-right">Total</th>
+                    <th className="h-10 px-5 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -530,146 +699,168 @@ export default function ReportsPage({ title = "Reports" }: { title?: string }) {
                       className="cursor-pointer transition-colors hover:bg-muted/40"
                       onClick={() => document.getElementById(`office-section-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
                     >
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-[10px] font-bold text-primary">
-                            {(toOfficeAcronym(o.office) || "?").slice(0, 4)}
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex h-8 min-w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 px-2 text-[11px] font-bold text-primary">
+                            {toOfficeAcronym(o.office) || "?"}
                           </span>
-                          <span className="min-w-0 truncate font-medium text-foreground" title={o.office}>
+                          <span className="min-w-0 max-w-[280px] truncate text-xs text-foreground/80" title={o.office}>
                             {o.office}
                           </span>
                         </div>
                       </td>
                       {BUCKETS.map((b) => (
-                        <td key={b} className={`px-4 py-2.5 text-right tabular-nums ${o.counts[b] ? `font-semibold ${BUCKET_META[b].text}` : "text-muted-foreground"}`}>
-                          {o.counts[b]}
+                        <td key={b} className="px-3 py-3 text-center">
+                          {o.counts[b] ? (
+                            <span className={`inline-flex h-6 min-w-8 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums ring-1 ring-inset ${BUCKET_META[b].badge}`}>
+                              {o.counts[b]}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground/60">—</span>
+                          )}
                         </td>
                       ))}
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-foreground">{o.total}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-foreground/80">{formatPeso(o.totalAmount)}</td>
+                      <td className="px-3 py-3">
+                        <DistributionBar counts={o.counts} total={o.total} />
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold tabular-nums text-foreground">{o.total}</td>
+                      <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums text-foreground/80">{formatPeso(o.totalAmount)}</td>
                     </tr>
                   ))}
                   {visibleOffices.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center">
-                        <div className="flex flex-col items-center">
-                          <span className="inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                            <Inbox className="size-5" />
+                      <td colSpan={8} className="px-5 py-14">
+                        <div className="flex flex-col items-center text-center">
+                          <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                            <Inbox className="size-6" />
                           </span>
-                          <div className="mt-3 text-sm font-medium text-foreground">No documents found</div>
-                          <div className="mt-1 text-xs text-muted-foreground">No requests were filed by the selected office(s) on the selected date(s).</div>
+                          <div className="mt-3 text-sm font-semibold text-foreground">No documents found</div>
+                          <div className="mt-1 max-w-sm text-xs text-muted-foreground">
+                            No requests were filed by {officesLabel === "All offices" ? "any office" : "the selected office(s)"} in this period. Try a wider period, like “This month” or “Last month”.
+                          </div>
                         </div>
                       </td>
                     </tr>
                   ) : null}
                 </tbody>
                 {visibleOffices.length ? (
-                  <tfoot className="border-t-2 border-border bg-muted/40">
-                    <tr className="text-sm font-semibold">
-                      <td className="px-4 py-2.5 text-right text-foreground/80">Total</td>
+                  <tfoot className="border-t border-border bg-muted/40">
+                    <tr className="text-sm font-semibold text-foreground">
+                      <td className="px-5 py-3 text-xs uppercase tracking-wide text-muted-foreground">Total</td>
                       {BUCKETS.map((b) => (
-                        <td key={b} className="px-4 py-2.5 text-right tabular-nums">
+                        <td key={b} className="px-3 py-3 text-center tabular-nums">
                           {report.totals.counts[b]}
                         </td>
                       ))}
-                      <td className="px-4 py-2.5 text-right tabular-nums">{report.totals.total}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{formatPeso(report.totals.totalAmount)}</td>
+                      <td className="px-3 py-3">
+                        <DistributionBar counts={report.totals.counts} total={report.totals.total} />
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">{report.totals.total}</td>
+                      <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums">{formatPeso(report.totals.totalAmount)}</td>
                     </tr>
                   </tfoot>
                 ) : null}
               </table>
             </div>
-          </div>
+            {visibleOffices.length ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-5 py-2.5 text-[11px] text-muted-foreground">
+                {BUCKETS.map((b) => (
+                  <span key={b} className="inline-flex items-center gap-1.5">
+                    <span className={`size-2 rounded-full ${BUCKET_META[b].bar}`} />
+                    {BUCKET_META[b].label}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </section>
 
           {/* Details per office */}
           {visibleOffices.length ? (
             <div className="space-y-4">
-              <div className="text-sm font-semibold text-foreground">Details per Office</div>
+              <h3 className="text-sm font-semibold text-foreground">Details per Office</h3>
               {visibleOffices.map((o, i) => {
                 const active = officeTab[o.office] ?? "ongoing"
                 const docs = o.documents.filter((d) => d.bucket === active)
                 return (
-                  <div key={o.office} id={`office-section-${i}`} className="scroll-mt-4 overflow-hidden rounded-lg border border-border/80 bg-card shadow-xs">
-                    <div className="flex flex-col gap-3 border-b border-border p-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Building2 className="size-4" />
+                  <section key={o.office} id={`office-section-${i}`} className="scroll-mt-20 overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs">
+                    <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="inline-flex h-9 min-w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 px-2 text-[11px] font-bold text-primary">
+                          {toOfficeAcronym(o.office) || <Building2 className="size-4" />}
                         </span>
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold text-foreground" title={o.office}>
                             {o.office}
                           </div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {o.total} {o.total === 1 ? "document" : "documents"} · {formatPeso(o.totalAmount)}
                           </div>
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-1" role="tablist" aria-label={`${o.office} status`}>
-                        {BUCKETS.map((b) => (
-                          <button
-                            key={b}
-                            type="button"
-                            role="tab"
-                            aria-selected={active === b}
-                            onClick={() => setOfficeTab((prev) => ({ ...prev, [o.office]: b }))}
-                            className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset transition ${
-                              active === b ? BUCKET_META[b].badge : "bg-card text-muted-foreground ring-border hover:bg-muted"
-                            }`}
-                          >
-                            {BUCKET_META[b].label}
-                            <span className="tabular-nums opacity-80">{o.counts[b]}</span>
-                          </button>
-                        ))}
-                      </div>
+                      <Segmented<Bucket>
+                        ariaLabel={`${o.office} status`}
+                        value={active}
+                        onChange={(b) => setOfficeTab((prev) => ({ ...prev, [o.office]: b }))}
+                        options={BUCKETS.map((b) => ({
+                          value: b,
+                          label: `${BUCKET_META[b].label} ${o.counts[b]}`,
+                        }))}
+                      />
                     </div>
                     {docs.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                      <div className="px-5 py-10 text-center text-xs text-muted-foreground">
                         No {BUCKET_META[active].label.toLowerCase()} documents for this office.
                       </div>
                     ) : (
-                      <div className="max-h-[420px] overflow-auto">
-                        <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-                          <thead className="sticky top-0 border-b border-border bg-muted/80 backdrop-blur">
-                            <tr className="text-xs text-muted-foreground">
-                              <th className="h-9 px-3 font-medium">Tracking No.</th>
-                              <th className="h-9 px-3 font-medium">Purpose</th>
-                              <th className="h-9 px-3 font-medium">Date Filed</th>
-                              <th className="h-9 px-3 font-medium">Location</th>
-                              {active === "ongoing" ? <th className="h-9 px-3 text-right font-medium">Days</th> : null}
-                              <th className="h-9 px-3 text-right font-medium">Amount</th>
+                      <div className="max-h-[440px] overflow-auto">
+                        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                          <thead className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
+                            <tr className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              <th className="h-9 px-5">Tracking No.</th>
+                              <th className="h-9 px-3">Purpose</th>
+                              <th className="h-9 px-3">Date Filed</th>
+                              <th className="h-9 px-3">Location</th>
+                              {active === "ongoing" ? <th className="h-9 px-3 text-right">Days</th> : null}
+                              <th className="h-9 px-5 text-right">Amount</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border">
                             {docs.map((d) => (
-                              <tr key={d.id} className="align-top hover:bg-muted/40">
-                                <td className="whitespace-nowrap px-3 py-2.5">
+                              <tr key={d.id} className="align-top transition-colors hover:bg-muted/40">
+                                <td className="whitespace-nowrap px-5 py-3">
                                   <div className="font-mono text-xs font-semibold text-foreground">{d.trackingNo}</div>
-                                  {d.fund ? <div className="text-[11px] text-muted-foreground">{d.fund}</div> : null}
+                                  {d.fund ? <div className="mt-0.5 text-[11px] text-muted-foreground">{d.fund}</div> : null}
                                 </td>
-                                <td className="px-3 py-2.5 text-xs text-foreground/80">
-                                  <p className="line-clamp-2 max-w-[360px]" title={d.purpose}>
+                                <td className="px-3 py-3 text-xs text-foreground/80">
+                                  <p className="line-clamp-2 max-w-[380px]" title={d.purpose}>
                                     {d.purpose || "—"}
                                   </p>
                                 </td>
-                                <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">{formatDay(d.dateFiled)}</td>
-                                <td className="whitespace-nowrap px-3 py-2.5">
-                                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground/80">
+                                <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">{formatDay(d.dateFiled)}</td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  <span className="inline-flex h-6 items-center rounded-md bg-muted px-2 text-[11px] font-semibold text-foreground/80">
                                     {d.currentLocation || "—"}
                                   </span>
                                 </td>
                                 {active === "ongoing" ? (
-                                  <td className={`px-3 py-2.5 text-right text-xs tabular-nums ${d.ageDays > 14 ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
-                                    {d.ageDays}
+                                  <td className="px-3 py-3 text-right">
+                                    <span
+                                      className={`inline-flex h-6 items-center rounded-full px-2 text-[11px] font-semibold tabular-nums ${
+                                        d.ageDays > 14 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
+                                      }`}
+                                    >
+                                      {d.ageDays}d
+                                    </span>
                                   </td>
                                 ) : null}
-                                <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs font-medium tabular-nums text-foreground">{formatPeso(d.amount)}</td>
+                                <td className="whitespace-nowrap px-5 py-3 text-right text-xs font-semibold tabular-nums text-foreground">{formatPeso(d.amount)}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
                     )}
-                  </div>
+                  </section>
                 )
               })}
             </div>
