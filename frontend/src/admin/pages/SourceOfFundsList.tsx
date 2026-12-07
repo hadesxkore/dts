@@ -408,7 +408,7 @@ export default function SourceOfFundsList() {
                   value={form.name}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                   className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus-visible:outline-none"
-                  placeholder="e.g., General Fund"
+                  placeholder="e.g., Special Education Fund (SEF)"
                   required
                 />
               </div>
