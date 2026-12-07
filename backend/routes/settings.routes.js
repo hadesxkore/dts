@@ -1,6 +1,7 @@
 const express = require('express');
 const { authenticateToken } = require('./auth.routes');
 const SystemSettings = require('../models/SystemSettings');
+const { clearOfficeHoursCache } = require('../utils/officeHours');
 
 const router = express.Router();
 
@@ -70,6 +71,7 @@ router.put('/schedule', authenticateToken, async (req, res) => {
       { upsert: true, new: true, runValidators: true }
     );
 
+    clearOfficeHoursCache();
     res.json({ message: 'Schedule saved', defaultSchedule: settings.defaultSchedule });
   } catch (err) {
     console.error('PUT /api/settings/schedule error:', err);
@@ -103,6 +105,7 @@ router.put('/special-dates', authenticateToken, async (req, res) => {
       { $set: { specialDates } },
       { upsert: true, new: true, runValidators: true }
     );
+    clearOfficeHoursCache();
     res.json({ message: 'Special dates saved', specialDates: settings.specialDates });
   } catch (err) {
     console.error('PUT /api/settings/special-dates error:', err);

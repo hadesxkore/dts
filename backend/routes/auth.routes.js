@@ -5,7 +5,7 @@ const EndUser = require('../models/EndUser');
 const ProcurementUser = require('../models/ProcurementUser');
 const Office = require('../models/Office');
 const Department = require('../models/Department');
-const SystemSettings = require('../models/SystemSettings');
+const { officeHoursStatus } = require('../utils/officeHours');
 
 const router = express.Router();
 
@@ -80,79 +80,18 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Account is disabled or archived' });
     }
 
-    // ── Schedule + Special-date check (end-users & procurement users only) ───
-    if (userType === 'enduser' || userType === 'procurement') {
-      try {
-        const { dayKey, currentMinutes, todayFull, todayMmDd } = getPhilippineTimeInfo();
-
-        const settings = await SystemSettings.findOne({ key: 'global' }).lean();
-
-        // 1) Check if today matches a special date (non-recurrent exact match OR recurrent MM-DD match)
-        const specialDates = settings?.specialDates ?? [];
-        const specialToday = specialDates.find((sd) => {
-          if (sd.section === 'non-recurrent') return sd.date === todayFull;
-          const storedMmDd = sd.date.length === 10 ? sd.date.slice(5) : sd.date;
-          return storedMmDd === todayMmDd;
-        });
-
-        if (specialToday) {
-          // Holiday (no schedule) → block entirely
-          if (!specialToday.from || !specialToday.to) {
-            const label = specialToday.description || 'a holiday';
-            return res.status(401).json({
-              message: `Login is not allowed today (${label}). It is a non-working day.`,
-            });
-          }
-          // Half-day / special hours → use the special date's window
-          const specFromMins = parseTimeToMinutes(specialToday.from, false);
-          const specToMins = parseTimeToMinutes(specialToday.to, true, specFromMins ?? 0);
-          if (specFromMins !== null && specToMins !== null) {
-            if (currentMinutes < specFromMins || currentMinutes >= specToMins) {
-              return res.status(401).json({
-                message: `Today is a special day (${specialToday.description || 'special schedule'}). Login is only allowed between ${specialToday.from} and ${specialToday.to}.`,
-              });
-            }
-          }
-        } else {
-          // 2) Normal weekday schedule check
-          const fallbackSched = {
-            monday:    { enabled: true,  from: '08:00', to: '17:00' },
-            tuesday:   { enabled: true,  from: '08:00', to: '17:00' },
-            wednesday: { enabled: true,  from: '08:00', to: '17:00' },
-            thursday:  { enabled: true,  from: '08:00', to: '17:00' },
-            friday:    { enabled: true,  from: '08:00', to: '17:00' },
-            saturday:  { enabled: false, from: '',      to: ''      },
-            sunday:    { enabled: false, from: '',      to: ''      },
-          };
-
-          const sched = settings?.defaultSchedule?.[dayKey] ?? fallbackSched[dayKey];
-          if (!sched || !sched.enabled) {
-            return res.status(401).json({
-              message: `Login is not allowed today (${dayKey}). Office is closed.`,
-            });
-          }
-
-          const fromMins = parseTimeToMinutes(sched.from, false);
-          const toMins = parseTimeToMinutes(sched.to, true, fromMins ?? 0);
-
-          if (fromMins !== null && toMins !== null) {
-            if (currentMinutes < fromMins || currentMinutes >= toMins) {
-              return res.status(401).json({
-                message: `Login is only allowed between ${sched.from} and ${sched.to}. Please try again during office hours.`,
-              });
-            }
-          }
-        }
-      } catch (schedErr) {
-        console.error('Schedule check error (non-blocking):', schedErr);
-        // If we cannot read the schedule, allow login (fail-open for safety)
-      }
-    }
-    // ─────────────────────────────────────────────────────────────────────────
-
     // Check password
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    // Office hours (Settings → Default Schedule / Special Dates): end users and
+    // procurement users cannot log in outside them. Admins are never limited.
+    if (userType !== 'admin') {
+      const hours = await officeHoursStatus(userType === 'procurement' ? 'procurement' : user.type);
+      if (!hours.allowed) {
+        return res.status(401).json({ message: hours.message, code: 'OUTSIDE_OFFICE_HOURS' });
+      }
     }
 
     // Generate JWT token
@@ -271,9 +210,25 @@ function authenticateToken(req, res, next) {
       return res.status(403).json({ message: 'Invalid or expired token' });
     }
     req.user = user;
-    next();
+    // Outside office hours an end user / procurement session is ended: every
+    // request is refused, so a still-open page cannot keep working after closing
+    // time (or before opening time). Admins are never limited.
+    officeHoursStatus(user?.role).then((hours) => {
+      if (!hours.allowed) {
+        return res.status(401).json({ message: hours.message, code: 'OUTSIDE_OFFICE_HOURS' });
+      }
+      next();
+    }, next);
   });
 }
+
+// GET /api/auth/office-hours - Whether the logged-in account may use the system
+// now, and how long until closing time (server clock, Philippine time). The
+// browser uses this to log the user out exactly at closing time.
+router.get('/office-hours', authenticateToken, async (req, res) => {
+  const hours = await officeHoursStatus(req.user?.role);
+  res.json(hours);
+});
 
 // Roles stored in the User (admin) collection. End users ('viewer'/'staff') and
 // 'procurement' users are not admins.
@@ -292,70 +247,5 @@ function requireRole(...roles) {
 }
 
 const requireAdmin = requireRole(...ADMIN_ROLES);
-
-function getPhilippineTimeInfo() {
-  const now = new Date();
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Manila',
-    weekday: 'long',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-
-  const parts = formatter.formatToParts(now);
-  const map = {};
-  for (const p of parts) {
-    if (p.type !== 'literal') map[p.type] = p.value;
-  }
-
-  const dayKey = String(map.weekday || '').toLowerCase();
-
-  let hour = parseInt(map.hour, 10);
-  if (hour === 24) hour = 0;
-  const minute = parseInt(map.minute, 10);
-
-  const currentMinutes = hour * 60 + minute;
-  const yyyy = map.year;
-  const mm = map.month;
-  const dd = map.day;
-  const todayFull = `${yyyy}-${mm}-${dd}`;
-  const todayMmDd = `${mm}-${dd}`;
-
-  return { dayKey, hour, minute, currentMinutes, todayFull, todayMmDd };
-}
-
-function parseTimeToMinutes(rawStr, isEndTime = false, referenceFromMinutes = 0) {
-  if (!rawStr || typeof rawStr !== 'string') return null;
-  const str = rawStr.trim().toUpperCase();
-  if (!str) return null;
-
-  const isPM = str.includes('PM');
-  const isAM = str.includes('AM');
-  const cleanStr = str.replace(/[^\d:]/g, '');
-
-  const parts = cleanStr.split(':');
-  if (!parts[0]) return null;
-  let hours = parseInt(parts[0], 10);
-  let minutes = parts.length > 1 ? parseInt(parts[1], 10) : 0;
-
-  if (isNaN(hours)) return null;
-  if (isNaN(minutes)) minutes = 0;
-
-  if (isPM && hours < 12) hours += 12;
-  if (isAM && hours === 12) hours = 0;
-
-  let total = hours * 60 + minutes;
-
-  // Handle case where user entered "5:00" or "05:00" instead of "17:00" for 5 PM
-  if (isEndTime && referenceFromMinutes > 0 && total <= referenceFromMinutes && hours < 12) {
-    total += 720;
-  }
-
-  return total;
-}
 
 module.exports = { router, authenticateToken, requireRole, requireAdmin, ADMIN_ROLES };
