@@ -238,6 +238,9 @@ export function useSocket(
 
         // Create socket connection
         socket = io(SOCKET_URL, {
+          // The server only accepts logged-in sockets. A function, so every
+          // reconnect sends the current token.
+          auth: (cb: (data: { token: string }) => void) => cb({ token: localStorage.getItem('token') || '' }),
           transports: ['websocket', 'polling'],
           reconnection: true,
           reconnectionAttempts: 5,

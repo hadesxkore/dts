@@ -6,13 +6,40 @@ const ProcurementUser = require('../models/ProcurementUser');
 const Office = require('../models/Office');
 const Department = require('../models/Department');
 const { officeHoursStatus } = require('../utils/officeHours');
+const { getJwtSecret, clientIp, createRateLimiter } = require('../utils/security');
 
 const router = express.Router();
 
+// Brute-force protection. Failed attempts only are counted; a successful login
+// clears the counter for that account on that network.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const TOO_MANY_LOGINS = 'Too many failed login attempts. Please wait 15 minutes and try again.';
+// Per account + network: 10 wrong passwords per 15 minutes.
+const accountLoginLimiter = createRateLimiter({
+  windowMs: LOGIN_WINDOW_MS,
+  max: 10,
+  countOnly: true,
+  message: TOO_MANY_LOGINS,
+  key: (req) => `${clientIp(req)}|${String(req.body?.username || '').trim().toLowerCase()}`,
+});
+// Per network, any account (stops guessing many usernames): 100 failures per 15 minutes.
+const networkLoginLimiter = createRateLimiter({
+  windowMs: LOGIN_WINDOW_MS,
+  max: 100,
+  countOnly: true,
+  message: TOO_MANY_LOGINS,
+});
+
 // POST /api/auth/login - Login user (checks both admin and end users)
-router.post('/login', async (req, res) => {
+router.post('/login', networkLoginLimiter, accountLoginLimiter, async (req, res) => {
+  const loginFailed = (status, body) => {
+    accountLoginLimiter.hit(req);
+    networkLoginLimiter.hit(req);
+    return res.status(status).json(body);
+  };
   try {
-    const { username, password } = req.body;
+    const username = typeof req.body?.username === 'string' ? req.body.username : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
     const escapedUsername = String(username || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const usernameQuery = { $regex: `^${escapedUsername}$`, $options: 'i' };
@@ -51,9 +78,10 @@ router.post('/login', async (req, res) => {
       }
     }
 
-    // Check if user exists
-    if (!user) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+    // Check if user exists, then the password, BEFORE saying anything about the
+    // account: otherwise anyone could find which usernames exist or are disabled.
+    if (!user || !isMatch) {
+      return loginFailed(401, { message: 'Invalid credentials' });
     }
 
     // If enduser or procurement user, ensure their Office or Department is not explicitly archived
@@ -80,11 +108,6 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Account is disabled or archived' });
     }
 
-    // Check password
-    if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
-
     // Office hours (Settings → Default Schedule / Special Dates): end users and
     // procurement users cannot log in outside them. Admins are never limited.
     if (userType !== 'admin') {
@@ -94,6 +117,8 @@ router.post('/login', async (req, res) => {
       }
     }
 
+    accountLoginLimiter.reset(req);
+
     // Generate JWT token
     const token = jwt.sign(
       {
@@ -101,7 +126,7 @@ router.post('/login', async (req, res) => {
         username: user.username,
         role: userType === 'admin' ? user.role : userType === 'procurement' ? 'procurement' : user.type
       },
-      process.env.JWT_SECRET || 'dts_jwt_secret_dev_fallback_key',
+      getJwtSecret(),
       { expiresIn: process.env.JWT_EXPIRE || '7d' }
     );
 
@@ -205,7 +230,7 @@ function authenticateToken(req, res, next) {
     return res.status(401).json({ message: 'Access denied. No token provided.' });
   }
 
-  jwt.verify(token, process.env.JWT_SECRET || 'dts_jwt_secret_dev_fallback_key', (err, user) => {
+  jwt.verify(token, getJwtSecret(), (err, user) => {
     if (err) {
       return res.status(403).json({ message: 'Invalid or expired token' });
     }

@@ -273,8 +273,17 @@ router.get('/overdue', authenticateToken, async (req, res) => {
 // POST /api/documents/notify-overdue - Send notifications to offices/users for overdue documents
 router.post('/notify-overdue', authenticateToken, async (req, res) => {
   try {
+    // Sends notifications to every office: admins only (Overdue page).
+    const callerRole = String(req.user?.role || '').trim().toLowerCase();
+    if (!['admin', 'superadmin', 'user'].includes(callerRole)) {
+      return res.status(403).json({ message: 'Forbidden: insufficient permissions' });
+    }
+
     // Accept either a specific documentId or "all"
-    const { documentIds } = req.body; // array of _id strings, or omit for all
+    const rawIds = req.body?.documentIds; // array of _id strings, or omit for all
+    const documentIds = Array.isArray(rawIds)
+      ? rawIds.map((v) => String(v)).filter((v) => mongoose.Types.ObjectId.isValid(v))
+      : [];
     const io = global.io;
 
     const offices = await Office.find({});
@@ -689,6 +698,9 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     const canDeleteLogs = role === 'admin' || role === 'superadmin';
     const isEndUserRole = role === 'viewer' || role === 'staff';
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
     const currentDoc = await Document.findById(id).select('createdBy office status');
     if (!currentDoc) {
       return res.status(404).json({ message: 'Document not found' });

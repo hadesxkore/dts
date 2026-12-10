@@ -336,6 +336,5 @@ const documentSchema = new mongoose.Schema({
 documentSchema.index({ status: 1, office: 1, createdAt: -1 });
 documentSchema.index({ createdBy: 1, createdAt: -1 });
 documentSchema.index({ office: 1, createdAt: -1 });
-documentSchema.index({ trackingNo: 1 });
 
 module.exports = mongoose.model('Document', documentSchema);

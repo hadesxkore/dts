@@ -4,11 +4,20 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const http = require('http');
 const { Server } = require('socket.io');
+const jwt = require('jsonwebtoken');
 
 // Load environment variables
 dotenv.config();
 
+const {
+  getJwtSecret,
+  createRateLimiter,
+  securityHeaders,
+  stripMongoOperators,
+} = require('./utils/security');
+
 const app = express();
+app.disable('x-powered-by');
 const server = http.createServer(app);
 
 // Parse client origins for CORS
@@ -45,12 +54,30 @@ const io = new Server(server, {
 // Store io instance globally for use in routes
 global.io = io;
 
+// Only logged-in users may open a socket: document events carry full documents.
+io.use((socket, next) => {
+  const token = String(socket.handshake.auth?.token || '').trim();
+  if (!token) return next(new Error('Authentication required'));
+  jwt.verify(token, getJwtSecret(), (err, user) => {
+    if (err) return next(new Error('Invalid or expired token'));
+    socket.data.user = user;
+    next();
+  });
+});
+
+const cleanRoomName = (value) => {
+  const text = String(value ?? '').trim();
+  return text && text.length <= 200 ? text : '';
+};
+
 // Socket.IO connection handling
 io.on('connection', (socket) => {
+  const ownRole = String(socket.data.user?.role || '').trim().toLowerCase();
   console.log('Client connected:', socket.id);
 
   // Join room based on user office for targeted updates
-  socket.on('join-office', (office) => {
+  socket.on('join-office', (rawOffice) => {
+    const office = cleanRoomName(rawOffice);
     if (office) {
       socket.join(`office:${office}`);
       console.log(`Socket ${socket.id} joined office: ${office}`);
@@ -58,15 +85,18 @@ io.on('connection', (socket) => {
   });
 
   // Join room based on user role
-  socket.on('join-role', (role) => {
-    if (role) {
+  socket.on('join-role', (rawRole) => {
+    // A socket may only join its own role's room (not e.g. "admin").
+    const role = cleanRoomName(rawRole);
+    if (role && role.toLowerCase() === ownRole) {
       socket.join(`role:${role}`);
       console.log(`Socket ${socket.id} joined role: ${role}`);
     }
   });
 
   // Join personal room for user-specific updates
-  socket.on('join-user', (userId) => {
+  socket.on('join-user', (rawUserId) => {
+    const userId = cleanRoomName(rawUserId);
     if (userId) {
       socket.join(`user:${userId}`);
       console.log(`Socket ${socket.id} joined user: ${userId}`);
@@ -80,11 +110,23 @@ io.on('connection', (socket) => {
 });
 
 // Middleware
+app.use(securityHeaders);
 app.use(cors(corsOptions));
 // Explicitly handle all OPTIONS preflight requests (required for credentialed cross-origin requests)
 app.options('*', cors(corsOptions));
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(stripMongoOperators);
+
+// Stops floods/scripts. Generous on purpose: a whole office can share one public IP.
+app.use(
+  '/api',
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 2000,
+    message: 'Too many requests from your network. Please wait a minute and try again.',
+  })
+);
 
 // Handle unhandled rejections globally without crashing node process immediately
 process.on('unhandledRejection', (reason, promise) => {
@@ -153,6 +195,13 @@ app.use('/api/public', require('./routes/public.routes'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
+  // Malformed JSON or a body over the size limit is the client's mistake, not a crash.
+  if (err && (err.type === 'entity.parse.failed' || err instanceof SyntaxError)) {
+    return res.status(400).json({ message: 'Invalid request body.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Request is too large.' });
+  }
   console.error(err.stack);
   res.status(500).json({
     message: 'Something went wrong!',
