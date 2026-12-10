@@ -6,12 +6,10 @@
 
 import html2canvas from "html2canvas"
 import { jsPDF } from "jspdf"
-import { inlineCaptureColors } from "./captureColors"
+import { inlineCaptureColors, replaceColorFunctions } from "./captureColors"
 
 export type PdfMode = "download" | "print"
 
-const COLOR_FN_RE = /\b(?:oklch|oklab|lab|lch|color)\([^()]*\)/gi
-const HAS_COLOR_FN_RE = /\b(?:oklch|oklab|lab|lch|color)\(/i
 
 /** Finds the pages to print inside a preview root. */
 export function findPrintPages(root: HTMLElement, opts: { single?: boolean; loose?: boolean } = {}): HTMLElement[] {
@@ -25,14 +23,21 @@ export function findPrintPages(root: HTMLElement, opts: { single?: boolean; loos
 
 function cleanClone(clonedDoc: Document, clonedEl: HTMLElement) {
   inlineCaptureColors(clonedDoc, clonedEl)
-  // html2canvas 1.x throws on modern colour functions it finds in stylesheets.
+  // html2canvas 1.x throws on modern colour functions; convert any left in
+  // <style> tags and inline style attributes too.
   clonedDoc.querySelectorAll("style").forEach((s) => {
     const css = s.textContent
-    if (css && HAS_COLOR_FN_RE.test(css)) s.textContent = css.replace(COLOR_FN_RE, "#000000")
+    if (css) {
+      const next = replaceColorFunctions(css)
+      if (next !== css) s.textContent = next
+    }
   })
   clonedDoc.querySelectorAll<HTMLElement>("[style]").forEach((el) => {
     const styleAttr = el.getAttribute("style")
-    if (styleAttr && HAS_COLOR_FN_RE.test(styleAttr)) el.setAttribute("style", styleAttr.replace(COLOR_FN_RE, "#000000"))
+    if (styleAttr) {
+      const next = replaceColorFunctions(styleAttr)
+      if (next !== styleAttr) el.setAttribute("style", next)
+    }
   })
 }
 

@@ -1,29 +1,17 @@
 // html2canvas 1.x cannot read modern CSS colour functions (oklch, oklab, lab,
-// lch, color()), which Tailwind v4 and the theme use. The PDF/print capture used
-// to blank them all to black, so the print did not look like the preview.
+// lch, color(), color-mix()), which Tailwind v4 and the theme use. It throws
+// "Attempting to parse an unsupported color function" and the export fails.
 //
-// inlineCaptureColors() runs in html2canvas' `onclone`: for every element it
-// takes the colour the browser actually computed and writes it back as plain
-// rgb()/rgba(), so the captured page has exactly the colours shown on screen.
+// inlineCaptureColors() runs in html2canvas' `onclone`: for every element of the
+// captured page it checks EVERY computed property (not a fixed list: gradients,
+// shadows, carets, pseudo-element copies… all count), and writes any value that
+// uses one of those functions back as plain rgb()/rgba(), so the captured page
+// keeps exactly the colours shown on screen.
 
-const COLOR_FN_RE = /\b(?:oklch|oklab|lab|lch|color)\([^()]*\)/gi
-const HAS_COLOR_FN_RE = /\b(?:oklch|oklab|lab|lch|color)\(/i
-
-const COLOR_PROPS = [
-  "color",
-  "background-color",
-  "border-top-color",
-  "border-right-color",
-  "border-bottom-color",
-  "border-left-color",
-  "outline-color",
-  "text-decoration-color",
-  "-webkit-text-stroke-color",
-  "fill",
-  "stroke",
-  "box-shadow",
-  "text-shadow",
-] as const
+const COLOR_FN_START_RE = /(?<![\w-])(?:oklch|oklab|lab|lch|color|color-mix)\(/gi
+const HAS_COLOR_FN_RE = /(?<![\w-])(?:oklch|oklab|lab|lch|color|color-mix)\(/i
+// Gradient interpolation hints such as "in oklab" / "in oklch longer hue".
+const INTERPOLATION_RE = /\s+in\s+(?:oklch|oklab|lab|lch|srgb(?:-linear)?|display-p3|hsl|hwb|xyz(?:-d50|-d65)?)(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?/gi
 
 const cache = new Map<string, string>()
 let ctx: CanvasRenderingContext2D | null | undefined
@@ -41,7 +29,7 @@ export function cssColorToRgb(color: string): string {
     ctx = canvas.getContext("2d", { willReadFrequently: true })
   }
 
-  let out = "#000000"
+  let out = "rgb(0, 0, 0)"
   if (ctx) {
     ctx.clearRect(0, 0, 1, 1)
     ctx.fillStyle = "#000000"
@@ -53,6 +41,34 @@ export function cssColorToRgb(color: string): string {
 
   cache.set(key, out)
   return out
+}
+
+/**
+ * Replaces every modern colour function in a CSS text with rgb()/rgba().
+ * Handles nested parentheses, e.g. `oklch(0.5 0.1 calc(200 + 10))`.
+ */
+export function replaceColorFunctions(text: string): string {
+  if (!HAS_COLOR_FN_RE.test(text)) return text
+  let out = ""
+  let last = 0
+  COLOR_FN_START_RE.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = COLOR_FN_START_RE.exec(text))) {
+    const start = m.index
+    let i = start + m[0].length
+    let depth = 1
+    while (i < text.length && depth > 0) {
+      const ch = text[i]
+      if (ch === "(") depth++
+      else if (ch === ")") depth--
+      i++
+    }
+    out += text.slice(last, start) + cssColorToRgb(text.slice(start, i))
+    last = i
+    COLOR_FN_START_RE.lastIndex = i
+  }
+  out += text.slice(last)
+  return out.replace(INTERPOLATION_RE, "")
 }
 
 /**
@@ -69,14 +85,18 @@ export function inlineCaptureColors(clonedDoc: Document, root?: Element): void {
     ...Array.from(scope.querySelectorAll("*")),
   ] as Array<HTMLElement | SVGElement>
 
-  elements.forEach((el) => {
-    if (!el.style) return
+  // Read everything first, then write, so the browser does not re-compute
+  // styles between elements.
+  const writes: Array<[HTMLElement | SVGElement, string, string]> = []
+  for (const el of elements) {
+    if (!el.style) continue
     const computed = win.getComputedStyle(el)
-    for (const prop of COLOR_PROPS) {
+    for (let i = 0; i < computed.length; i++) {
+      const prop = computed[i]
+      if (prop.startsWith("--")) continue
       const value = computed.getPropertyValue(prop)
-      if (value && HAS_COLOR_FN_RE.test(value)) {
-        el.style.setProperty(prop, value.replace(COLOR_FN_RE, (m) => cssColorToRgb(m)))
-      }
+      if (value && HAS_COLOR_FN_RE.test(value)) writes.push([el, prop, replaceColorFunctions(value)])
     }
-  })
+  }
+  for (const [el, prop, value] of writes) el.style.setProperty(prop, value, "important")
 }
