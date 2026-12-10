@@ -129,7 +129,14 @@ export async function exportPagesAsPdf(
     if (mode === "print") {
       await printBlob(blob)
     } else {
-      const safe = label.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "document"
+      // Keep spaces, commas and periods; drop only characters Windows forbids.
+      const safe =
+        label
+          // eslint-disable-next-line no-control-regex
+          .replace(/[<>:"/\\|?*\x00-\x1f]+/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/[. ]+$/, "") || "document"
       saveBlob(blob, `${safe}.pdf`)
     }
   } catch (err) {
@@ -138,4 +145,47 @@ export async function exportPagesAsPdf(
       mode === "print" ? "Could not print the document. Please try again." : "Could not download the PDF. Please try again.",
     )
   }
+}
+
+function toYmd(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** The date the PR/OBR was made: createdAt, else the tracking no. (YYYYMMDD-…), else a YYYY/MM/DD timestamp. */
+function documentDate(info: { createdAt?: string; trackingNo?: string; timestamp?: string }): string {
+  if (info.createdAt) {
+    const d = new Date(info.createdAt)
+    if (!Number.isNaN(d.getTime())) return toYmd(d)
+  }
+  const fromTracking = String(info.trackingNo || "").match(/^(\d{4})(\d{2})(\d{2})/)
+  if (fromTracking) return `${fromTracking[1]}-${fromTracking[2]}-${fromTracking[3]}`
+  const fromStamp = String(info.timestamp || "").match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/)
+  if (fromStamp) return `${fromStamp[1]}-${fromStamp[2].padStart(2, "0")}-${fromStamp[3].padStart(2, "0")}`
+  return toYmd(new Date())
+}
+
+/** "₱ 1,875.00", "1875" or several lines (summed) → "PHP 1,875.00"; "" if no number. */
+function formatAmount(raw?: string): string {
+  const lines = String(raw || "")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/[^\d.-]/g, ""))
+    .filter((l) => l && l !== "." && l !== "-")
+  if (lines.length === 0) return ""
+  const sum = lines.reduce((acc, l) => acc + (Number.parseFloat(l) || 0), 0)
+  if (!Number.isFinite(sum)) return ""
+  return `PHP ${new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(sum)}`
+}
+
+/**
+ * File name for a downloaded document, e.g.
+ * "PR - Purchase of Meals and Snacks - PHP 1,875.00 - 2026-12-10".
+ */
+export function buildPdfFileName(
+  type: string,
+  info: { purpose?: string; amount?: string; createdAt?: string; trackingNo?: string; timestamp?: string } = {},
+): string {
+  let purpose = String(info.purpose || "").replace(/\s+/g, " ").trim()
+  if (purpose.length > 80) purpose = `${purpose.slice(0, 80).replace(/\s+\S*$/, "")}…`
+  return [type, purpose, formatAmount(info.amount), documentDate(info)].filter(Boolean).join(" - ")
 }

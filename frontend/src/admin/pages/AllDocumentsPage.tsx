@@ -21,7 +21,7 @@ import {
 import TrackingQrCode from "../../components/TrackingQrCode"
 import { buildTrackingUrl } from "../../lib/trackingUrl"
 import html2canvas from "html2canvas"
-import { exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
+import { buildPdfFileName, exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
 import { inlineCaptureColors } from "@/lib/captureColors"
 import PdfActionsButton from "@/components/PdfActionsButton"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -1199,12 +1199,17 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
   const computePrPageCount = (prItems: any[]) => splitPrPages(prItems).length
 
+  const pdfFileName = (type: string) => {
+    const r = preview?.row
+    return buildPdfFileName(type, { purpose: r?.purpose || r?.doc?.purpose, amount: r?.amount || r?.doc?.amount, createdAt: r?.doc?.createdAt, trackingNo: r?.trackingNo })
+  }
+
   const capturePrPreviewToPdf = async (mode: PdfMode, _row: RequestRow) => {
     const root = prCaptureRef.current
     if (!root) return
     setPrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PR'))
     } finally {
       setPrPdfBusy(false)
     }
@@ -1219,7 +1224,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
     if (!root) return
     setDvPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, `DV-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, pdfFileName('DV'))
     } finally {
       setDvPdfBusy(false)
     }
@@ -1230,7 +1235,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
     if (!root) return
     setObrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, `OBR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, pdfFileName('OBR'))
     } finally {
       setObrPdfBusy(false)
     }
@@ -1245,7 +1250,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
     if (!root) return
     setPoPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PO-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PO'))
     } finally {
       setPoPdfBusy(false)
     }

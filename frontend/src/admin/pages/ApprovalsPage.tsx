@@ -2,7 +2,7 @@ import { useEnabledTemplates } from "@/lib/templateSettings"
 import { obrNoPrefix } from "../../lib/fund"
 import { CircleCheck, History, Pencil, Plus, Route, TriangleAlert, Undo2 } from "lucide-react"
 import HistoryButton from "../../components/HistoryButton"
-import { exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
+import { buildPdfFileName, exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
 import PdfActionsButton from "@/components/PdfActionsButton"
 import TrackingQrCode from "../../components/TrackingQrCode"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -1719,12 +1719,17 @@ export default function ApprovalsPage({
 
   const computePrPageCount = (prItems: any[]) => splitPrPages(prItems).length
 
+  const pdfFileName = (type: string) => {
+    const r = preview?.row
+    return buildPdfFileName(type, { purpose: r?.purpose, amount: r?.amount, trackingNo: r?.parentTrackingNo || r?.trackingNo, timestamp: r?.timestamp })
+  }
+
   const capturePrPreviewToPdf = async (mode: PdfMode, _row: ApprovalRow) => {
     const root = prCaptureRef.current
     if (!root) return
     setPrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PR'))
     } finally {
       setPrPdfBusy(false)
     }
@@ -1739,7 +1744,7 @@ export default function ApprovalsPage({
     if (!root) return
     setDvPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, `DV-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, pdfFileName('DV'))
     } finally {
       setDvPdfBusy(false)
     }
@@ -1750,7 +1755,7 @@ export default function ApprovalsPage({
     if (!root) return
     setObrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, `OBR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, pdfFileName('OBR'))
     } finally {
       setObrPdfBusy(false)
     }
@@ -1776,7 +1781,7 @@ export default function ApprovalsPage({
     if (!root) return
     setPoPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PO-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PO'))
     } finally {
       setPoPdfBusy(false)
     }

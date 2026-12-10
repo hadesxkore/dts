@@ -10,7 +10,7 @@ import PrTemplatePreview from "../../components/PrTemplatePreview"
 import { splitPrPages } from "../../components/prPages"
 import DvTemplatePreview, { type DvTemplateModel } from "../../components/DvTemplatePreview"
 import PoTemplatePreview, { type PoTemplateModel, type PoItem } from "../../components/PoTemplatePreview"
-import { exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
+import { buildPdfFileName, exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
 import PdfActionsButton from "@/components/PdfActionsButton"
 import { useDocumentSocket } from "../../hooks/useSocket"
 import PreValidationTab from "../components/tabs/PreValidationTab"
@@ -266,12 +266,17 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
   const obrCaptureRef = useRef<HTMLDivElement | null>(null)
   const obrVisibleRef = useRef<HTMLDivElement | null>(null)
 
+  const pdfFileName = (type: string) => {
+    const d = preview?.doc
+    return buildPdfFileName(type, { purpose: d?.purpose, amount: d?.amount, trackingNo: d?.trackingNo, timestamp: d?.timestamp })
+  }
+
   const capturePrPreviewToPdf = async (mode: PdfMode) => {
     const root = prCaptureRef.current
     if (!root) return
     setPrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PR'))
     } finally {
       setPrPdfBusy(false)
     }
@@ -282,7 +287,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     if (!root) return
     setObrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, `OBR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, pdfFileName('OBR'))
     } finally {
       setObrPdfBusy(false)
     }
@@ -301,7 +306,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     if (!root) return
     setPoPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PO-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PO'))
     } finally {
       setPoPdfBusy(false)
     }
@@ -312,7 +317,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     if (!root) return
     setDvPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, `DV-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, pdfFileName('DV'))
     } finally {
       setDvPdfBusy(false)
     }

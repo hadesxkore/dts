@@ -2,7 +2,7 @@ import { useEnabledTemplates } from "@/lib/templateSettings"
 import { obrNoPrefix } from "../../lib/fund"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { History } from "lucide-react"
-import { exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
+import { buildPdfFileName, exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
 import PdfActionsButton from "@/components/PdfActionsButton"
 import PrTemplatePreview from "../../components/PrTemplatePreview"
 import { splitPrPages } from "../../components/prPages"
@@ -222,12 +222,17 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
   const poVisibleRef = useRef<HTMLDivElement | null>(null)
   const poCaptureRef = useRef<HTMLDivElement | null>(null)
 
+  const pdfFileName = (type: string) => {
+    const r = preview?.row
+    return buildPdfFileName(type, { purpose: r?.purpose, amount: r?.amount, createdAt: r?.doc?.createdAt, trackingNo: r?.trackingNo })
+  }
+
   const capturePrPreviewToPdf = async (mode: PdfMode) => {
     const root = prCaptureRef.current
     if (!root) return
     setPrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PR'))
     } finally {
       setPrPdfBusy(false)
     }
@@ -238,7 +243,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
     if (!root) return
     setObrPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, `OBR-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, pdfFileName('OBR'))
     } finally {
       setObrPdfBusy(false)
     }
@@ -249,7 +254,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
     if (!root) return
     setDvPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, `DV-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, pdfFileName('DV'))
     } finally {
       setDvPdfBusy(false)
     }
@@ -260,7 +265,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
     if (!root) return
     setPoPdfBusy(true)
     try {
-      await exportPagesAsPdf(() => findPrintPages(root), mode, `PO-${new Date().toISOString().slice(0, 10)}`)
+      await exportPagesAsPdf(() => findPrintPages(root), mode, pdfFileName('PO'))
     } finally {
       setPoPdfBusy(false)
     }
