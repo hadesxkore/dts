@@ -21,8 +21,8 @@ import {
 import TrackingQrCode from "../../components/TrackingQrCode"
 import { buildTrackingUrl } from "../../lib/trackingUrl"
 import html2canvas from "html2canvas"
-import { inlineCaptureColors } from "../../lib/captureColors"
-import { jsPDF } from "jspdf"
+import { exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
+import PdfActionsButton from "@/components/PdfActionsButton"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { durationToWorkingMs, exceedsWorkingLimit, useWorkSettings } from "@/lib/workingTime"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
@@ -1198,83 +1198,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
 
   const computePrPageCount = (prItems: any[]) => splitPrPages(prItems).length
 
-  const capturePrPreviewToPdf = async (_row: RequestRow) => {
+  const capturePrPreviewToPdf = async (mode: PdfMode, _row: RequestRow) => {
     const root = prCaptureRef.current
     if (!root) return
-
+    setPrPdfBusy(true)
     try {
-      setPrPdfBusy(true)
-
-      const previewTab = window.open("about:blank", "_blank")
-      if (!previewTab) {
-        window.alert('Please allow pop-ups to preview the PDF.')
-        return
-      }
-
-      await new Promise((r) => setTimeout(r, 50))
-
-      const pages = Array.from(root.querySelectorAll<HTMLElement>(".print-page"))
-      if (pages.length === 0) return
-
-      const pdfDoc = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" })
-
-      for (let i = 0; i < pages.length; i++) {
-        const el = pages[i]
-
-        // Use a cleaner capture strategy to prevent text baseline shifts
-        const canvas = await html2canvas(el, {
-          scale: 2,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          logging: false,
-          width: 816,
-          height: 1056,
-          windowWidth: 816,
-          windowHeight: 1056,
-          scrollX: 0,
-          scrollY: 0,
-          x: 0,
-          y: 0,
-          onclone: (clonedDoc, clonedEl) => {
-            inlineCaptureColors(clonedDoc, clonedEl)
-            clonedDoc.querySelectorAll('style').forEach((s) => {
-              if (s.textContent) {
-                s.textContent = s.textContent
-                  .replace(/oklch\([^\)]+\)/gi, '#000000')
-                  .replace(/oklab\([^\)]+\)/gi, '#000000')
-                  .replace(/color\([^\)]+\)/gi, '#000000')
-              }
-            })
-            clonedDoc.querySelectorAll('[style]').forEach((el) => {
-              const styleAttr = el.getAttribute('style')
-              if (styleAttr && /(oklch|oklab|color\()/i.test(styleAttr)) {
-                el.setAttribute('style', styleAttr
-                  .replace(/oklch\([^\)]+\)/gi, '#000000')
-                  .replace(/oklab\([^\)]+\)/gi, '#000000')
-                  .replace(/color\([^\)]+\)/gi, '#000000')
-                )
-              }
-            })
-          },
-        })
-
-        const imgData = canvas.toDataURL("image/png")
-        const pageW = pdfDoc.internal.pageSize.getWidth()
-        const pageH = pdfDoc.internal.pageSize.getHeight()
-
-        if (i > 0) pdfDoc.addPage("letter", "portrait")
-        pdfDoc.addImage(imgData, "PNG", 0, 0, pageW, pageH)
-      }
-
-      const blob = pdfDoc.output("blob")
-      const url = URL.createObjectURL(blob)
-
-      try {
-        previewTab.location.href = url
-        previewTab.addEventListener?.("beforeunload", () => URL.revokeObjectURL(url))
-      } catch {
-        URL.revokeObjectURL(url)
-      }
+      await exportPagesAsPdf(() => findPrintPages(root), mode, `PR-${new Date().toISOString().slice(0, 10)}`)
     } finally {
       setPrPdfBusy(false)
     }
@@ -1284,169 +1213,23 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
   const dvVisibleRef = useRef<HTMLDivElement | null>(null)
   const dvCaptureRef = useRef<HTMLDivElement | null>(null)
 
-  const captureDvPreviewToPdf = async (row: RequestRow) => {
+  const captureDvPreviewToPdf = async (mode: PdfMode, row: RequestRow) => {
     const root = dvVisibleRef.current || dvCaptureRef.current
     if (!root) return
-
-    let previewTab: Window | null = null
+    setDvPdfBusy(true)
     try {
-      setDvPdfBusy(true)
-
-      previewTab = window.open("about:blank", "_blank")
-      if (!previewTab) {
-        window.alert('Please allow pop-ups to preview the PDF.')
-        return
-      }
-
-      await new Promise((r) => setTimeout(r, 150))
-
-      const pageEl = root.querySelector<HTMLElement>(".print-page") || root.querySelector<HTMLElement>(".print-area") || (root.classList.contains("print-page") ? root : null) || (root.firstElementChild as HTMLElement) || root
-      if (!pageEl) {
-        if (previewTab) previewTab.close()
-        return
-      }
-
-      const pdfDoc = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" })
-
-      const canvas = await html2canvas(pageEl, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        width: 816,
-        height: 1056,
-        windowWidth: 816,
-        windowHeight: 1056,
-        scrollX: 0,
-        scrollY: 0,
-        x: 0,
-        y: 0,
-        onclone: (clonedDoc, clonedEl) => {
-          inlineCaptureColors(clonedDoc, clonedEl)
-          clonedDoc.querySelectorAll('style').forEach((s) => {
-            if (s.textContent) {
-              s.textContent = s.textContent
-                .replace(/oklch\([^\)]+\)/gi, '#000000')
-                .replace(/oklab\([^\)]+\)/gi, '#000000')
-                .replace(/color\([^\)]+\)/gi, '#000000')
-            }
-          })
-          clonedDoc.querySelectorAll('[style]').forEach((el) => {
-            const styleAttr = el.getAttribute('style')
-            if (styleAttr && /(oklch|oklab|color\()/i.test(styleAttr)) {
-              el.setAttribute('style', styleAttr
-                .replace(/oklch\([^\)]+\)/gi, '#000000')
-                .replace(/oklab\([^\)]+\)/gi, '#000000')
-                .replace(/color\([^\)]+\)/gi, '#000000')
-              )
-            }
-          })
-        },
-      })
-
-      const imgData = canvas.toDataURL("image/png")
-      const pageW = pdfDoc.internal.pageSize.getWidth()
-      const pageH = pdfDoc.internal.pageSize.getHeight()
-
-      pdfDoc.addImage(imgData, "PNG", 0, 0, pageW, pageH)
-
-      const blob = pdfDoc.output("blob")
-      const url = URL.createObjectURL(blob)
-
-      try {
-        previewTab.location.href = url
-        previewTab.addEventListener?.("beforeunload", () => URL.revokeObjectURL(url))
-      } catch {
-        URL.revokeObjectURL(url)
-      }
-    } catch (err) {
-      console.error("Failed to generate DV PDF", err)
-      if (previewTab) previewTab.close()
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true, loose: true }), mode, `DV-${new Date().toISOString().slice(0, 10)}`)
     } finally {
       setDvPdfBusy(false)
     }
   }
 
-  const captureObrPreviewToPdf = async (_row: RequestRow) => {
+  const captureObrPreviewToPdf = async (mode: PdfMode, _row: RequestRow) => {
     const root = obrVisibleRef.current || obrCaptureRef.current
     if (!root) return
-
-    let previewTab: Window | null = null
+    setObrPdfBusy(true)
     try {
-      setObrPdfBusy(true)
-
-      previewTab = window.open("about:blank", "_blank")
-      if (!previewTab) {
-        window.alert('Please allow pop-ups to preview the PDF.')
-        return
-      }
-
-      await new Promise((r) => setTimeout(r, 150))
-
-      const pageEl = root.querySelector<HTMLElement>(".print-page") || (root.classList.contains("print-page") ? root : null)
-      if (!pageEl) {
-        if (previewTab) previewTab.close()
-        return
-      }
-
-      const pdfDoc = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" })
-
-      const canvas = await html2canvas(pageEl, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        width: 816,
-        height: 1056,
-        windowWidth: 816,
-        windowHeight: 1056,
-        scrollX: 0,
-        scrollY: 0,
-        x: 0,
-        y: 0,
-        onclone: (clonedDoc, clonedEl) => {
-          inlineCaptureColors(clonedDoc, clonedEl)
-          clonedDoc.querySelectorAll('style').forEach((s) => {
-            if (s.textContent) {
-              s.textContent = s.textContent
-                .replace(/oklch\([^\)]+\)/gi, '#000000')
-                .replace(/oklab\([^\)]+\)/gi, '#000000')
-                .replace(/color\([^\)]+\)/gi, '#000000')
-            }
-          })
-          clonedDoc.querySelectorAll('[style]').forEach((el) => {
-            const styleAttr = el.getAttribute('style')
-            if (styleAttr && /(oklch|oklab|color\()/i.test(styleAttr)) {
-              el.setAttribute('style', styleAttr
-                .replace(/oklch\([^\)]+\)/gi, '#000000')
-                .replace(/oklab\([^\)]+\)/gi, '#000000')
-                .replace(/color\([^\)]+\)/gi, '#000000')
-              )
-            }
-          })
-        },
-      })
-
-      const imgData = canvas.toDataURL("image/png")
-      const pageW = pdfDoc.internal.pageSize.getWidth()
-      const pageH = pdfDoc.internal.pageSize.getHeight()
-
-      pdfDoc.addImage(imgData, "PNG", 0, 0, pageW, pageH)
-
-      const blob = pdfDoc.output("blob")
-      const url = URL.createObjectURL(blob)
-
-      try {
-        previewTab.location.href = url
-        previewTab.addEventListener?.("beforeunload", () => URL.revokeObjectURL(url))
-      } catch {
-        URL.revokeObjectURL(url)
-      }
-    } catch (err) {
-      console.error("Failed to generate OBR PDF", err)
-      if (previewTab) previewTab.close()
+      await exportPagesAsPdf(() => findPrintPages(root, { single: true }), mode, `OBR-${new Date().toISOString().slice(0, 10)}`)
     } finally {
       setObrPdfBusy(false)
     }
@@ -1456,86 +1239,12 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
   const poVisibleRef = useRef<HTMLDivElement | null>(null)
   const poCaptureRef = useRef<HTMLDivElement | null>(null)
 
-  const capturePoPreviewToPdf = async (_row: RequestRow) => {
+  const capturePoPreviewToPdf = async (mode: PdfMode, _row: RequestRow) => {
     const root = poVisibleRef.current || poCaptureRef.current
     if (!root) return
-
-    let previewTab: Window | null = null
+    setPoPdfBusy(true)
     try {
-      setPoPdfBusy(true)
-      previewTab = window.open("about:blank", "_blank")
-      if (!previewTab) {
-        window.alert('Please allow pop-ups to preview the PDF.')
-        return
-      }
-      await new Promise((r) => setTimeout(r, 150))
-      const pages = Array.from(root.querySelectorAll<HTMLElement>(".print-page"))
-      if (pages.length === 0) {
-        const singlePage = root.classList.contains("print-page") ? root : null
-        if (singlePage) pages.push(singlePage)
-      }
-      if (pages.length === 0) {
-        if (previewTab) previewTab.close()
-        return
-      }
-      const pdfDoc = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" })
-
-      for (let i = 0; i < pages.length; i++) {
-        const el = pages[i]
-        const canvas = await html2canvas(el, {
-          scale: 2,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          logging: false,
-          allowTaint: false,
-          width: 816,
-          height: 1056,
-          windowWidth: 816,
-          windowHeight: 1056,
-          scrollX: 0,
-          scrollY: 0,
-          x: 0,
-          y: 0,
-          onclone: (clonedDoc, clonedEl) => {
-            inlineCaptureColors(clonedDoc, clonedEl)
-            clonedDoc.querySelectorAll('style').forEach((s) => {
-              if (s.textContent) {
-                s.textContent = s.textContent
-                  .replace(/oklch\([^\)]+\)/gi, '#000000')
-                  .replace(/oklab\([^\)]+\)/gi, '#000000')
-                  .replace(/color\([^\)]+\)/gi, '#000000')
-              }
-            })
-            clonedDoc.querySelectorAll('[style]').forEach((elem) => {
-              const styleAttr = elem.getAttribute('style')
-              if (styleAttr && /(oklch|oklab|color\()/i.test(styleAttr)) {
-                elem.setAttribute('style', styleAttr
-                  .replace(/oklch\([^\)]+\)/gi, '#000000')
-                  .replace(/oklab\([^\)]+\)/gi, '#000000')
-                  .replace(/color\([^\)]+\)/gi, '#000000')
-                )
-              }
-            })
-          },
-        })
-        const imgData = canvas.toDataURL("image/png")
-        const pageW = pdfDoc.internal.pageSize.getWidth()
-        const pageH = pdfDoc.internal.pageSize.getHeight()
-        if (i > 0) pdfDoc.addPage("letter", "portrait")
-        pdfDoc.addImage(imgData, "PNG", 0, 0, pageW, pageH)
-      }
-
-      const blob = pdfDoc.output("blob")
-      const url = URL.createObjectURL(blob)
-      try {
-        previewTab.location.href = url
-        previewTab.addEventListener?.("beforeunload", () => URL.revokeObjectURL(url))
-      } catch {
-        URL.revokeObjectURL(url)
-      }
-    } catch (err) {
-      console.error("Failed to generate PO PDF", err)
-      if (previewTab) previewTab.close()
+      await exportPagesAsPdf(() => findPrintPages(root), mode, `PO-${new Date().toISOString().slice(0, 10)}`)
     } finally {
       setPoPdfBusy(false)
     }
@@ -2917,51 +2626,19 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                 ) : null}
 
                 {preview.type === 'PR' ? (
-                  <button
-                    type="button"
-                    onClick={() => capturePrPreviewToPdf(preview.row)}
-                    disabled={prPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
-                    title="Download PDF"
-                  >
-                    {prPdfBusy ? '...' : <Download className="size-4" />}
-                  </button>
+                  <PdfActionsButton busy={prPdfBusy} onSelect={(mode) => capturePrPreviewToPdf(mode, preview.row)} />
                 ) : null}
 
                 {preview.type === 'OBR' ? (
-                  <button
-                    type="button"
-                    onClick={() => captureObrPreviewToPdf(preview.row)}
-                    disabled={obrPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
-                    title="Download PDF"
-                  >
-                    {obrPdfBusy ? '...' : <Download className="size-4" />}
-                  </button>
+                  <PdfActionsButton busy={obrPdfBusy} onSelect={(mode) => captureObrPreviewToPdf(mode, preview.row)} />
                 ) : null}
 
                 {preview.type === 'DV' ? (
-                  <button
-                    type="button"
-                    onClick={() => captureDvPreviewToPdf(preview.row)}
-                    disabled={dvPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
-                    title="Download PDF"
-                  >
-                    {dvPdfBusy ? '...' : <Download className="size-4" />}
-                  </button>
+                  <PdfActionsButton busy={dvPdfBusy} onSelect={(mode) => captureDvPreviewToPdf(mode, preview.row)} />
                 ) : null}
 
                 {preview.type === 'PO' ? (
-                  <button
-                    type="button"
-                    onClick={() => capturePoPreviewToPdf(preview.row)}
-                    disabled={poPdfBusy}
-                    className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none disabled:opacity-50"
-                    title="Download PDF"
-                  >
-                    {poPdfBusy ? '...' : <Download className="size-4" />}
-                  </button>
+                  <PdfActionsButton busy={poPdfBusy} onSelect={(mode) => capturePoPreviewToPdf(mode, preview.row)} />
                 ) : null}
               </div>
             </div>

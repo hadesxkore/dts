@@ -201,7 +201,7 @@ export default function ObrTemplatePreview({ model, className }: ObrTemplatePrev
                   <div className="border-r border-black p-2 flex items-start justify-center text-[14px] text-center pt-2">
                     {model.accountCode || ""}
                   </div>
-                  <div className="p-2 flex items-start justify-center text-[14px] whitespace-pre-wrap wrap-break-word tabular-nums text-center pt-2">
+                  <div className="p-2 flex items-start justify-end text-[14px] whitespace-pre-wrap wrap-break-word tabular-nums text-right pt-2">
                     {model.amount || ""}
                   </div>
                 </div>
@@ -212,7 +212,7 @@ export default function ObrTemplatePreview({ model, className }: ObrTemplatePrev
                   <div className="border-r border-black flex items-center justify-end px-2 font-bold text-[14px] leading-none relative -top-1">
                     Total
                   </div>
-                  <div className="p-1 text-[14px] font-bold tabular-nums text-center flex items-center justify-center whitespace-nowrap leading-none relative -top-1">
+                  <div className="px-2 py-1 text-[14px] font-bold tabular-nums text-right flex items-center justify-end whitespace-nowrap leading-none relative -top-1">
                     {totalAmountText}
                   </div>
                 </div>

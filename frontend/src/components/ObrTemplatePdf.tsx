@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     tdAmt: {
         width: 80,
         padding: 5,
-        alignItems: "center",
+        alignItems: "flex-end",
         height: "100%",
     },
     bodyText: {
@@ -235,7 +235,8 @@ const styles = StyleSheet.create({
     totalValueCell: {
         width: 80,
         justifyContent: "center",
-        alignItems: "center",
+        alignItems: "flex-end",
+        paddingRight: 5,
         height: "100%",
     },
     totalText: {
