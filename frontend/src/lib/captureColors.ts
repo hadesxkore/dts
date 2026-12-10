@@ -80,10 +80,16 @@ export function inlineCaptureColors(clonedDoc: Document, root?: Element): void {
   if (!win) return
 
   const scope: ParentNode = root ?? clonedDoc.body
-  const elements = [
-    ...(root ? [root] : []),
-    ...Array.from(scope.querySelectorAll("*")),
-  ] as Array<HTMLElement | SVGElement>
+  // html2canvas also parses the background colour of <html> and <body>
+  // (parseBackgroundColor), even when only a page inside them is captured.
+  const elements = Array.from(
+    new Set([
+      clonedDoc.documentElement,
+      clonedDoc.body,
+      ...(root ? [root] : []),
+      ...Array.from(scope.querySelectorAll("*")),
+    ]),
+  ).filter(Boolean) as Array<HTMLElement | SVGElement>
 
   // Read everything first, then write, so the browser does not re-compute
   // styles between elements.

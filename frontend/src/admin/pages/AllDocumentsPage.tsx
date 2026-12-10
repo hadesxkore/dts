@@ -22,6 +22,7 @@ import TrackingQrCode from "../../components/TrackingQrCode"
 import { buildTrackingUrl } from "../../lib/trackingUrl"
 import html2canvas from "html2canvas"
 import { exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
+import { inlineCaptureColors } from "@/lib/captureColors"
 import PdfActionsButton from "@/components/PdfActionsButton"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { durationToWorkingMs, exceedsWorkingLimit, useWorkSettings } from "@/lib/workingTime"
@@ -1577,6 +1578,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                       scale: 3,
                       backgroundColor: '#ffffff',
                       useCORS: true,
+                      onclone: (clonedDoc, clonedEl) => inlineCaptureColors(clonedDoc, clonedEl),
                     })
                     const url = canvas.toDataURL('image/png')
                     const a = document.createElement('a')
@@ -2594,15 +2596,17 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
                 </div>
               </div>
               <div className="flex items-center gap-2 no-print">
-                <button
-                  type="button"
-                  onClick={() => openEditPreview(preview)}
-                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
-                  title="Edit PR/OBR fields"
-                >
-                  <Pencil className="size-4" />
-                  Edit
-                </button>
+                {!isProcurementRole ? (
+                  <button
+                    type="button"
+                    onClick={() => openEditPreview(preview)}
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50 focus:outline-none focus-visible:outline-none"
+                    title="Edit PR/OBR fields"
+                  >
+                    <Pencil className="size-4" />
+                    Edit
+                  </button>
+                ) : null}
                 {preview.type === 'PR' && computePrPageCount(preview.row.doc.prItems || []) > 1 ? (
                   <div className="mr-2 flex items-center gap-1">
                     <button
