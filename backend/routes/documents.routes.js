@@ -448,6 +448,96 @@ const VALID_STATUSES = new Set(Document.schema.path('status').enumValues);
 const PRE_VALIDATION_STATUSES = new Set(['pending-gso', 'pre-validation', 'for-validation']);
 const WITHDRAW_STATUSES = new Set(['discontinued', 'cancelled', 'canceled']);
 
+// ── Sub-document saves from end users ───────────────────────────────────────
+// The end-user page sends the whole sub-document list back, built from its own
+// copy, which can be up to a minute old and lists each history newest-first.
+// Saving it as-is reversed every sub-document's history and could undo what an
+// office did in the meantime. Instead the server merges:
+//   • history is append-only: the stored entries are kept, new ones are added,
+//     and the result is in time order;
+//   • a sub-document the user did not change keeps the stored version;
+//   • changing a sub-document that an office has updated since the page loaded
+//     is refused (409), so the user refreshes and sees the latest first.
+const SUBDOC_FIELDS = ['trackingNo', 'purpose', 'amount', 'supplier', 'status'];
+const logTime = (l) => {
+  const t = l?.createdAt ? new Date(l.createdAt).getTime() : NaN;
+  return Number.isFinite(t) ? t : 0;
+};
+const logKey = (l) => `${String(l?.label || '').trim()}|${logTime(l)}`;
+const plainLog = (l) => ({
+  label: String(l?.label || '').trim(),
+  color: String(l?.color || 'bg-sky-500'),
+  byOffice: String(l?.byOffice || '').trim(),
+  byUser: String(l?.byUser || '').trim(),
+  createdAt: logTime(l) ? new Date(logTime(l)) : new Date(),
+});
+
+// editedIndex: the sub-document the request says it edits ("Updated Sub-Document #N"
+// entry), or -1. Field differences on a sub-document an office has changed since
+// the page loaded are the office's newer values, not an edit, unless it is that one.
+function mergeEndUserSubDocuments(storedSubs, incomingSubs, actor, editedIndex = -1) {
+  const stored = Array.isArray(storedSubs) ? storedSubs : [];
+  const incoming = Array.isArray(incomingSubs) ? incomingSubs : [];
+  const merged = [];
+
+  for (let i = 0; i < Math.max(stored.length, incoming.length); i += 1) {
+    const s = stored[i] ? (stored[i].toObject ? stored[i].toObject() : stored[i]) : null;
+    const c = incoming[i] && typeof incoming[i] === 'object' ? incoming[i] : null;
+
+    // End users never remove sub-documents: one missing from the request is kept.
+    if (!c) { merged.push(s); continue; }
+
+    const clientLogs = (Array.isArray(c.logs) ? c.logs : []).filter((l) => l && String(l.label || '').trim());
+
+    if (!s) {
+      // A new sub-document.
+      const sub = {};
+      for (const f of SUBDOC_FIELDS) if (typeof c[f] === 'string') sub[f] = c[f].trim();
+      sub.logs = clientLogs.map(plainLog).sort((a, b) => a.createdAt - b.createdAt);
+      merged.push(sub);
+      continue;
+    }
+
+    const storedLogs = Array.isArray(s.logs) ? s.logs : [];
+    const clientKeys = new Set(clientLogs.map(logKey));
+    const storedKeys = new Set(storedLogs.map(logKey));
+    const stale = storedLogs.some((l) => !clientKeys.has(logKey(l)));
+    const newLogs = clientLogs.filter((l) => !storedKeys.has(logKey(l)));
+    const fieldsChanged = SUBDOC_FIELDS.some(
+      (f) => typeof c[f] === 'string' && c[f].trim() !== String(s[f] ?? '').trim()
+    );
+
+    const edited = newLogs.length > 0 || i === editedIndex || (!stale && fieldsChanged);
+    if (!edited) { merged.push(s); continue; }
+    if (stale) {
+      return { conflict: `Sub-document #${i + 1} was updated by another office after you opened this page. Refresh the page and try again.` };
+    }
+
+    const sub = { ...s };
+    for (const f of SUBDOC_FIELDS) if (typeof c[f] === 'string') sub[f] = c[f].trim();
+    sub.logs = [
+      ...storedLogs,
+      // New entries are signed with the account's own name and office.
+      ...newLogs.map((l) => ({ ...plainLog(l), byUser: actor?.name || plainLog(l).byUser, byOffice: actor?.office || plainLog(l).byOffice })),
+    ].sort((a, b) => logTime(a) - logTime(b));
+    merged.push(sub);
+  }
+
+  return { merged };
+}
+
+// History entries an end user may add, and the status change each must come with.
+function endUserLogAllowed(label, statusRaw) {
+  const l = String(label || '').trim().toLowerCase();
+  const s = typeof statusRaw === 'string' ? statusRaw.trim().toLowerCase() : '';
+  if (!l) return true;
+  if (l.startsWith('remarks:') || l.startsWith('updated ')) return true;
+  if (l === 'received by end user') return s === 'ongoing';
+  if (l === 'discontinued') return s === 'discontinued';
+  if (l.startsWith('transferred to ')) return Boolean(s);
+  return false;
+}
+
 async function loadOfficePrivilegesByOfficeName(officeName) {
   const name = String(officeName || '').trim();
   if (!name) return [];
@@ -746,7 +836,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({ message: 'Document not found' });
     }
-    const currentDoc = await Document.findById(id).select('createdBy office status');
+    const currentDoc = await Document.findById(id).select('createdBy office status subDocuments');
     if (!currentDoc) {
       return res.status(404).json({ message: 'Document not found' });
     }
@@ -882,6 +972,26 @@ router.patch('/:id', authenticateToken, async (req, res) => {
       return res.status(403).json({ message: 'Forbidden: Only admin can return documents' });
     }
 
+    // End users may only add the history entries their own actions create, and a
+    // movement entry only together with the status change it describes, so they
+    // cannot record an approval or a transfer that did not happen.
+    if (isEndUserRole && addLog && typeof addLog === 'object' && !endUserLogAllowed(addLog.label, status)) {
+      return res.status(403).json({ message: 'This history entry can only be added by the office that took the action.' });
+    }
+
+    let mergedSubDocuments = null;
+    if (Array.isArray(subDocuments)) {
+      if (isEndUserRole) {
+        const editedMatch = String(addLog?.label || '').match(/^updated sub-document #(\d+)/i);
+        const editedIndex = editedMatch ? Number(editedMatch[1]) - 1 : -1;
+        const result = mergeEndUserSubDocuments(currentDoc.subDocuments, subDocuments, await loadActor(req.user), editedIndex);
+        if (result.conflict) return res.status(409).json({ message: result.conflict });
+        mergedSubDocuments = result.merged;
+      } else {
+        mergedSubDocuments = subDocuments;
+      }
+    }
+
     if (status !== undefined && status !== null && status !== '') {
       if (typeof status !== 'string' || !VALID_STATUSES.has(status.trim())) {
         return res.status(400).json({ message: 'Invalid status.' });
@@ -987,7 +1097,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     if (typeof obrNo === 'string') update.obrNo = obrNo.trim();
     if (typeof prEnabled === 'boolean') update.prEnabled = prEnabled;
     if (typeof obrEnabled === 'boolean') update.obrEnabled = obrEnabled;
-    if (Array.isArray(subDocuments)) update.subDocuments = subDocuments;
+    if (mergedSubDocuments) update.subDocuments = mergedSubDocuments;
     if (typeof gsoRoutingSlip === 'string') update.gsoRoutingSlip = gsoRoutingSlip.trim();
 
     const doc = await Document.findByIdAndUpdate(id, update, { new: true });

@@ -245,7 +245,13 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
   }, [logsModalDoc?.id])
 
   const [_loading, setLoading] = useState(false)
-  const [_error, setError] = useState<string | null>(null)
+  const [_error, setErrorState] = useState<string | null>(null)
+  // The page has no error banner, so every error is also shown as a toast;
+  // before, a failed Receive, Cancel or save was silent.
+  const setError = useCallback((message: string | null) => {
+    setErrorState(message)
+    if (message) toast.error(message)
+  }, [])
 
   const autoRefreshInFlightRef = useRef(false)
 
@@ -3188,7 +3194,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                                 },
                               }),
                             })
-                            if (!res.ok) throw new Error('Failed to submit remark')
+                            if (!res.ok) throw new Error(await readApiError(res, 'The remark was not saved. Please try again.'))
                             await fetchDocuments()
                             setRemarkText("")
                             closeLogsModal()
@@ -4111,7 +4117,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         }),
                       })
 
-                      if (!res.ok) throw new Error('Failed to update sub-document')
+                      if (!res.ok) throw new Error(await readApiError(res, 'The sub-document was not updated. Please try again.'))
 
                       await fetchDocuments()
                       setEditingSubDoc(null)
