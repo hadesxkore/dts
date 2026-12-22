@@ -21,6 +21,7 @@ import { getSubDocAmount, getMainDocSupplierInfo } from "../../users/types/docum
 import { formatLogRemarks } from "../../utils/formatLogRemarks"
 import NewRequestModal, { type NewRequestPayload } from "../../users/components/NewRequestModal"
 import { readApiError } from "../../lib/apiErrors"
+import { RETURN_REASONS, buildReturnRemarks } from "../../utils/returnReasons"
 
 type ApprovalRow = {
   timestamp: string
@@ -583,6 +584,8 @@ export default function ApprovalsPage({
 
   const [reviewRemarksType, setReviewRemarksType] = useState<"return" | "approve">("return")
   const [reviewRemarks, setReviewRemarks] = useState("")
+  // Reasons ticked when returning a request to the end user (see utils/returnReasons).
+  const [returnReasons, setReturnReasons] = useState<Set<string>>(() => new Set())
 
   const [approveRow, setApproveRow] = useState<ApprovalRow | null>(null)
   const [approveDestOffice, setApproveDestOffice] = useState<string>("BUDGET")
@@ -1558,6 +1561,7 @@ export default function ApprovalsPage({
     if (!logsRow) return
     setReviewRemarksType("return")
     setReviewRemarks("")
+    setReturnReasons(new Set())
   }, [logsRow])
 
   const isLogsOpen = logsRow !== null
@@ -3496,16 +3500,62 @@ export default function ApprovalsPage({
                           </div>
 
                           <div className="space-y-2">
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Remarks</div>
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              {reviewRemarksType === "return" ? "Other details" : "Remarks"}
+                            </div>
                             <input
                               value={reviewRemarks}
                               onChange={(e) => setReviewRemarks(e.target.value)}
-                              aria-label="Remarks"
-                              placeholder="Enter remarks..."
+                              aria-label={reviewRemarksType === "return" ? "Other details" : "Remarks"}
+                              placeholder={reviewRemarksType === "return" ? "Add details, e.g. which item or page..." : "Enter remarks..."}
                               className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground/80 shadow-sm transition focus:border-success focus:ring-2 focus:ring-success/20 focus:outline-none placeholder:text-muted-foreground/75"
                             />
                           </div>
                         </div>
+
+                        {/* Reasons for returning: tells the end user exactly what to fix */}
+                        {reviewRemarksType === "return" && (
+                          <fieldset className="space-y-2">
+                            <legend className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              Reasons for returning <span className="text-destructive">*</span>
+                              <span className="ml-1 normal-case tracking-normal font-medium text-muted-foreground/80">(tick all that apply)</span>
+                            </legend>
+                            <div className="grid gap-1.5 sm:grid-cols-2">
+                              {RETURN_REASONS.map((reason) => {
+                                const checked = returnReasons.has(reason)
+                                return (
+                                  <label
+                                    key={reason}
+                                    className={`flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors ${checked
+                                      ? "border-destructive/40 bg-destructive/5 text-foreground"
+                                      : "border-border bg-card text-foreground/80 hover:bg-muted/50"
+                                      }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => {
+                                        setReturnReasons((prev) => {
+                                          const next = new Set(prev)
+                                          if (next.has(reason)) next.delete(reason)
+                                          else next.add(reason)
+                                          return next
+                                        })
+                                      }}
+                                      className="mt-0.5 size-3.5 shrink-0 accent-destructive"
+                                    />
+                                    <span>{reason}</span>
+                                  </label>
+                                )
+                              })}
+                            </div>
+                            {!buildReturnRemarks(returnReasons, reviewRemarks) && (
+                              <p className="text-xs text-muted-foreground">
+                                Tick at least one reason or write the details above.
+                              </p>
+                            )}
+                          </fieldset>
+                        )}
 
                         {/* Routing Slip (required before GSO can approve) */}
                         {routingSlipRequiredForApproval && logsRow ? (() => {
@@ -3576,12 +3626,15 @@ export default function ApprovalsPage({
                         disabled={
                           !logsRow ||
                           rowActionBusy === String(logsRow?.doc?._id || "") ||
-                          (reviewRemarksType === "approve" && routingSlipRequiredForApproval && !getRowRoutingSlip(logsRow))
+                          (reviewRemarksType === "approve" && routingSlipRequiredForApproval && !getRowRoutingSlip(logsRow)) ||
+                          (reviewRemarksType === "return" && !buildReturnRemarks(returnReasons, reviewRemarks))
                         }
                         title={
                           reviewRemarksType === "approve" && routingSlipRequiredForApproval && !getRowRoutingSlip(logsRow)
                             ? "Select a routing slip category before approving."
-                            : undefined
+                            : reviewRemarksType === "return" && !buildReturnRemarks(returnReasons, reviewRemarks)
+                              ? "Tick at least one reason for returning, or write the details."
+                              : undefined
                         }
                         onClick={async () => {
                           if (!logsRow) return
@@ -3592,7 +3645,13 @@ export default function ApprovalsPage({
                             return
                           }
 
-                          const trimmed = reviewRemarks.trim()
+                          const trimmed = reviewRemarksType === "return"
+                            ? buildReturnRemarks(returnReasons, reviewRemarks)
+                            : reviewRemarks.trim()
+                          if (reviewRemarksType === "return" && !trimmed) {
+                            toast.error("Tick at least one reason for returning, or write the details.")
+                            return
+                          }
                           const prefix = reviewRemarksType === "approve" ? "Approved" : "Returned"
                           const label = trimmed ? `${prefix}: ${trimmed}` : prefix
                           const color = reviewRemarksType === "approve" ? "bg-emerald-600" : "bg-rose-600"
@@ -3641,6 +3700,7 @@ export default function ApprovalsPage({
                             })(),
                           })
                           setReviewRemarks("")
+                          setReturnReasons(new Set())
                           setReviewRemarksType("return")
                           setLogsRow(null)
                         }}
