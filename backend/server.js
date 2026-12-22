@@ -20,25 +20,47 @@ const app = express();
 app.disable('x-powered-by');
 const server = http.createServer(app);
 
-// Parse client origins for CORS
-const rawClientUrls = process.env.CLIENT_URL || "*";
-const allowedOrigins = rawClientUrls
-  .split(',')
-  .map(url => url.trim().replace(/\/$/, ''))
-  .filter(Boolean);
+// ── CORS: which websites may call this API from a browser ──────────────────
+// The system's own frontend is always allowed, so a missing or mistyped
+// CLIENT_URL can never lock users out of logging in. CLIENT_URL adds more
+// sites (comma-separated); "*" allows every site.
+const BUILT_IN_ORIGINS = ['https://dts.bataan.gov.ph'];
 
+// "https://Site.gov.ph/", '"https://site.gov.ph"' and " https://site.gov.ph "
+// all mean the same site.
+const normalizeOrigin = (value) =>
+  String(value || '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim()
+    .replace(/\/+$/, '')
+    .toLowerCase();
+
+// An empty CLIENT_URL keeps the long-standing default: every site is allowed.
+const clientUrlSetting = String(process.env.CLIENT_URL || '').trim() || '*';
+const allowedOrigins = [...new Set([...BUILT_IN_ORIGINS, ...clientUrlSetting.split(',')].map(normalizeOrigin).filter(Boolean))];
+const allowAllOrigins = allowedOrigins.includes('*') || process.env.NODE_ENV !== 'production';
+
+console.log(
+  allowAllOrigins
+    ? `CORS: every site is allowed (${process.env.NODE_ENV !== 'production' ? 'NODE_ENV is not "production"' : 'CLIENT_URL is empty or contains *'}).`
+    : `CORS allowed origins: ${allowedOrigins.join(', ')}`
+);
+
+const loggedBlockedOrigins = new Set();
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    const cleanOrigin = origin.replace(/\/$/, '');
-    if (
-      allowedOrigins.includes('*') ||
-      allowedOrigins.includes(cleanOrigin) ||
-      process.env.NODE_ENV !== 'production'
-    ) {
-      return callback(null, cleanOrigin);
+    const cleanOrigin = normalizeOrigin(origin);
+    if (allowAllOrigins || allowedOrigins.includes(cleanOrigin)) {
+      return callback(null, origin);
     }
-    // Origin is not on the CLIENT_URL allow-list: send no CORS headers, so the browser blocks it.
+    // Not on the allow-list: send no CORS headers, so the browser blocks it.
+    // Logged once per site, so the server log shows what to add to CLIENT_URL.
+    if (!loggedBlockedOrigins.has(cleanOrigin) && loggedBlockedOrigins.size < 100) {
+      loggedBlockedOrigins.add(cleanOrigin);
+      console.warn(`CORS blocked a request from ${origin}. If this is the system's frontend, add it to CLIENT_URL.`);
+    }
     return callback(null, false);
   },
   methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
