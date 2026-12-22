@@ -481,7 +481,12 @@ export default function NewRequestModal({
     setPrPages((prev) => {
       const next = prev.map((p) => p.map((r) => ({ ...r })))
       if (!next[activePrPage]) next[activePrPage] = createEmptyPrPageRows()
-      next[activePrPage] = next[activePrPage].map((row, i) => (i === index ? { ...row, [field]: value } : row))
+      // A typed or pasted line total is dropped when the quantity or unit cost
+      // changes, so the total follows quantity × unit cost again.
+      const resetsTotal = field === "quantity" || field === "unitCost"
+      next[activePrPage] = next[activePrPage].map((row, i) =>
+        i === index ? { ...row, [field]: value, ...(resetsTotal ? { totalCost: "" } : {}) } : row
+      )
       return next
     })
   }
@@ -1978,9 +1983,7 @@ export default function NewRequestModal({
                                 isLastPrPage ? grandTotalText : pageSubTotalText
                               ) : isCarryRow ? (
                                 balancedForwardedText
-                              ) : row.totalCost ? (
-                                <span className="text-black">₱&nbsp;{row.totalCost}</span>
-                              ) : totalText ? (
+                              ) : totalText && !row.totalCost ? (
                                 <span className="text-black">{totalText}</span>
                               ) : (
                                 <input

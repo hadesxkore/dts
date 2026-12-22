@@ -22,6 +22,7 @@ import { formatLogRemarks } from "../../utils/formatLogRemarks"
 import NewRequestModal, { type NewRequestPayload } from "../../users/components/NewRequestModal"
 import { readApiError } from "../../lib/apiErrors"
 import { RETURN_REASONS, buildReturnRemarks } from "../../utils/returnReasons"
+import { toDayKey } from "../../components/reports/reportUtils"
 
 type ApprovalRow = {
   timestamp: string
@@ -1927,7 +1928,7 @@ export default function ApprovalsPage({
       address: String((doc as any)?.supplierAddress || (doc as any)?.address || "").trim(),
       tin: String((doc as any)?.tin || "").trim(),
       poNo: String((doc as any)?.poNo || "").trim(),
-      date: String((doc as any)?.poDate || (doc as any)?.prDate || (doc?.createdAt ? new Date(doc.createdAt).toISOString().split('T')[0] : "")).trim(),
+      date: String((doc as any)?.poDate || (doc as any)?.prDate || (doc?.createdAt ? toDayKey(new Date(doc.createdAt)) : "")).trim(),
       modeOfProcurement: String((doc as any)?.modeOfProcurement || doc?.section || "SVP").trim(),
       prNo: String(row.referenceNos?.prNo || (doc as any)?.prNo || "").trim(),
       placeOfDelivery: String((doc as any)?.placeOfDelivery || doc?.department || doc?.office || "PG-BATAAN").trim(),

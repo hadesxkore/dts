@@ -836,7 +836,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({ message: 'Document not found' });
     }
-    const currentDoc = await Document.findById(id).select('createdBy office status subDocuments');
+    const currentDoc = await Document.findById(id).select('createdBy office status subDocuments prItems prEnabled');
     if (!currentDoc) {
       return res.status(404).json({ message: 'Document not found' });
     }
@@ -977,6 +977,30 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     // cannot record an approval or a transfer that did not happen.
     if (isEndUserRole && addLog && typeof addLog === 'object' && !endUserLogAllowed(addLog.label, status)) {
       return res.status(403).json({ message: 'This history entry can only be added by the office that took the action.' });
+    }
+
+    // Brand names are refused when PR items are changed, as they are on create.
+    // Only new or edited descriptions are checked, so an older request that
+    // already has one can still be updated in other ways.
+    const effectivePrEnabled = typeof prEnabled === 'boolean' ? prEnabled : currentDoc.prEnabled !== false;
+    if (Array.isArray(prItems) && effectivePrEnabled) {
+      const storedDescriptions = new Set(
+        (Array.isArray(currentDoc.prItems) ? currentDoc.prItems : []).map((it) => String(it?.description || '').trim())
+      );
+      // Unchanged descriptions are blanked (page-break markers kept, so item
+      // numbers in the message stay the same as on the form).
+      const changedItems = prItems.map((it) => {
+        const d = String(it?.description || '').trim();
+        return d !== '__PR_PAGE_BREAK__' && storedDescriptions.has(d) ? { ...it, description: '' } : it;
+      });
+      const brandViolations = findBrandViolations(changedItems);
+      if (brandViolations.length) {
+        const details = brandViolations.map((v) => `Item ${v.itemNo}: ${v.terms.join(', ')}`).join('; ');
+        return res.status(400).json({
+          message: `Brand names and brand-specific models are not allowed in the Item Description. Remove: ${details}`,
+          brandViolations,
+        });
+      }
     }
 
     let mergedSubDocuments = null;

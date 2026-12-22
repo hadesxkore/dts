@@ -5,19 +5,31 @@ const Office = require('../models/Office');
 const { officeActivityHandler } = require('./officeReport');
 const { adminOfficeListHandler, adminOfficeSummaryHandler, adminProcurementSummaryHandler } = require('./adminOfficeSummary');
 
+const { loadWorkSettings, workingMsBetween, durationToWorkingMs } = require('../utils/workingTime');
+
 const router = express.Router();
 
-function parseDur(s) {
-  if (!s) return 0;
-  const match = s.toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(day|days|hour|hours|hr|hrs|min|mins|minute|minutes|sec|secs|second|seconds)$/);
-  if (!match) return 0;
-  const v = parseFloat(match[1]);
-  const u = match[2];
-  if (u.startsWith('day')) return v * 24 * 3600000;
-  if (u.startsWith('hour') || u === 'hr' || u === 'hrs') return v * 3600000;
-  if (u.startsWith('min')) return v * 60000;
-  return v * 1000;
+// Report dates are Philippine dates. The server clock may be UTC (it is in
+// Docker), so "from"/"to" are turned into Manila midnight explicitly instead of
+// with setHours(), which used the server's time zone and shifted ranges by 8 hours.
+const MANILA_OFFSET_MS = 8 * 3600000;
+const DAY_MS = 24 * 3600000;
+function manilaDayStart(value) {
+  const m = String(value || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) - MANILA_OFFSET_MS);
+  const t = new Date(value).getTime();
+  if (!Number.isFinite(t)) return null;
+  return new Date(Math.floor((t + MANILA_OFFSET_MS) / DAY_MS) * DAY_MS - MANILA_OFFSET_MS);
 }
+/** { fromDate, toDate } covering whole Manila days, or null when a date is invalid. */
+function manilaRange(from, to) {
+  const start = manilaDayStart(from);
+  const endDay = manilaDayStart(to);
+  if (!start || !endDay) return null;
+  return { fromDate: start, toDate: new Date(endDay.getTime() + DAY_MS - 1) };
+}
+/** "YYYY-MM-DD" of a moment, in Manila. */
+const manilaDateKey = (ms) => new Date(new Date(ms).getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
 
 const isMovementLog = (lbl) => {
   const l = (lbl || '').toLowerCase();
@@ -37,11 +49,13 @@ router.get('/performance-summary', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'From and To dates are required.' });
     }
 
-    const fromDate = new Date(from);
-    fromDate.setHours(0, 0, 0, 0);
-    const toDate = new Date(to);
-    toDate.setHours(23, 59, 59, 999);
+    const range = manilaRange(from, to);
+    if (!range) return res.status(400).json({ message: 'From and To must be valid dates.' });
+    const { fromDate, toDate } = range;
 
+    // Task durations and time spent are counted in working hours (office
+    // schedule, weekends and holidays), the same way the Overdue page does.
+    const workSettings = await loadWorkSettings();
     const officesData = await Office.find({});
     
     let targetOffices = officesData;
@@ -55,7 +69,7 @@ router.get('/performance-summary', authenticateToken, async (req, res) => {
     for (let i = 3; i >= 0; i--) {
       const e = new Date(toDate.getTime() - i * 7 * 24 * 3600000);
       const s = new Date(e.getTime() - 6 * 24 * 3600000);
-      s.setHours(0,0,0,0);
+      s.setTime(manilaDayStart(s).getTime());
       buckets.push({
         start: s,
         end: e,
@@ -78,7 +92,7 @@ router.get('/performance-summary', authenticateToken, async (req, res) => {
       const offName = (off.name || '').toUpperCase();
       const taskMap = {};
       (off.tasks || []).forEach(t => {
-        taskMap[(t.task || '').trim().toLowerCase()] = parseDur(t.duration);
+        taskMap[(t.task || '').trim().toLowerCase()] = durationToWorkingMs(t.duration, workSettings);
       });
       const officeBuckets = JSON.parse(JSON.stringify(buckets));
       officeBuckets.forEach((b, i) => {
@@ -133,7 +147,7 @@ router.get('/performance-summary', authenticateToken, async (req, res) => {
           if (!taskName) taskName = 'General';
 
           const allowedDur = targetObj.taskMap[taskName.toLowerCase()] || 0;
-          const actualDur = endTime - receivedAt.getTime();
+          const actualDur = workingMsBetween(receivedAt.getTime(), endTime, workSettings);
           const isExceeded = allowedDur > 0 && actualDur > allowedDur;
           const excDurMs = isExceeded ? (actualDur - allowedDur) : 0;
 
@@ -149,8 +163,8 @@ router.get('/performance-summary', authenticateToken, async (req, res) => {
               targetObj.taskStats[taskName].exceeded++;
               targetObj.taskStats[taskName].exceededMs += excDurMs;
               targetObj.exceededDocs.push({
-                dateReceived: receivedAt.toISOString().split('T')[0],
-                dateTransferred: transferLog ? new Date(transferLog.createdAt).toISOString().split('T')[0] : '',
+                dateReceived: manilaDateKey(receivedAt),
+                dateTransferred: transferLog ? manilaDateKey(transferLog.createdAt) : '',
                 trackingNumber: doc.trackingNo,
                 description: doc.purpose || '',
                 transaction: 'Ongoing',
@@ -221,14 +235,11 @@ router.get('/end-user-summary', authenticateToken, async (req, res) => {
     
     // Filter by date range if provided
     if (from && to) {
-      const fromDate = new Date(from);
-      fromDate.setHours(0, 0, 0, 0);
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      
-      query['createdAt'] = { $gte: fromDate, $lte: toDate };
+      const range = manilaRange(from, to);
+      if (!range) return res.status(400).json({ message: 'From and To must be valid dates.' });
+      query['createdAt'] = { $gte: range.fromDate, $lte: range.toDate };
     }
-    
+
     // Get documents based on query
     const docs = await Document.find(query).lean();
     
@@ -397,12 +408,9 @@ router.get('/requests', authenticateToken, async (req, res) => {
     
     // Filter by date range if provided
     if (from && to) {
-      const fromDate = new Date(from);
-      fromDate.setHours(0, 0, 0, 0);
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      
-      query['createdAt'] = { $gte: fromDate, $lte: toDate };
+      const range = manilaRange(from, to);
+      if (!range) return res.status(400).json({ message: 'From and To must be valid dates.' });
+      query['createdAt'] = { $gte: range.fromDate, $lte: range.toDate };
     }
 
     // Get documents based on query
@@ -535,10 +543,9 @@ router.get('/transaction', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'From and To dates are required.' });
     }
 
-    const fromDate = new Date(from);
-    fromDate.setHours(0, 0, 0, 0);
-    const toDate = new Date(to);
-    toDate.setHours(23, 59, 59, 999);
+    const range = manilaRange(from, to);
+    if (!range) return res.status(400).json({ message: 'From and To must be valid dates.' });
+    const { fromDate, toDate } = range;
 
     // Build query
     const query = {

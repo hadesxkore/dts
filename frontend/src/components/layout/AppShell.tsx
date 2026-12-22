@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react"
 import { ChevronsUpDown, LogOut } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { NotificationBell } from "@/components/NotificationBell"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -229,7 +230,10 @@ export function AppShell<T extends string>({
               <span className="hidden text-muted-foreground/50 sm:inline">/</span>
               <span className="truncate font-medium">{current?.label ?? ""}</span>
             </nav>
-            <div className="ml-auto flex items-center gap-2">{headerActions}</div>
+            <div className="ml-auto flex items-center gap-2">
+              {headerActions}
+              <NotificationBell />
+            </div>
           </header>
 
           <div className={cn("min-w-0 flex-1", !bare && "px-4 py-6 lg:px-8")}>{children}</div>

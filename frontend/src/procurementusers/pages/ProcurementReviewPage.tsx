@@ -13,6 +13,7 @@ import { toast } from "../../lib/toast"
 import { useDocumentSocket } from "../../hooks/useSocket"
 import { formatLogRemarks } from "../../utils/formatLogRemarks"
 import { readApiError } from "../../lib/apiErrors"
+import { toDayKey } from "../../components/reports/reportUtils"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -306,7 +307,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
       address: String((doc as any)?.supplierAddress || (doc as any)?.address || "").trim(),
       tin: String((doc as any)?.tin || "").trim(),
       poNo: String((doc as any)?.poNo || "").trim(),
-      date: String((doc as any)?.poDate || (doc as any)?.prDate || (doc?.createdAt ? new Date(doc.createdAt).toISOString().split('T')[0] : "")).trim(),
+      date: String((doc as any)?.poDate || (doc as any)?.prDate || (doc?.createdAt ? toDayKey(new Date(doc.createdAt)) : "")).trim(),
       modeOfProcurement: String((doc as any)?.modeOfProcurement || (doc as any)?.section || "SVP").trim(),
       prNo: String((doc as any)?.prNo || "").trim(),
       placeOfDelivery: String((doc as any)?.placeOfDelivery || (doc as any)?.department || doc?.office || "PG-BATAAN").trim(),

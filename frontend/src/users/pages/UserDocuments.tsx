@@ -254,6 +254,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
   }, [])
 
   const autoRefreshInFlightRef = useRef(false)
+  const fetchRequestIdRef = useRef(0)
 
   const userContext = useMemo(() => {
     try {
@@ -896,6 +897,10 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
   }
 
   async function fetchDocuments({ silent = false }: { silent?: boolean } = {}) {
+    // Only the newest request may update the list: when the filter changes while
+    // an older request is still loading, the older (slower) answer is ignored.
+    const requestId = ++fetchRequestIdRef.current
+    const isLatest = () => requestId === fetchRequestIdRef.current
     try {
       if (!silent) setLoading(true)
       if (!silent) setError(null)
@@ -1014,11 +1019,12 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         } satisfies DocumentRow
       })
 
+      if (!isLatest()) return
       setDocuments(mapped)
     } catch (err) {
-      if (!silent) setError(err instanceof Error ? err.message : 'Failed to fetch documents')
+      if (!silent && isLatest()) setError(err instanceof Error ? err.message : 'Failed to fetch documents')
     } finally {
-      if (!silent) setLoading(false)
+      if (!silent && isLatest()) setLoading(false)
     }
   }
   // Real-time document updates handler

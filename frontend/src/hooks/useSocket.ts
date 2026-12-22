@@ -7,6 +7,7 @@ import {
   playNotificationSound,
 } from '../lib/desktopNotification';
 import { toast } from '../lib/toast';
+import { addNotification } from '../lib/notificationCenter';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySocket = any;
@@ -324,6 +325,17 @@ export function useSocket(
           const tracking = data?.trackingNo || data?.document?.trackingNo || '';
           const byUser = data?.byUser ? ` by ${data.byUser}` : '';
           const reason = data?.reason ? ` (${data.reason})` : '';
+          const isNew = addNotification({
+            title: `Return requested: #${tracking}`,
+            message: `Requested to return to approvals${byUser}${reason}`,
+            trackingNo: tracking || undefined,
+            documentId: data?.documentId,
+            variant: 'warning',
+          });
+          if (!isNew) {
+            handlersRef.current?.onReturnRequested?.(data);
+            return;
+          }
 
           showDesktopNotification({
             title: `↩️ Return Requested: #${tracking}`,
@@ -341,38 +353,27 @@ export function useSocket(
           handlersRef.current?.onAdminNotification?.(data);
         });
 
-        // ── Deduplication helper for toast / desktop notifications ──────────
-        const recentNotifications = new Map<string, number>();
-        const isDuplicateNotification = (key: string, intervalMs = 2500): boolean => {
-          const now = Date.now();
-          const lastTime = recentNotifications.get(key) || 0;
-          if (now - lastTime < intervalMs) {
-            return true;
-          }
-          recentNotifications.set(key, now);
-          // Periodically clean up old entries
-          if (recentNotifications.size > 100) {
-            for (const [k, v] of recentNotifications.entries()) {
-              if (now - v > 10000) recentNotifications.delete(k);
-            }
-          }
-          return false;
-        };
-
         // ── Office-targeted Notifications (only shown to office room members) ─
         socket.on('notification:office', (data: any) => {
           console.log('Office notification received:', data?.title);
           const title = data?.title || '📨 Office Notification';
           const message = data?.message || '';
-          const notifKey = `office::${title}::${message}::${data?.trackingNo || data?.documentId || ''}`;
-          
-          if (!isDuplicateNotification(notifKey)) {
-            const titleLower = title.toLowerCase();
-            const isReturned =
-              titleLower.includes('returned') ||
-              String(data?.type || '').toLowerCase().includes('return') ||
-              message.toLowerCase().includes('returned');
+          const titleLower = title.toLowerCase();
+          const isReturned =
+            titleLower.includes('returned') ||
+            String(data?.type || '').toLowerCase().includes('return') ||
+            message.toLowerCase().includes('returned');
+          // Shared across every open socket, so a page and its parent page
+          // no longer both show the same notification.
+          const isNew = addNotification({
+            title,
+            message,
+            trackingNo: data?.trackingNo,
+            documentId: data?.documentId,
+            variant: isReturned ? 'returned' : 'info',
+          });
 
+          if (isNew) {
             showDesktopNotification({
               title,
               body: message,
@@ -394,16 +395,21 @@ export function useSocket(
           console.log('User targeted notification event received:', data?.title);
           const title = data?.title || '🔔 Notification';
           const message = data?.message || '';
-          const notifKey = `user::${title}::${message}::${data?.trackingNo || data?.documentId || ''}`;
+          const titleLower = title.toLowerCase();
+          const isReturned =
+            titleLower.includes('returned') ||
+            String(data?.type || '').toLowerCase().includes('return') ||
+            message.toLowerCase().startsWith('returned') ||
+            message.toLowerCase().includes('was returned');
+          const isNew = addNotification({
+            title,
+            message,
+            trackingNo: data?.trackingNo,
+            documentId: data?.documentId,
+            variant: isReturned ? 'returned' : 'info',
+          });
 
-          if (!isDuplicateNotification(notifKey)) {
-            const titleLower = title.toLowerCase();
-            const isReturned =
-              titleLower.includes('returned') ||
-              String(data?.type || '').toLowerCase().includes('return') ||
-              message.toLowerCase().startsWith('returned') ||
-              message.toLowerCase().includes('was returned');
-
+          if (isNew) {
             showDesktopNotification({
               title,
               body: message,
