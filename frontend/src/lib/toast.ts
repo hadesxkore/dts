@@ -1,3 +1,5 @@
+import { friendlyError } from "./apiErrors"
+
 export type ToastVariant = "success" | "error" | "info" | "warning"
 
 export type ToastOptions = {
@@ -38,7 +40,8 @@ export const toast = {
   },
   error(message: string, durationOrOptions?: number | ToastOptions) {
     const opts = parseOptions(durationOrOptions)
-    emit({ message, variant: "error", ...opts })
+    // Raw server text ('{"message":...}', "Failed to fetch") becomes a clear sentence.
+    emit({ message: friendlyError(message, "Something went wrong. Please try again."), variant: "error", ...opts })
   },
   info(message: string, durationOrOptions?: number | ToastOptions) {
     const opts = parseOptions(durationOrOptions)

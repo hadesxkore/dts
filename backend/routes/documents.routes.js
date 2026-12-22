@@ -276,7 +276,7 @@ router.post('/notify-overdue', authenticateToken, async (req, res) => {
     // Sends notifications to every office: admins only (Overdue page).
     const callerRole = String(req.user?.role || '').trim().toLowerCase();
     if (!['admin', 'superadmin', 'user'].includes(callerRole)) {
-      return res.status(403).json({ message: 'Forbidden: insufficient permissions' });
+      return res.status(403).json({ message: "You don't have permission to do this. Ask your admin if you think this is wrong." });
     }
 
     // Accept either a specific documentId or "all"
@@ -784,7 +784,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     }
 
     if (isEndUserRole && !isDocumentOwner) {
-      return res.status(403).json({ message: 'Forbidden: You can only update your own requests' });
+      return res.status(403).json({ message: 'You can only change requests from your own office.' });
     }
 
     let officePrivileges = [];
@@ -931,7 +931,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
           continue;
         }
         if (!hasPrivilege(officePrivileges, p)) {
-          return res.status(403).json({ message: `Forbidden: Missing privilege '${p}'` });
+          return res.status(403).json({ message: `You don't have permission to do this. Your office needs the "${p}" privilege. Ask your admin if you think this is wrong.` });
         }
       }
     }

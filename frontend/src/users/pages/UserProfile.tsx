@@ -1,5 +1,6 @@
 import { Building2, Key, Mail, User } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
+import { readApiError } from "../../lib/apiErrors"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -147,7 +148,7 @@ export default function UserProfile({ user }: UserProfileProps) {
       body: JSON.stringify(body),
     })
     if (!res.ok) {
-      const msg = await res.text().catch(() => '')
+      const msg = await readApiError(res)
       throw new Error(msg || 'Failed to update profile')
     }
   }

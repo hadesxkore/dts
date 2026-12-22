@@ -1,10 +1,10 @@
 /**
  * apiFetch
  *
- * A thin wrapper around fetch() that:
- * 1. Attaches the JWT token from localStorage automatically
- * 2. On 401 or 403 (invalid/expired token), clears auth storage and
- *    fires a global "auth:logout" event so App.tsx can react.
+ * A thin wrapper around fetch() that attaches the JWT token from storage.
+ * Logging out on an expired login (401) is handled for every request by the
+ * fetch guard in ./apiErrors (installApiGuard), so it is not repeated here.
+ * A 403 means "not allowed to do this", not "logged out", and keeps the session.
  */
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api'
@@ -22,16 +22,5 @@ export async function apiFetch(input: string | URL | Request, init: RequestInit 
         headers.set('Authorization', `Bearer ${token}`)
     }
 
-    const response = await fetch(input, { ...init, headers })
-
-    if (response.status === 401 || response.status === 403) {
-        // Token is missing, invalid, or expired — force logout
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-        sessionStorage.removeItem('token')
-        sessionStorage.removeItem('user')
-        window.dispatchEvent(new CustomEvent('auth:logout'))
-    }
-
-    return response
+    return fetch(input, { ...init, headers })
 }

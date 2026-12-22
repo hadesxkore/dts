@@ -39,6 +39,7 @@ import { formatLogRemarks } from "../../utils/formatLogRemarks"
 import RoutingSlipModal from "../../users/components/RoutingSlipModal"
 import NewRequestModal, { type NewRequestPayload } from "../../users/components/NewRequestModal"
 import { getSubDocAmount, getMainDocSupplierInfo, type DocumentRow } from "../../users/types/documentTypes"
+import { readApiError } from "../../lib/apiErrors"
 
 type RequestRow = {
   trackingNo: string
@@ -395,7 +396,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to submit request")
       }
 
@@ -626,7 +627,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
       body: JSON.stringify(body),
     })
     if (!response.ok) {
-      const msg = await response.text().catch(() => '')
+      const msg = await readApiError(response)
       throw new Error(msg || 'Failed to update document')
     }
   }

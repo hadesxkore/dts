@@ -9,6 +9,7 @@ import { FolderBreadcrumb, OfficeFolderGrid } from "../../components/admin/Offic
 import { officeFolders, sameOffice } from "../../utils/officeFolders"
 import { acronymsFrom } from "../../utils/officeAcronym"
 import { MoveUserModal } from "../../components/admin/MoveUserModal"
+import { readApiError } from "../../lib/apiErrors"
 
 type UserStatus = "active" | "archived"
 
@@ -89,7 +90,7 @@ export default function EndUsersPage({ title = "End Users" }: EndUsersPageProps)
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => '')
+        const msg = await readApiError(response)
         throw new Error(msg || 'Failed to delete user')
       }
 

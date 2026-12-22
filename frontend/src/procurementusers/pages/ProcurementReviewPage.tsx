@@ -12,6 +12,7 @@ import PoTemplatePreview, { type PoTemplateModel, type PoItem } from "../../comp
 import { toast } from "../../lib/toast"
 import { useDocumentSocket } from "../../hooks/useSocket"
 import { formatLogRemarks } from "../../utils/formatLogRemarks"
+import { readApiError } from "../../lib/apiErrors"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -509,14 +510,14 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           body: JSON.stringify({ subDocuments: currentSubs }),
         })
-        if (!res.ok) throw new Error(await res.text())
+        if (!res.ok) throw new Error(await readApiError(res))
       } else {
         const res = await fetch(`${API_URL}/documents/${doc._id}`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           body: JSON.stringify({ addLog: { label, color, byOffice, byUser } }),
         })
-        if (!res.ok) throw new Error(await res.text())
+        if (!res.ok) throw new Error(await readApiError(res))
       }
 
       setRemarks("")

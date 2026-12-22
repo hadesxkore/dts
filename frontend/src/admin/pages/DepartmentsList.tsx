@@ -23,6 +23,7 @@ import {
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
+import { readApiError } from "../../lib/apiErrors"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -82,7 +83,7 @@ export default function DepartmentsList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to fetch departments")
       }
       const data = await response.json()
@@ -304,7 +305,7 @@ export default function DepartmentsList() {
           body: JSON.stringify({ name, description, email: emailValue }),
         })
         if (!response.ok) {
-          const msg = await response.text().catch(() => "")
+          const msg = await readApiError(response)
           throw new Error(msg || "Failed to update department")
         }
       } else {
@@ -317,7 +318,7 @@ export default function DepartmentsList() {
           body: JSON.stringify({ name, description, email: emailValue }),
         })
         if (!response.ok) {
-          const msg = await response.text().catch(() => "")
+          const msg = await readApiError(response)
           throw new Error(msg || "Failed to create department")
         }
       }
@@ -351,7 +352,7 @@ export default function DepartmentsList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to update department")
       }
 
@@ -377,7 +378,7 @@ export default function DepartmentsList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to delete department")
       }
 

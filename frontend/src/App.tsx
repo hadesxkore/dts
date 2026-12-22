@@ -7,6 +7,8 @@ import ToastHost from "./components/ToastHost"
 import { useScheduleGuard } from "./hooks/useScheduleGuard"
 import PublicTrackingPage from "./pages/PublicTrackingPage"
 import { getTrackingNoFromLocation } from "./lib/trackingUrl"
+import { toast } from "./lib/toast"
+import { SESSION_EXPIRED_MESSAGE } from "./lib/apiErrors"
 
 type User = {
   username: string
@@ -50,10 +52,17 @@ function App() {
   // Auto-logout when outside working hours (does nothing for admins)
   useScheduleGuard(user?.role, onLogout)
 
-  // Auto-logout on 401/403 from any apiFetch call (expired / invalid token)
+  // Auto-logout when any API call answers 401 (login expired, account removed,
+  // office hours over), telling the user why on the login page.
   useEffect(() => {
-    window.addEventListener('auth:logout', onLogout)
-    return () => window.removeEventListener('auth:logout', onLogout)
+    const onAuthLogout = (e: Event) => {
+      const message = (e as CustomEvent<{ message?: string }>).detail?.message || SESSION_EXPIRED_MESSAGE
+      onLogout()
+      // Shown after the login page (and its toast host) has rendered.
+      setTimeout(() => toast.warning(message, { durationMs: 10000 }), 300)
+    }
+    window.addEventListener('auth:logout', onAuthLogout)
+    return () => window.removeEventListener('auth:logout', onAuthLogout)
   }, [onLogout])
 
   // Logging out in one tab logs out every other open tab of the system too.

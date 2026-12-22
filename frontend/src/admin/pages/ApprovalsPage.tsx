@@ -20,6 +20,7 @@ import { toast } from "../../lib/toast"
 import { getSubDocAmount, getMainDocSupplierInfo } from "../../users/types/documentTypes"
 import { formatLogRemarks } from "../../utils/formatLogRemarks"
 import NewRequestModal, { type NewRequestPayload } from "../../users/components/NewRequestModal"
+import { readApiError } from "../../lib/apiErrors"
 
 type ApprovalRow = {
   timestamp: string
@@ -426,7 +427,7 @@ export default function ApprovalsPage({
         body: JSON.stringify({ gsoRoutingSlip: newVal }),
       })
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         toast.error(`Failed to update routing slip: ${msg || response.statusText}`)
       } else {
         setRoutingSlipMap((prev) => ({ ...prev, [docId]: newVal }))
@@ -498,7 +499,7 @@ export default function ApprovalsPage({
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to submit request")
       }
 
@@ -1660,7 +1661,7 @@ export default function ApprovalsPage({
         })
 
         if (!response.ok) {
-          const msg = await response.text()
+          const msg = await readApiError(response)
           throw new Error(msg || 'Failed to update')
         }
 
@@ -1682,7 +1683,7 @@ export default function ApprovalsPage({
       })
 
       if (!response.ok) {
-        const msg = await response.text()
+        const msg = await readApiError(response)
         throw new Error(msg || 'Failed to update')
       }
 
@@ -1850,7 +1851,7 @@ export default function ApprovalsPage({
           const errData = await response.json()
           errorMsg = errData.message || errorMsg
         } catch {
-          const txt = await response.text().catch(() => '')
+          const txt = await readApiError(response)
           if (txt) errorMsg = txt
         }
         throw new Error(errorMsg)
@@ -3305,7 +3306,7 @@ export default function ApprovalsPage({
                       }),
                     })
                     if (!response.ok) {
-                      const msg = await response.text().catch(() => '')
+                      const msg = await readApiError(response)
                       throw new Error(msg || 'Failed to update PR fields')
                     }
 
@@ -5024,7 +5025,7 @@ export default function ApprovalsPage({
                               addLog: { label: 'Approved', color: 'bg-emerald-600', byOffice, byUser },
                             }),
                           })
-                          if (!r1.ok) throw new Error(await r1.text() || 'Failed to log approval')
+                          if (!r1.ok) throw new Error(await readApiError(r1) || 'Failed to log approval')
 
                           // PATCH 2: Add transfer log + set status in ONE call (no fetchRows between)
                           const r2 = await fetch(`${API_URL}/documents/${row.doc._id}`, {
@@ -5035,7 +5036,7 @@ export default function ApprovalsPage({
                               addLog: { label: transferLabel, color: 'bg-sky-600', byOffice, byUser },
                             }),
                           })
-                          if (!r2.ok) throw new Error(await r2.text() || 'Failed to transfer')
+                          if (!r2.ok) throw new Error(await readApiError(r2) || 'Failed to transfer')
 
                           // Refresh UI only once after both patches complete
                           await fetchRows()
@@ -5125,7 +5126,7 @@ export default function ApprovalsPage({
                           })
 
                           if (!response.ok) {
-                            const msg = await response.text().catch(() => '')
+                            const msg = await readApiError(response)
                             throw new Error(msg || 'Failed to update OBR No')
                           }
 

@@ -232,7 +232,8 @@ function authenticateToken(req, res, next) {
 
   jwt.verify(token, getJwtSecret(), (err, user) => {
     if (err) {
-      return res.status(403).json({ message: 'Invalid or expired token' });
+      // 401 (not 403): the login itself is no longer valid, so the browser logs out.
+      return res.status(401).json({ message: 'Your login has expired. Please log in again.', code: 'SESSION_EXPIRED' });
     }
     req.user = user;
     // Outside office hours an end user / procurement session is ended: every
@@ -265,7 +266,7 @@ function requireRole(...roles) {
   return (req, res, next) => {
     const role = String(req.user?.role || '').trim().toLowerCase();
     if (!allowed.includes(role)) {
-      return res.status(403).json({ message: 'Forbidden: insufficient permissions' });
+      return res.status(403).json({ message: "You don't have permission to do this. Ask your admin if you think this is wrong." });
     }
     next();
   };

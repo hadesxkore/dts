@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Pencil, Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
+import { readApiError } from "../../lib/apiErrors"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -52,7 +53,7 @@ export default function SignatoriesList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to fetch signatories")
       }
 
@@ -158,7 +159,7 @@ export default function SignatoriesList() {
           body: JSON.stringify({ name, position, officeId }),
         })
         if (!response.ok) {
-          const msg = await response.text().catch(() => "")
+          const msg = await readApiError(response)
           throw new Error(msg || "Failed to update signatory")
         }
       } else {
@@ -171,7 +172,7 @@ export default function SignatoriesList() {
           body: JSON.stringify({ name, position, officeId }),
         })
         if (!response.ok) {
-          const msg = await response.text().catch(() => "")
+          const msg = await readApiError(response)
           throw new Error(msg || "Failed to create signatory")
         }
       }
@@ -204,7 +205,7 @@ export default function SignatoriesList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to update signatory")
       }
 
@@ -230,7 +231,7 @@ export default function SignatoriesList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to delete signatory")
       }
 

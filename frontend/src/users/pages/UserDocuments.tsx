@@ -22,6 +22,7 @@ import { toOfficeAcronym } from "../../utils/officeAcronym"
 import { isApprovedForEndUser, APPROVED_LOCK_MESSAGE } from "../../utils/documentLock"
 import RoutingSlipModal from "../components/RoutingSlipModal"
 import { getSubDocAmount, getMainDocSupplierInfo } from "../types/documentTypes"
+import { readApiError } from "../../lib/apiErrors"
 
 type TabType = "pre-validation" | "ongoing" | "completed" | "discontinued"
 
@@ -575,7 +576,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         }),
       })
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || 'Failed to receive document')
       }
 
@@ -621,7 +622,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || 'Failed to cancel request')
       }
 
@@ -643,7 +644,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     try {
       setActionBusyId(doc.id)
       const token = localStorage.getItem('token')
-      await fetch(`${API_URL}/documents/${doc.id}`, {
+      const res = await fetch(`${API_URL}/documents/${doc.id}`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -654,10 +655,15 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           addLog: { label: remark ? `Transferred to ${destOffice}: ${remark}` : `Transferred to ${destOffice} (Reprocessed)`, color: 'bg-sky-500', byOffice: actorMeta.byOffice, byUser: actorMeta.byUser },
         }),
       })
+      // On failure the Returned Documents window stays open so the user can retry.
+      if (!res.ok) throw new Error(await readApiError(res, `Document #${doc.trackingNo} was not transferred. Please try again.`))
       await fetchDocuments()
       setReturnedModalOpen(false)
       setReprocessDest("")
       setRemarkText("")
+      toast.success(`Document #${doc.trackingNo} transferred to ${destOffice}.`)
+    } catch (e) {
+      toast.error(`Not transferred: ${e instanceof Error ? e.message : 'please try again.'}`)
     } finally {
       setActionBusyId(null)
     }
@@ -703,14 +709,15 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         }),
       })
 
-      if (!res.ok) throw new Error('Failed to transfer sub-document')
+      if (!res.ok) throw new Error(await readApiError(res, 'The sub-document was not transferred. Please try again.'))
 
       await fetchDocuments()
       setReprocessConfirmSubDoc(null)
       setReprocessDest("")
       setRemarkText("")
+      toast.success(`Sub-document transferred to ${destOffice}.`)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Transfer failed')
+      toast.error(`Not transferred: ${e instanceof Error ? e.message : 'please try again.'}`)
     } finally {
       setActionBusyId(null)
     }
@@ -722,7 +729,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     try {
       setActionBusyId(doc.id)
       const token = localStorage.getItem('token')
-      await fetch(`${API_URL}/documents/${doc.id}`, {
+      const res = await fetch(`${API_URL}/documents/${doc.id}`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -733,8 +740,12 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           addLog: { label: `Transferred to ${dest}`, color: 'bg-sky-500', byOffice: actorMeta.byOffice, byUser: actorMeta.byUser },
         }),
       })
+      if (!res.ok) throw new Error(await readApiError(res, `Document #${doc.trackingNo} was not transferred. Please try again.`))
       await fetchDocuments()
       setActiveTab('ongoing')
+      toast.success(`Document #${doc.trackingNo} transferred to ${dest}.`)
+    } catch (e) {
+      toast.error(`Not transferred: ${e instanceof Error ? e.message : 'please try again.'}`)
     } finally {
       setActionBusyId(null)
     }
@@ -1774,7 +1785,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                 })
 
                 if (!response.ok) {
-                  const msg = await response.text().catch(() => "")
+                  const msg = await readApiError(response)
                   throw new Error(msg || "Failed to update document")
                 }
 
@@ -1886,7 +1897,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                 })
 
                 if (!response.ok) {
-                  const msg = await response.text().catch(() => "")
+                  const msg = await readApiError(response)
                   throw new Error(msg || 'Failed to submit request')
                 }
 
@@ -3833,7 +3844,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       }),
                     })
                     if (!res.ok) {
-                      const errText = await res.text()
+                      const errText = await readApiError(res)
                       throw new Error(errText || "Failed to submit request")
                     }
                     toast.success("Request for return submitted. Admin has been notified.")
@@ -4095,7 +4106,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                         }),
                       })
                       if (!res.ok) {
-                        const errText = await res.text().catch(() => '')
+                        const errText = await readApiError(res)
                         throw new Error(errText || 'Failed to update supplier')
                       }
 

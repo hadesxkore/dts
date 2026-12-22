@@ -33,6 +33,7 @@ import OfficeTasksList from "./OfficeTasksList"
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
+import { readApiError } from "../../lib/apiErrors"
 
 type OfficeType = "operating" | "viewing"
 
@@ -519,7 +520,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to fetch offices")
       }
 
@@ -686,7 +687,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || 'Failed to update office email')
       }
 
@@ -733,7 +734,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
           })
 
           if (!response.ok) {
-            const msg = await response.text().catch(() => "")
+            const msg = await readApiError(response)
             throw new Error(msg || "Failed to create office")
           }
 
@@ -782,7 +783,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
           })
 
           if (!response.ok) {
-            const msg = await response.text().catch(() => "")
+            const msg = await readApiError(response)
             throw new Error(msg || 'Failed to update office')
           }
 
@@ -817,7 +818,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to delete office")
       }
 
@@ -852,7 +853,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to update task")
       }
 
@@ -887,7 +888,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
           })
 
           if (!response.ok) {
-            const msg = await response.text().catch(() => "")
+            const msg = await readApiError(response)
             throw new Error(msg || "Failed to update office")
           }
 
@@ -957,7 +958,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || 'Failed to update office privileges')
       }
 
@@ -1018,7 +1019,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
       ; (async () => {
         try {
           const token = localStorage.getItem('token')
-          await fetch(`${API_URL}/offices/${officeId}/tasks/${taskId}`, {
+          const res = await fetch(`${API_URL}/offices/${officeId}/tasks/${taskId}`, {
             method: 'PATCH',
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1026,8 +1027,18 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
             },
             body: JSON.stringify({ status: nextStatus }),
           })
-        } catch {
-          // ignore
+          if (!res.ok) throw new Error(await readApiError(res, 'The task status was not saved.'))
+        } catch (e) {
+          // Not saved: put the task back the way it was, so the screen matches the server.
+          const previousStatus: OfficeTaskStatus = nextStatus === "active" ? "archived" : "active"
+          setTasksByOfficeId((prev) => {
+            const list = prev[officeId] ?? []
+            return {
+              ...prev,
+              [officeId]: list.map((t) => (t.id === taskId ? { ...t, status: previousStatus } : t)),
+            }
+          })
+          toast.error(`Task status not changed: ${e instanceof Error ? e.message : 'please try again.'}`)
         }
       })()
   }
@@ -1055,7 +1066,7 @@ export default function OfficesPage({ title = "Offices" }: OfficesPageProps) {
           })
 
           if (!response.ok) {
-            const msg = await response.text().catch(() => "")
+            const msg = await readApiError(response)
             throw new Error(msg || "Failed to add task")
           }
 

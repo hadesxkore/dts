@@ -3,6 +3,7 @@ import { Printer, Save, CheckCircle } from "lucide-react"
 import type { DocumentRow } from "../types/documentTypes"
 import { toast } from "../../lib/toast"
 import { escapeHtml } from "../../components/reports/reportUtils"
+import { readApiError } from "../../lib/apiErrors"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -57,7 +58,7 @@ function RoutingSlipModalContent({
       })
 
       if (!response.ok) {
-        const errorText = await response.text().catch(() => "")
+        const errorText = await readApiError(response)
         toast.error(`Failed to save routing slip: ${errorText || response.statusText}`)
         return false
       }

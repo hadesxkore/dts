@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from "lucide-react"
 import { toast } from "../../lib/toast"
 import { BulkActionBar, BulkDeleteModal, SelectCheckbox } from "../../components/admin/BulkSelect"
 import { deleteManyByIds, useRowSelection } from "../../components/admin/bulkSelection"
+import { readApiError } from "../../lib/apiErrors"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -75,7 +76,7 @@ export default function SourceOfFundsList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to fetch source of funds")
       }
 
@@ -175,7 +176,7 @@ export default function SourceOfFundsList() {
           body: JSON.stringify({ name, acronym }),
         })
         if (!response.ok) {
-          const msg = await response.text().catch(() => "")
+          const msg = await readApiError(response)
           throw new Error(msg || "Failed to update source of fund")
         }
       } else {
@@ -188,7 +189,7 @@ export default function SourceOfFundsList() {
           body: JSON.stringify({ name, acronym }),
         })
         if (!response.ok) {
-          const msg = await response.text().catch(() => "")
+          const msg = await readApiError(response)
           throw new Error(msg || "Failed to create source of fund")
         }
       }
@@ -221,7 +222,7 @@ export default function SourceOfFundsList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to update source of fund")
       }
 
@@ -247,7 +248,7 @@ export default function SourceOfFundsList() {
       })
 
       if (!response.ok) {
-        const msg = await response.text().catch(() => "")
+        const msg = await readApiError(response)
         throw new Error(msg || "Failed to delete source of fund")
       }
 
