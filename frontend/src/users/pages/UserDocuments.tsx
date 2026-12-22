@@ -23,6 +23,7 @@ import { isApprovedForEndUser, APPROVED_LOCK_MESSAGE } from "../../utils/documen
 import RoutingSlipModal from "../components/RoutingSlipModal"
 import { getSubDocAmount, getMainDocSupplierInfo } from "../types/documentTypes"
 import { readApiError } from "../../lib/apiErrors"
+import ActionNeededPanel, { type ActionItem } from "../components/ActionNeededPanel"
 
 type TabType = "pre-validation" | "ongoing" | "completed" | "discontinued"
 
@@ -1214,6 +1215,116 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     setTransferModalDoc(null)
   }
 
+  const openTransferModal = (doc: DocumentRow) => {
+    const obrEnabled = doc.particulars.some((p) => p.label === "OBR")
+    const fundLower = String(doc.fund || "").trim().toLowerCase()
+    const isTrustFund = Boolean(fundLower) && fundLower.includes("trust")
+    // Default selection: trust fund pre-selects PTO; others pre-select BUDGET
+    setTransferModalDest(isTrustFund ? "PTO" : (obrEnabled ? "BUDGET" : "PTO"))
+    setTransferModalDoc(doc)
+  }
+
+  // ── Needs your action ──────────────────────────────────────────────────────
+  // Requests waiting on this office, each with the button that moves it on.
+  // doc.logs is newest-first here.
+  const actionItems: ActionItem[] = (() => {
+    if (showAll) return []
+    const items: ActionItem[] = []
+    const logTime = (l: DocumentLog | undefined) => {
+      const t = l?.createdAt ? new Date(l.createdAt).getTime() : NaN
+      return Number.isFinite(t) ? t : 0
+    }
+    const latestLog = (doc: DocumentRow, match: (labelLower: string) => boolean) =>
+      (Array.isArray(doc.logs) ? doc.logs : []).find((l) => match(String(l?.label || "").trim().toLowerCase()))
+    const remarkOf = (label: string) => {
+      const i = label.indexOf(":")
+      return i >= 0 ? label.slice(i + 1).trim() : ""
+    }
+    const prevalidation = new Set(["pending", "pending-gso", "pending-bac", "ready-transfer", "for-validation", "pre-validation"])
+
+    for (const doc of Array.isArray(documents) ? documents : []) {
+      const status = String(doc?.status || "").trim().toLowerCase()
+      const base = { trackingNo: doc.trackingNo, purpose: String(doc.purpose || "").trim(), busy: actionBusyId === doc.id }
+
+      if (status === "for-revision") {
+        if (isUpdateLocked(doc)) continue
+        const returnedLog = latestLog(doc, (l) => l.startsWith("returned"))
+        const remark = remarkOf(String(returnedLog?.label || ""))
+        const by = String(returnedLog?.byOffice || returnedLog?.byUser || "").trim()
+        items.push({
+          ...base,
+          key: `${doc.id}-revision`,
+          kind: "revision",
+          detail: remark ? `${by ? `${by}: ` : ""}"${remark}"` : "Check the review remarks, correct the request, then save it.",
+          sinceMs: logTime(returnedLog),
+          actionLabel: "Update",
+          onAction: () => openEditDoc(doc),
+        })
+        continue
+      }
+
+      if (status === "returned") {
+        const returnLog = latestLog(doc, (l) => l.includes("end user") || l.startsWith("returned"))
+        const reason = String(returnLog?.label || "").match(/\(([^)]+)\)\s*$/)?.[1] || remarkOf(String(returnLog?.label || ""))
+        items.push({
+          ...base,
+          key: `${doc.id}-receive`,
+          kind: "receive",
+          detail: reason ? `For ${reason}. Receive it to continue.` : "Receive it to continue working on it.",
+          sinceMs: logTime(returnLog),
+          actionLabel: "Receive",
+          onAction: () => { void receiveReturnedDocument(doc) },
+        })
+        continue
+      }
+
+      if (status === "ongoing") {
+        const subs = Array.isArray(doc.subDocuments) ? doc.subDocuments : []
+        const subsPending = subs.length > 0 && subs.some((s) => s.status === "returned" || s.status === "ongoing")
+        const receivedLog = latestLog(doc, (l) => l.startsWith("received"))
+        items.push({
+          ...base,
+          key: `${doc.id}-reprocess`,
+          kind: "reprocess",
+          detail: subsPending
+            ? "Transfer its sub-documents first, then send the request to the next office."
+            : "Send it to the next office when your part is done.",
+          sinceMs: logTime(receivedLog),
+          actionLabel: subsPending ? "Open" : "Reprocess",
+          onAction: () => {
+            if (subsPending) {
+              setActiveTab("ongoing")
+              setSearchQuery(doc.trackingNo)
+              setExpandedRows((prev) => new Set(prev).add(doc.id))
+            } else {
+              setReprocessConfirmDoc(doc)
+            }
+          },
+        })
+        continue
+      }
+
+      if (prevalidation.has(status) && !hasTransferredLog(doc) && hasApprovedByOffice(doc, "gso")) {
+        const approvedLog = latestLog(doc, (l) => l.startsWith("approved"))
+        const fundLower = String(doc.fund || "").trim().toLowerCase()
+        const obrEnabled = doc.particulars.some((p) => p.label === "OBR")
+        const dest = fundLower.includes("trust") || !obrEnabled ? "PTO" : "BUDGET"
+        items.push({
+          ...base,
+          key: `${doc.id}-transfer`,
+          kind: "transfer",
+          detail: `Transfer it to ${dest} to continue.`,
+          sinceMs: logTime(approvedLog),
+          actionLabel: "Transfer",
+          onAction: () => openTransferModal(doc),
+        })
+      }
+    }
+
+    // Longest waiting first; unknown times last.
+    return items.sort((a, b) => (a.sinceMs || Infinity) - (b.sinceMs || Infinity))
+  })()
+
   const openNewRequest = () => {
     setEditDoc(null)
     setIsModalOpen(true)
@@ -1418,6 +1529,10 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
         </div>
       </div>
 
+      {/* Requests waiting on this office, with the button for each */}
+      {/* Hidden only during the first load, so a refresh does not make it flicker. */}
+      {!showAll && !(_loading && documents.length === 0) && <ActionNeededPanel items={actionItems} />}
+
       {/* Tabs */}
       <div className="border-b border-border/90">
         <nav className="-mb-px flex space-x-2 sm:space-x-4 overflow-x-auto">
@@ -1595,20 +1710,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
           onEditDoc={openEditDoc}
           isUpdateLocked={isUpdateLocked}
           onCancelDoc={cancelPrevalidationDocument}
-          onTransfer={(doc) => {
-            const prEnabled = doc.particulars.some((p: any) => p.label === "PR")
-            const obrEnabled = doc.particulars.some((p: any) => p.label === "OBR")
-            const fundLower = String(doc.fund || "").trim().toLowerCase()
-            const isTrustFund = Boolean(fundLower) && fundLower.includes("trust")
-            const gsoApproved = hasApprovedByOffice(doc, "gso")
-            const alreadyTransferred = hasTransferredLog(doc)
-            // Trust Fund → PTO only; General/other funds → both BUDGET and PTO
-            const canBudget = !alreadyTransferred && !isTrustFund && gsoApproved
-            const canPto = !alreadyTransferred && gsoApproved
-            // Default selection: trust fund pre-selects PTO; others pre-select BUDGET
-            setTransferModalDest(isTrustFund ? "PTO" : (obrEnabled ? "BUDGET" : "PTO"))
-            setTransferModalDoc(doc)
-          }}
+          onTransfer={openTransferModal}
           onRoutingSlip={(doc) => setRoutingSlipDoc(doc)}
           formatPeso={formatPeso}
           formatLogLabelCompact={formatLogLabelCompact}
