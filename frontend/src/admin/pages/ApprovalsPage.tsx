@@ -4,7 +4,6 @@ import { CircleCheck, History, Pencil, Plus, Route, TriangleAlert, Undo2 } from 
 import HistoryButton from "../../components/HistoryButton"
 import { buildPdfFileName, exportPagesAsPdf, findPrintPages, type PdfMode } from "@/lib/pagesToPdf"
 import PdfActionsButton from "@/components/PdfActionsButton"
-import TrackingQrCode from "../../components/TrackingQrCode"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { durationToWorkingMs, exceedsWorkingLimit, useWorkSettings } from "@/lib/workingTime"
 import ObrTemplatePreview, { type ObrTemplateModel } from "../../components/ObrTemplatePreview"
@@ -5287,42 +5286,38 @@ export default function ApprovalsPage({
         </div>
       ) : null}
 
-      {/* Review Action Success Modal — receipt style */}
+      {/* Review Action Success dialog */}
       {reviewSuccess ? (() => {
         const isApprove = reviewSuccess.action === "approve"
         const status = String(reviewSuccess.nextStatus || "")
         const when = new Date(Number.isFinite(reviewSuccess.at) ? reviewSuccess.at : Date.now())
-        const dateText = when.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })
-        const timeText = when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: true })
-        const refNo = `RV-${when.getFullYear()}${String(when.getMonth() + 1).padStart(2, "0")}${String(when.getDate()).padStart(2, "0")}-${String(when.getHours()).padStart(2, "0")}${String(when.getMinutes()).padStart(2, "0")}${String(when.getSeconds()).padStart(2, "0")}`
+        const dateText = when.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+        const timeText = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true })
         const forwardedTo = isApprove
           ? status === "pending-bac"
             ? "Bids and Awards Committee (BAC)"
             : status === "ready-transfer"
-              ? "Ready for Transfer"
+              ? "Ready for transfer"
               : "—"
-          : "Requesting End-User"
+          : "Requesting end-user"
         const message = isApprove
           ? status === "pending-bac"
-            ? "This document has been approved and formally endorsed to the Bids and Awards Committee (BAC) for further processing."
+            ? "The document was endorsed to the Bids and Awards Committee (BAC)."
             : status === "ready-transfer"
-              ? "This document has been approved and is now ready for transfer to the next office."
-              : "This document has been approved. The action has been duly recorded in its review logs."
-          : "This document has been returned to the requesting end-user for revision. The end-user will be notified to review the remarks and resubmit accordingly."
+              ? "The document is ready for transfer to the next office."
+              : "The approval was added to the document's history."
+          : "The end-user was notified to revise the document and submit it again."
+        // Return reasons are saved as one line joined by "; ". Show them as a list.
+        const remarkItems = String(reviewSuccess.remarks || "")
+          .split(/;\s*/)
+          .map((s) => s.trim())
+          .filter(Boolean)
         const close = () => setReviewSuccess(null)
 
-        const rows: Array<{ label: string; value: string; mono?: boolean; tone?: string }> = [
-          { label: "Tracking No.", value: reviewSuccess.trackingNo || "—", mono: true, tone: "font-semibold text-foreground" },
-          { label: "Action", value: isApprove ? "Approved" : "Returned to End-User", tone: `font-semibold ${isApprove ? "text-success" : "text-info"}` },
-          { label: "Forwarded To", value: forwardedTo },
-          ...(isApprove && reviewSuccess.routingSlip ? [{ label: "Routing Slip", value: reviewSuccess.routingSlip }] : []),
-          { label: "Remarks", value: reviewSuccess.remarks || "None" },
-        ]
-        const metaRows: Array<{ label: string; value: string }> = [
-          { label: "Processed By", value: reviewSuccess.processedBy || "—" },
-          { label: "Office", value: reviewSuccess.office || "—" },
-          { label: "Date", value: dateText },
-          { label: "Time", value: timeText },
+        const details: Array<{ label: string; value: string; mono?: boolean }> = [
+          { label: "Tracking No.", value: reviewSuccess.trackingNo || "—", mono: true },
+          { label: isApprove ? "Forwarded to" : "Sent back to", value: forwardedTo },
+          ...(isApprove && reviewSuccess.routingSlip ? [{ label: "Routing slip", value: reviewSuccess.routingSlip }] : []),
         ]
 
         return (
@@ -5331,6 +5326,7 @@ export default function ApprovalsPage({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="review-success-title"
+            aria-describedby="review-success-message"
             onMouseDown={(e) => {
               if (e.currentTarget === e.target) close()
             }}
@@ -5338,108 +5334,84 @@ export default function ApprovalsPage({
               if (e.key === "Escape") close()
             }}
           >
-            <div className="w-full max-w-[380px] drop-shadow-2xl">
-              {/* Receipt body */}
-              <div className="relative overflow-hidden rounded-t-2xl bg-card">
-                {/* Accent strip */}
-                <div className={`h-1.5 w-full ${isApprove ? "bg-success" : "bg-info"}`} />
-
-                {/* Header */}
-                <div className="px-6 pb-5 pt-6 text-center">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">
-                    Bataan DTS · Review Receipt
-                  </div>
-                  <span
-                    className={`mx-auto mt-4 inline-flex size-14 items-center justify-center rounded-full ring-8 ${
-                      isApprove ? "bg-success/12 text-success ring-success/5" : "bg-info/12 text-info ring-info/5"
-                    }`}
-                  >
-                    {isApprove ? <CircleCheck className="size-7" /> : <Undo2 className="size-7" />}
-                  </span>
-                  <h3 id="review-success-title" className="mt-4 text-lg font-semibold tracking-tight text-foreground">
-                    {isApprove ? "Document Approved" : "Document Returned"}
+            <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border bg-card shadow-2xl">
+              {/* Header */}
+              <div className="flex items-start gap-4 px-6 pb-4 pt-6">
+                <span
+                  className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${
+                    isApprove ? "bg-success/12 text-success" : "bg-info/12 text-info"
+                  }`}
+                >
+                  {isApprove ? <CircleCheck className="size-6" /> : <Undo2 className="size-6" />}
+                </span>
+                <div className="min-w-0 pt-0.5">
+                  <h3 id="review-success-title" className="text-lg font-semibold leading-tight tracking-tight text-foreground">
+                    {isApprove ? "Document approved" : "Document returned"}
                   </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Your action has been recorded successfully.</p>
-                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 font-mono text-[11px] text-muted-foreground">
-                    Ref. {refNo}
-                  </div>
-                </div>
-
-                {/* Tear line with side notches */}
-                <div className="relative h-5">
-                  <span className="absolute -left-2.5 top-1/2 size-5 -translate-y-1/2 rounded-full bg-black/50" aria-hidden="true" />
-                  <span className="absolute -right-2.5 top-1/2 size-5 -translate-y-1/2 rounded-full bg-black/50" aria-hidden="true" />
-                  <div className="absolute inset-x-5 top-1/2 border-t-2 border-dashed border-border" />
-                </div>
-
-                {/* Line items */}
-                <div className="space-y-2.5 px-6 py-4 text-xs">
-                  {rows.map((r) => (
-                    <div key={r.label} className="flex items-baseline gap-2">
-                      <span className="shrink-0 text-muted-foreground">{r.label}</span>
-                      <span className="mb-1 min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true" />
-                      <span
-                        className={`max-w-[60%] text-right wrap-break-word ${r.mono ? "font-mono" : ""} ${r.tone ?? "text-foreground/80"}`}
-                      >
-                        {r.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mx-6 border-t border-dashed border-border" />
-
-                <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-6 py-4 text-xs">
-                  {metaRows.map((m) => (
-                    <div key={m.label} className="min-w-0">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{m.label}</div>
-                      <div className="mt-0.5 truncate font-medium text-foreground" title={m.value}>
-                        {m.value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mx-6 border-t border-dashed border-border" />
-
-                {/* Message + QR code */}
-                <div className="px-6 pb-2 pt-4 text-center">
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">{message}</p>
-                  {reviewSuccess.trackingNo ? (
-                    <div className="mt-4 flex justify-center">
-                      <div className="rounded-lg bg-white p-2.5 ring-1 ring-black/10">
-                        <TrackingQrCode value={reviewSuccess.trackingNo} size={96} showValue={false} />
-                      </div>
-                    </div>
-                  ) : null}
-                  <div className="mt-3 text-[10px] uppercase tracking-[0.2em] text-muted-foreground/80">
-                    System-generated acknowledgment
-                  </div>
-                </div>
-
-                {/* Action */}
-                <div className="px-6 pb-5 pt-3">
-                  <button
-                    type="button"
-                    autoFocus
-                    onClick={close}
-                    className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                  >
-                    Done
-                  </button>
+                  <p id="review-success-message" className="mt-1 text-sm text-muted-foreground">
+                    {message}
+                  </p>
                 </div>
               </div>
 
-              {/* Scalloped receipt edge */}
-              <div
-                aria-hidden="true"
-                className="h-3 w-full"
-                style={{
-                  backgroundImage: "radial-gradient(circle at 8px 0, var(--card) 8px, transparent 8.5px)",
-                  backgroundSize: "16px 12px",
-                  backgroundRepeat: "repeat-x",
-                }}
-              />
+              {/* Details */}
+              <div className="mx-6 rounded-xl border bg-muted/40">
+                <dl className="divide-y text-sm">
+                  {details.map((d) => (
+                    <div key={d.label} className="flex items-start justify-between gap-4 px-4 py-2.5">
+                      <dt className="shrink-0 text-muted-foreground">{d.label}</dt>
+                      <dd className={`min-w-0 text-right font-medium text-foreground wrap-break-word ${d.mono ? "font-mono text-[13px]" : ""}`}>
+                        {d.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+
+              {/* Remarks */}
+              <div className="px-6 pt-4">
+                <div className="text-xs font-medium text-muted-foreground">
+                  {isApprove ? "Remarks" : "Reasons for returning"}
+                </div>
+                {remarkItems.length === 0 ? (
+                  <p className="mt-1 text-sm text-muted-foreground/80">None</p>
+                ) : remarkItems.length === 1 ? (
+                  <p className="mt-1 text-sm text-foreground wrap-break-word">{remarkItems[0]}</p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1">
+                    {remarkItems.map((item, i) => (
+                      <li key={i} className="flex gap-2 text-sm text-foreground">
+                        <span
+                          className={`mt-[7px] size-1.5 shrink-0 rounded-full ${isApprove ? "bg-success" : "bg-info"}`}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 wrap-break-word">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Who and when */}
+              <div className="mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t px-6 py-3 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{reviewSuccess.processedBy || "—"}</span>
+                {reviewSuccess.office ? <span>· {reviewSuccess.office}</span> : null}
+                <span>
+                  · {dateText}, {timeText}
+                </span>
+              </div>
+
+              {/* Action */}
+              <div className="flex justify-end border-t bg-muted/30 px-6 py-3">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={close}
+                  className="inline-flex h-9 min-w-24 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         )
