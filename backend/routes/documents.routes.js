@@ -418,6 +418,36 @@ async function loadCurrentUserOffice(reqUser) {
   return doc?.office ? String(doc.office).trim() : '';
 }
 
+const ADMIN_ROLE_SET = new Set(['admin', 'superadmin', 'user']);
+const isAdminActor = (reqUser) => ADMIN_ROLE_SET.has(String(reqUser?.role || '').trim().toLowerCase());
+
+// The account behind the request, read from the database: the name and office the
+// browser sends are never trusted for who did something.
+async function loadActor(reqUser) {
+  const role = String(reqUser?.role || '').trim().toLowerCase();
+  const userId = String(reqUser?.userId || '').trim();
+  if (!userId || !mongoose.Types.ObjectId.isValid(userId)) return null;
+
+  let account = null;
+  if (role === 'procurement') {
+    account = await ProcurementUser.findById(userId).select('fullName username office');
+  } else if (role === 'viewer' || role === 'staff') {
+    account = await EndUser.findById(userId).select('fullName username office');
+  } else {
+    account = await User.findById(userId).select('fullName username office');
+  }
+  if (!account) return null;
+  return {
+    name: String(account.fullName || account.username || '').trim(),
+    office: String(account.office || '').trim(),
+  };
+}
+
+const VALID_STATUSES = new Set(Document.schema.path('status').enumValues);
+// While GSO is still pre-validating a request, its owner may only withdraw it.
+const PRE_VALIDATION_STATUSES = new Set(['pending-gso', 'pre-validation', 'for-validation']);
+const WITHDRAW_STATUSES = new Set(['discontinued', 'cancelled', 'canceled']);
+
 async function loadOfficePrivilegesByOfficeName(officeName) {
   const name = String(officeName || '').trim();
   if (!name) return [];
@@ -575,13 +605,28 @@ router.post('/', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'Tracking number already exists.' });
     }
 
+    const isAdminCreator = isAdminActor(req.user);
+
     let author = String(createdBy || '').trim();
     if (!author || author.toLowerCase() === 'admin') {
       author = 'System Administrator';
     }
 
-    const finalOffice = typeof office === 'string' && office.trim() ? office.trim() : (typeof department === 'string' ? department.trim() : '');
+    let finalOffice = typeof office === 'string' && office.trim() ? office.trim() : (typeof department === 'string' ? department.trim() : '');
     const finalDepartment = typeof department === 'string' && department.trim() ? department.trim() : (typeof office === 'string' ? office.trim() : '');
+
+    // Admins may file a request for any office. Everyone else files it as themselves,
+    // for their own office, starting in pre-validation.
+    let initialStatus = typeof status === 'string' && VALID_STATUSES.has(status.trim()) ? status.trim() : 'pending-gso';
+    if (!isAdminCreator) {
+      const actor = await loadActor(req.user);
+      if (!actor || !actor.name) {
+        return res.status(401).json({ message: 'Your account could not be found. Please log in again.' });
+      }
+      author = actor.name;
+      if (actor.office) finalOffice = actor.office;
+      initialStatus = 'pending-gso';
+    }
 
     const doc = new Document({
       trackingNo: String(trackingNo).trim(),
@@ -632,8 +677,8 @@ router.post('/', authenticateToken, async (req, res) => {
       obrEnabled: typeof obrEnabled === 'boolean' ? obrEnabled : true,
       prNo: typeof prNo === 'string' ? prNo.trim() : String(prNo || '').trim(),
       obrNo: typeof obrNo === 'string' ? obrNo.trim() : String(obrNo || '').trim(),
-      status: typeof status === 'string' && status.trim() ? status.trim() : 'pending-gso',
-      logs: [{ label: 'Submitted', color: 'bg-sky-500', byOffice: '', byUser: String(createdBy).trim() }],
+      status: initialStatus,
+      logs: [{ label: 'Submitted', color: 'bg-sky-500', byOffice: '', byUser: author }],
       updatedAt: Date.now(),
     });
 
@@ -728,12 +773,12 @@ router.patch('/:id', authenticateToken, async (req, res) => {
       const createdBy = String(currentDoc.createdBy || '').trim();
       const sameCreator = Boolean(currentUserName && createdBy && currentUserName.toLowerCase() === createdBy.toLowerCase());
       const docOffice = String(currentDoc.office || '').trim();
+      // Exact match only (ignoring case). A "contains" match let a short office name such
+      // as "PTO" count as the owner of every office whose name contains it.
       const sameOffice = Boolean(
         currentUserOffice &&
         docOffice &&
-        (currentUserOffice.toLowerCase() === docOffice.toLowerCase() ||
-          currentUserOffice.toLowerCase().includes(docOffice.toLowerCase()) ||
-          docOffice.toLowerCase().includes(currentUserOffice.toLowerCase()))
+        currentUserOffice.toLowerCase() === docOffice.toLowerCase()
       );
       isDocumentOwner = sameCreator || sameOffice;
     }
@@ -826,10 +871,38 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     // Adding logs alone is allowed (used by review logs UI). Privileges are enforced on state changes
     // such as status transitions below.
 
+    // Actions that only an admin may take: refuse them before anything is written.
+    if (removeLastLog && !canDeleteLogs) {
+      return res.status(403).json({ message: 'Forbidden: Only admin can delete logs' });
+    }
+    if (clearReturnRequest && !isAdminRole) {
+      return res.status(403).json({ message: 'Forbidden: Only admin can dismiss return requests' });
+    }
+    if (returnToApprovals && !isAdminRole) {
+      return res.status(403).json({ message: 'Forbidden: Only admin can return documents' });
+    }
+
+    if (status !== undefined && status !== null && status !== '') {
+      if (typeof status !== 'string' || !VALID_STATUSES.has(status.trim())) {
+        return res.status(400).json({ message: 'Invalid status.' });
+      }
+    }
+
     if (typeof status === 'string' && status.trim()) {
       const s = status.trim().toLowerCase();
 
       let currentStatusLower = String(currentDoc.status || '').trim().toLowerCase();
+
+      if (isEndUserRole && s !== currentStatusLower) {
+        // GSO has not validated the request yet: its owner can withdraw it, not move it on.
+        if (PRE_VALIDATION_STATUSES.has(currentStatusLower) && !WITHDRAW_STATUSES.has(s)) {
+          return res.status(403).json({ message: 'Forbidden: This request is still in pre-validation and can only be withdrawn.' });
+        }
+        // An end user puts a document back in progress only by receiving it after it was returned.
+        if (s === 'ongoing' && currentStatusLower !== 'returned') {
+          return res.status(403).json({ message: 'Forbidden: Only a returned document can be received back as ongoing.' });
+        }
+      }
 
       if (s === 'completed') requiredPrivileges.add('Complete Request');
       const isApprovalStateChange = s === 'approved' || s === 'ready-transfer' || s === 'pending-bac' || s === 'returned';
@@ -1141,8 +1214,17 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     if (addLog && typeof addLog === 'object') {
       const label = typeof addLog.label === 'string' ? addLog.label.trim() : '';
       const color = typeof addLog.color === 'string' && addLog.color.trim() ? addLog.color.trim() : 'bg-sky-500';
-      const byOffice = typeof addLog.byOffice === 'string' ? addLog.byOffice.trim() : '';
-      const byUser = typeof addLog.byUser === 'string' ? addLog.byUser.trim() : '';
+      let byOffice = typeof addLog.byOffice === 'string' ? addLog.byOffice.trim() : '';
+      let byUser = typeof addLog.byUser === 'string' ? addLog.byUser.trim() : '';
+      // Non-admin history entries are signed with the account's own name and office
+      // from the database, so nobody can record an action as another office or person.
+      if (label && !isAdminRole) {
+        const actor = await loadActor(req.user);
+        if (actor) {
+          byUser = actor.name;
+          byOffice = actor.office;
+        }
+      }
       if (label) {
         doc.logs.push({ label, color, byOffice, byUser, createdAt: Date.now() });
         doc.updatedAt = Date.now();
@@ -1174,8 +1256,10 @@ router.patch('/:id', authenticateToken, async (req, res) => {
       const reqActorName = currentFullName || currentUsername || 'User';
 
       const hasNewLog = Boolean(addLog && typeof addLog === 'object' && addLog.label);
-      const logByUser = hasNewLog && typeof addLog.byUser === 'string' ? addLog.byUser.trim() : '';
-      const logByOffice = hasNewLog && typeof addLog.byOffice === 'string' ? addLog.byOffice.trim() : '';
+      // Use the entry as saved (signed by the server), not what the browser sent.
+      const savedLog = hasNewLog && Array.isArray(doc.logs) && doc.logs.length ? doc.logs[doc.logs.length - 1] : null;
+      const logByUser = String(savedLog?.byUser || '').trim();
+      const logByOffice = String(savedLog?.byOffice || '').trim();
 
       const lastLog = Array.isArray(doc.logs) && doc.logs.length > 0
         ? doc.logs[doc.logs.length - 1]

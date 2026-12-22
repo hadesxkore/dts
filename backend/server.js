@@ -38,7 +38,8 @@ const corsOptions = {
     ) {
       return callback(null, cleanOrigin);
     }
-    return callback(null, cleanOrigin);
+    // Origin is not on the CLIENT_URL allow-list: send no CORS headers, so the browser blocks it.
+    return callback(null, false);
   },
   methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"],

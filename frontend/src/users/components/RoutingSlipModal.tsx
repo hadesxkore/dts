@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Printer, Save, CheckCircle } from "lucide-react"
 import type { DocumentRow } from "../types/documentTypes"
 import { toast } from "../../lib/toast"
+import { escapeHtml } from "../../components/reports/reportUtils"
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
 const API_URL = RAW_API_URL.replace(/\/$/, "").endsWith("/api")
@@ -95,10 +96,13 @@ function RoutingSlipModalContent({
       return
     }
 
-    const amount = rsDoc.amount ? rsDoc.amount : ""
-    const office = rsDoc.office || ""
-    const particulars = rsDoc.purpose || ""
-    const categoryTitle = slip ? slip.toUpperCase() : "GOODS & SERVICES"
+    // Every value below comes from user-entered document data: escape it before it is
+    // written into the print window's HTML.
+    const amount = escapeHtml(rsDoc.amount ? String(rsDoc.amount) : "")
+    const office = escapeHtml(rsDoc.office || "")
+    const particulars = escapeHtml(rsDoc.purpose || "")
+    const trackingNo = escapeHtml(rsDoc.trackingNo || "")
+    const categoryTitle = escapeHtml(slip ? slip.toUpperCase() : "GOODS & SERVICES")
 
     // Per-category config
     const slipUpper = slip.toUpperCase()
@@ -162,7 +166,7 @@ function RoutingSlipModalContent({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Routing Slip – ${rsDoc.trackingNo}</title>
+          <title>Routing Slip – ${trackingNo}</title>
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; }
             body { font-family: Arial, sans-serif; font-size: 8pt; color: #000; padding: 8px 12px; }
@@ -299,7 +303,7 @@ function RoutingSlipModalContent({
                 ${requirementsHTML}
               </ul>
               <div class="vf-validated">Validated by:</div>
-              <div class="vf-focal">(Focal Person for ${focalPerson})</div>
+              <div class="vf-focal">(Focal Person for ${escapeHtml(focalPerson)})</div>
             </div>
           </div>
           <script>window.onload = () => { window.print(); }</script>
