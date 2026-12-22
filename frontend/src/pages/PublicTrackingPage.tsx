@@ -15,6 +15,8 @@ import {
 } from "lucide-react"
 import API_URL from "../lib/api"
 import { toOfficeAcronym } from "../utils/officeAcronym"
+import DocumentJourney from "../components/DocumentJourney"
+import { buildJourney } from "../lib/documentJourney"
 
 type TimelineAction = "submitted" | "received" | "approved" | "returned" | "transferred" | "completed" | "discontinued" | "update"
 
@@ -200,6 +202,22 @@ export default function PublicTrackingPage({ trackingNo }: { trackingNo: string 
                       <p className="mt-0.5 line-clamp-4 text-foreground/90">{data.purpose}</p>
                     </div>
                   ) : null}
+                </div>
+
+                <div className="mx-6 border-t border-dashed border-border" />
+
+                {/* Progress tracker: offices it has been with, and where it is now */}
+                <div className="px-6 py-4">
+                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Progress</div>
+                  <DocumentJourney
+                    journey={buildJourney({
+                      logs: data.timeline.map((l) => ({ label: l.label, office: l.office, at: l.at })),
+                      status: data.status,
+                      requestingOffice: data.requestingOffice,
+                      createdAt: data.dateFiled,
+                    })}
+                    requesterLabel={toOfficeAcronym(data.requestingOffice) || undefined}
+                  />
                 </div>
 
                 <div className="mx-6 border-t border-dashed border-border" />

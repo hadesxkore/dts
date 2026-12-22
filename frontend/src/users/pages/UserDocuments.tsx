@@ -24,6 +24,8 @@ import RoutingSlipModal from "../components/RoutingSlipModal"
 import { getSubDocAmount, getMainDocSupplierInfo } from "../types/documentTypes"
 import { readApiError } from "../../lib/apiErrors"
 import ActionNeededPanel, { type ActionItem } from "../components/ActionNeededPanel"
+import DocumentJourney from "../../components/DocumentJourney"
+import { buildJourney } from "../../lib/documentJourney"
 
 type TabType = "pre-validation" | "ongoing" | "completed" | "discontinued"
 
@@ -1215,6 +1217,14 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
     setTransferModalDoc(null)
   }
 
+  // Progress tracker data for one request (doc.logs is newest-first here).
+  const journeyOf = (doc: DocumentRow) =>
+    buildJourney({
+      logs: [...(Array.isArray(doc.logs) ? doc.logs : [])].reverse().map((l) => ({ label: l.label, office: l.byOffice, at: l.createdAt })),
+      status: String(doc.status || ""),
+      requestingOffice: String(doc.office || ""),
+    })
+
   const openTransferModal = (doc: DocumentRow) => {
     const obrEnabled = doc.particulars.some((p) => p.label === "OBR")
     const fundLower = String(doc.fund || "").trim().toLowerCase()
@@ -2396,6 +2406,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       <div className="text-sm font-semibold">
                         Document Current Location: {inferCurrentLocation(String(historyModalDoc.status || ''), String(historyModalDoc.office || ''), historyModalDoc.logs)}
                       </div>
+                      <DocumentJourney journey={journeyOf(historyModalDoc)} requesterLabel="Your office" />
                       <div className="grid gap-2 md:grid-cols-2">
                         <div>
                           <span className="font-semibold">Tracking Number:</span> {historyModalDoc.trackingNo}
