@@ -1040,7 +1040,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             if (e.currentTarget === e.target) closeLogsModal()
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
             {/* Modal header */}
             <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
               <div className="min-w-0">
@@ -1065,10 +1065,10 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
             </div>
 
             {/* Modal body */}
-            <div className="flex-1 overflow-auto p-5">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">
               {/* Logs table */}
               {/* The history scrolls on its own, so the review form below stays in reach. */}
-              <div className="max-h-[min(45dvh,420px)] overflow-auto overscroll-contain rounded-lg border border-border shadow-sm">
+              <div className="min-h-32 shrink overflow-auto overscroll-contain rounded-lg border border-border shadow-sm">
                 <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
                   <thead className="sticky top-0 z-10 bg-muted text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
                     <tr>
@@ -1125,7 +1125,7 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
               </div>
 
               {/* Legends */}
-              <div className="mt-6 flex items-center justify-end gap-5 pt-2">
+              <div className="mt-3 flex shrink-0 items-center justify-end gap-5 pt-1">
                 <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
                   <span className="size-2.5 rounded-full bg-success" />
                   Approved
@@ -1141,8 +1141,8 @@ export default function ProcurementReviewPage({ officePrivileges: _officePrivile
               </div>
 
               {/* Action Section */}
-              <div className="mt-8 space-y-6 border-t border-border pt-6">
-                <div className="grid gap-6 md:grid-cols-2">
+              <div className="mt-4 shrink-0 space-y-4 border-t border-border pt-4">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Remarks Type</div>
                     <select

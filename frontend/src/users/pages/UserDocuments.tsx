@@ -3038,7 +3038,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
             }}
           >
             <div className="flex min-h-full items-center justify-center">
-              <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+              <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
                 {/* Header */}
                 <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
                   <div className="min-w-0">
@@ -3063,10 +3063,10 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                 </div>
 
                 {/* Body (Logs Table) */}
-                <div className="flex-1 overflow-auto p-5">
-                  <div className="overflow-hidden rounded-lg border border-border shadow-sm">
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">
+                  <div className="min-h-32 shrink overflow-auto overscroll-contain rounded-lg border border-border shadow-sm">
                     <table className="data-table w-full text-left text-sm border-collapse [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_th]:h-10 [&_th]:whitespace-nowrap">
-                      <thead className="bg-muted/60 text-muted-foreground border-b border-border">
+                      <thead className="sticky top-0 z-10 bg-muted text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
                         <tr>
                           <th className="w-32 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">Timestamp</th>
                           <th className="w-40 px-4 py-2.5 text-[10px] font-medium text-muted-foreground">User</th>
@@ -3142,7 +3142,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     const safePage = Math.min(Math.max(0, logsModalPage), pageCount - 1)
                     if (pageCount <= 1) return null
                     return (
-                      <div className="mt-4 flex items-center justify-center gap-3">
+                      <div className="mt-3 flex shrink-0 items-center justify-center gap-3">
                         <button
                           type="button"
                           onClick={() => setLogsModalPage((p) => Math.max(0, p - 1))}
@@ -3165,7 +3165,7 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                   })()}
 
                   {/* Legends */}
-                  <div className="mt-6 flex items-center justify-end gap-5 border-t border-border pt-4">
+                  <div className="mt-3 flex shrink-0 items-center justify-end gap-5 pt-1">
                     <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
                       <span className="size-2.5 rounded-full bg-success" />
                       Approved
