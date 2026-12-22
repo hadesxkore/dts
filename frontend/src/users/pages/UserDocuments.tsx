@@ -1271,6 +1271,24 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
       if (status === "for-revision") {
         if (isUpdateLocked(doc)) continue
         const returnedLog = latestLog(doc, (l) => l.startsWith("returned"))
+        // The status stays "for-revision" while the office and the reviewer go
+        // back and forth. Once this office has replied or updated the request
+        // after the latest return, it is the reviewer's turn, not this office's.
+        const logs = Array.isArray(doc.logs) ? doc.logs : []
+        const sameName = (a: unknown, b: unknown) => {
+          const x = String(a || "").trim().toLowerCase().replace(/\s+/g, " ")
+          return Boolean(x) && x === String(b || "").trim().toLowerCase().replace(/\s+/g, " ")
+        }
+        const isMine = (l: DocumentLog) =>
+          sameName(l?.byOffice, doc.office) ||
+          sameName(l?.byOffice, userContext.office) ||
+          sameName(l?.byUser, userContext.fullName)
+        // Logs are newest first: the first return, reply or update decides whose turn it is.
+        const lastTurn = logs.find((l) => {
+          const label = String(l?.label || "").trim().toLowerCase()
+          return label.startsWith("returned") || label.startsWith("remarks:") || label.startsWith("updated ")
+        })
+        if (lastTurn && lastTurn !== returnedLog && isMine(lastTurn)) continue
         const remark = remarkOf(String(returnedLog?.label || ""))
         const by = String(returnedLog?.byOffice || returnedLog?.byUser || "").trim()
         items.push({
@@ -1905,6 +1923,17 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                     prEnabled: payload.prEnabled,
                     obrEnabled: payload.obrEnabled,
                     amount: payload.amount,
+                    // Lets the reviewer see the returned request was corrected.
+                    ...(String(editDoc.status || "").trim().toLowerCase() === "for-revision"
+                      ? {
+                          addLog: {
+                            label: "Updated request after revision",
+                            color: "bg-sky-600",
+                            byOffice: actorMeta.byOffice,
+                            byUser: actorMeta.byUser,
+                          },
+                        }
+                      : {}),
                   }),
                 })
 
