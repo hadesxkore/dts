@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Eye, EyeOff, Loader2 } from "lucide-react"
+import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react"
 import { toast } from "../../lib/toast"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -69,7 +69,7 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
       })
       toast.success('Login successful.')
       setPassword('')
-    } catch (err) {
+    } catch {
 
       setError('Login failed. Please try again.')
       toast.error('Login failed. Please try again.')
@@ -79,29 +79,32 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
   }
 
   return (
-    <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(420px,520px)_1fr]">
-      {/* Form column */}
-      <div className="flex flex-col px-6 py-8 sm:px-12">
-        <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-xl border bg-card shadow-xs">
-            <img src="/images/Bataan.png" alt="Province of Bataan seal" className="size-8 object-contain" />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold">Bataan DTS</div>
-            <div className="text-xs text-muted-foreground">Document Tracking System · The Bunker</div>
-          </div>
-        </div>
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-[oklch(0.2_0.03_262)]">
+      {/* Background: the Capitol photo, darkened so the card stands out */}
+      <img
+        src="/images/background.jpg"
+        alt=""
+        className="absolute inset-0 -z-20 size-full scale-105 object-cover"
+      />
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,oklch(0.18_0.03_262/0.55),oklch(0.14_0.03_262/0.85)_75%)] backdrop-blur-[2px]" />
 
-        <div className="flex flex-1 items-center">
-          <div className="w-full max-w-sm py-12">
-            <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Sign in with the account issued by your system administrator.
-            </p>
+      <main className="flex flex-1 items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[400px] rounded-2xl border border-white/10 bg-card/95 p-7 shadow-2xl shadow-black/40 backdrop-blur sm:p-9">
+          <div className="flex flex-col items-center text-center">
+            <img
+              src="/images/Bataan.png"
+              alt="Province of Bataan seal"
+              className="size-20 object-contain drop-shadow-[0_2px_6px_rgb(0_0_0/0.18)]"
+            />
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight">Bataan DTS</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Document Tracking System</p>
+          </div>
 
-            <form onSubmit={onSubmit} className="mt-8 space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
+          <form onSubmit={onSubmit} className="mt-7 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="username">Username</Label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="username"
                   name="username"
@@ -110,78 +113,60 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
                   autoCorrect="off"
                   spellCheck={false}
                   autoFocus
+                  placeholder="Enter your username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="h-10"
+                  className="h-11 pl-9"
                 />
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="h-10 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-11 pl-9 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
               </div>
+            </div>
 
-              {error ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              ) : null}
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
 
-              <Button type="submit" className="h-10 w-full" disabled={!canSubmit || loading}>
-                {loading ? <Loader2 className="animate-spin" /> : null}
-                {loading ? "Signing in…" : "Sign in"}
-              </Button>
-            </form>
+            <Button type="submit" className="mt-2 h-11 w-full text-sm font-semibold" disabled={!canSubmit || loading}>
+              {loading ? <Loader2 className="animate-spin" /> : null}
+              {loading ? "Signing in…" : "Sign in"}
+            </Button>
+          </form>
 
-            <p className="mt-8 text-xs text-muted-foreground">
-              Forgot your password or locked out? Contact your system administrator.
-            </p>
-          </div>
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            Forgot your password or locked out? Contact your system administrator.
+          </p>
         </div>
+      </main>
 
-        <div className="text-xs text-muted-foreground">
-          Provincial Government of Bataan · {new Date().getFullYear()}
-        </div>
-      </div>
-
-      {/* Photo column */}
-      <div className="hidden p-3 lg:block">
-        <div className="relative size-full overflow-hidden rounded-2xl">
-        <img
-          src="/images/background.jpg"
-          alt=""
-          className="absolute inset-0 size-full object-cover"
-        />
-        <div className="absolute inset-0 bg-[linear-gradient(to_top,oklch(0.15_0.02_262/0.75),oklch(0.15_0.02_262/0.05)_55%)]" />
-        <div className="absolute inset-x-0 bottom-0 p-12 text-white">
-          <div className="max-w-md">
-            <div className="text-2xl font-semibold tracking-tight">Bataan Capitol</div>
-            <p className="mt-1 text-sm text-white/80">
-              Purchase requests, obligation requests and vouchers — tracked from the requesting
-              office through to release.
-            </p>
-          </div>
-        </div>
-        </div>
-      </div>
+      <footer className="px-4 pb-6 text-center text-xs text-white/70">
+        Provincial Government of Bataan · {new Date().getFullYear()}
+      </footer>
     </div>
   )
 }
