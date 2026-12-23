@@ -4116,6 +4116,16 @@ export default function UserDocuments({ showAll = false, onBadgeCountChange, hid
                       const mainSupplierAmt = parseNum(parentDoc.supplierAmount)
                       const availableForSubDocs = Math.max(0, parentTotal - mainSupplierAmt)
 
+                      // An amount over what is left of the total would be saved but shown as
+                      // the remaining amount, as if the edit was ignored. Say so instead.
+                      const enteredAmt = parseNum(editingSubDoc.amount)
+                      const shownAmt = parseNum(getSubDocAmount({ ...parentDoc, subDocuments: nextSubDocs }, editingSubDoc.index))
+                      if (enteredAmt > 0 && Math.abs(enteredAmt - shownAmt) > 0.004) {
+                        throw new Error(
+                          `The amount is more than what is left of the request's total. Only ₱${formatPeso(String(shownAmt))} is left for this sub-document.`
+                        )
+                      }
+
                       let runningSum = 0
                       for (let i = 0; i < nextSubDocs.length; i++) {
                         const currentAmt = parseNum(nextSubDocs[i].amount)

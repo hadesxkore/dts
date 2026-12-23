@@ -82,7 +82,8 @@ export const getSubDocAmount = (
   }
 
   const parentTotal = parseNum(doc.amount)
-  if (parentTotal <= 0) return ""
+  // No total to divide: show what was entered.
+  if (parentTotal <= 0) return String(doc.subDocuments[sidx]?.amount || "")
 
   const mainSupplierAmt = parseNum(doc.supplierAmount)
   const availableForSubDocs = Math.max(0, parentTotal - mainSupplierAmt)

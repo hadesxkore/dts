@@ -439,6 +439,15 @@ export default function OngoingTab({
                             >
                               Reprocess
                             </button>
+                            <button
+                              type="button"
+                              disabled={actionBusyId === doc.id}
+                              onClick={(e) => { e.stopPropagation(); onEditMainSupplier(doc) }}
+                              className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none"
+                              title="Edit the supplier and amount of the main document"
+                            >
+                              Edit Details
+                            </button>
                             <button type="button" disabled={actionBusyId === doc.id} onClick={() => onCancelDoc(doc)} className="inline-flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-card px-2.5 text-xs font-medium shadow-xs transition-colors border-destructive/25 text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none">Cancel</button>
                           </>
                         )}
