@@ -3,6 +3,7 @@ const EndUser = require('../models/EndUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const { moveUser } = require("../utils/moveUser");
+const { usernameTakenIn } = require("../utils/username");
 
 const router = express.Router();
 
@@ -22,18 +23,15 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { office, firstName, middleName, lastName, username, password, type } = req.body;
 
-    const escapedUsername = String(username || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const usernameQuery = { $regex: `^${escapedUsername}$`, $options: 'i' };
-
     // Validate required fields
     if (!office || !firstName || !lastName || !username || !password) {
       return res.status(400).json({ message: 'Please fill out all required fields.' });
     }
 
     // Check if username already exists
-    const existingUser = await EndUser.findOne({ username: usernameQuery });
-    if (existingUser) {
-      return res.status(400).json({ message: 'Username already exists.' });
+    const takenIn = await usernameTakenIn(username);
+    if (takenIn) {
+      return res.status(400).json({ message: `Username already exists in ${takenIn}.` });
     }
 
     // Create full name
@@ -147,10 +145,9 @@ router.patch('/:id', authenticateToken, requireAdmin, async (req, res) => {
     }
 
     if (typeof username === 'string' && username.trim() && username.trim() !== user.username) {
-      const escapedUsername = username.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const existingUser = await EndUser.findOne({ username: { $regex: `^${escapedUsername}$`, $options: 'i' } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'Username already exists.' });
+      const takenIn = await usernameTakenIn(username, user._id);
+      if (takenIn) {
+        return res.status(400).json({ message: `Username already exists in ${takenIn}.` });
       }
       user.username = username.trim();
     }

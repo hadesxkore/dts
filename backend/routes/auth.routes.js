@@ -6,6 +6,7 @@ const ProcurementUser = require('../models/ProcurementUser');
 const Office = require('../models/Office');
 const Department = require('../models/Department');
 const { officeHoursStatus } = require('../utils/officeHours');
+const { usernameQuery } = require('../utils/username');
 const { getJwtSecret, clientIp, createRateLimiter } = require('../utils/security');
 
 const router = express.Router();
@@ -41,46 +42,34 @@ router.post('/login', networkLoginLimiter, accountLoginLimiter, async (req, res)
     const username = typeof req.body?.username === 'string' ? req.body.username : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-    const escapedUsername = String(username || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const usernameQuery = { $regex: `^${escapedUsername}$`, $options: 'i' };
-
     // Validate input
     if (!username || !password) {
       return res.status(400).json({ message: 'Please provide username and password' });
     }
 
-    let user = null;
-    let userType = null;
-    let isMatch = false;
-
-    // Try to find in User collection (admin/superadmin)
-    user = await User.findOne({ username: usernameQuery });
-    if (user) {
-      userType = 'admin';
-      isMatch = await user.comparePassword(password);
-    }
-
-    // If not found in User, try EndUser collection
-    if (!user) {
-      user = await EndUser.findOne({ username: usernameQuery });
-      if (user) {
-        userType = 'enduser';
-        isMatch = await user.comparePassword(password);
-      }
-    }
-
-    // If not found in EndUser, try ProcurementUser collection
-    if (!user) {
-      user = await ProcurementUser.findOne({ username: usernameQuery });
-      if (user) {
-        userType = 'procurement';
-        isMatch = await user.comparePassword(password);
-      }
-    }
+    // The same username can be in more than one list (accounts made before this was
+    // refused). Use the account whose password matches, an active one first, and
+    // Procurement before End User: checking End Users first sent procurement users
+    // to the End User pages, which have no Dashboard.
+    const filter = { username: usernameQuery(username) };
+    const [adminUser, procurementUser, endUser] = await Promise.all([
+      User.findOne(filter),
+      ProcurementUser.findOne(filter),
+      EndUser.findOne(filter),
+    ]);
+    const candidates = (adminUser
+      ? [{ doc: adminUser, type: 'admin' }]
+      : [{ doc: procurementUser, type: 'procurement' }, { doc: endUser, type: 'enduser' }]
+    ).filter((c) => c.doc);
+    const passwordMatches = await Promise.all(candidates.map((c) => c.doc.comparePassword(password)));
+    const matched = candidates.filter((_, i) => passwordMatches[i]);
+    const account = matched.find((c) => c.type === 'admin' || c.doc.status === 'active') || matched[0];
+    const user = account?.doc || null;
+    const userType = account?.type || null;
 
     // Check if user exists, then the password, BEFORE saying anything about the
     // account: otherwise anyone could find which usernames exist or are disabled.
-    if (!user || !isMatch) {
+    if (!user) {
       return loginFailed(401, { message: 'Invalid credentials' });
     }
 
@@ -252,8 +241,20 @@ function authenticateToken(req, res, next) {
 // now, and how long until closing time (server clock, Philippine time). The
 // browser uses this to log the user out exactly at closing time.
 router.get('/office-hours', authenticateToken, async (req, res) => {
-  const hours = await officeHoursStatus(req.user?.role);
-  res.json(hours);
+  try {
+    // An account moved to the other user list (or deleted) while signed in must log
+    // in again: the open page still belongs to the old list.
+    if (!(await loadCurrentUserDoc(req.user))) {
+      return res.status(401).json({
+        message: 'Your account was changed by the admin. Please log in again.',
+        code: 'SESSION_EXPIRED',
+      });
+    }
+    res.json(await officeHoursStatus(req.user?.role));
+  } catch (error) {
+    console.error('Office hours status error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // Roles stored in the User (admin) collection. End users ('viewer'/'staff') and

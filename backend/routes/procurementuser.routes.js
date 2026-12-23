@@ -3,6 +3,7 @@ const ProcurementUser = require('../models/ProcurementUser');
 const { authenticateToken, requireAdmin } = require('./auth.routes');
 
 const { moveUser } = require("../utils/moveUser");
+const { usernameTakenIn } = require("../utils/username");
 const { officeNameQuery } = require("../utils/officeName");
 
 const router = express.Router();
@@ -31,16 +32,13 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { office, firstName, middleName, lastName, username, password, type } = req.body;
 
-    const escapedUsername = String(username || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const usernameQuery = { $regex: `^${escapedUsername}$`, $options: 'i' };
-
     if (!office || !firstName || !lastName || !username || !password) {
       return res.status(400).json({ message: 'Please fill out all required fields.' });
     }
 
-    const existingUser = await ProcurementUser.findOne({ username: usernameQuery });
-    if (existingUser) {
-      return res.status(400).json({ message: 'Username already exists.' });
+    const takenIn = await usernameTakenIn(username);
+    if (takenIn) {
+      return res.status(400).json({ message: `Username already exists in ${takenIn}.` });
     }
 
     const fullName = `${lastName}, ${firstName}${middleName ? ` ${middleName}` : ''}`;
@@ -168,10 +166,9 @@ router.patch('/:id', authenticateToken, requireAdmin, async (req, res) => {
     }
 
     if (typeof username === 'string' && username.trim() && username.trim() !== user.username) {
-      const escapedUsername = username.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const existingUser = await ProcurementUser.findOne({ username: { $regex: `^${escapedUsername}$`, $options: 'i' } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'Username already exists.' });
+      const takenIn = await usernameTakenIn(username, user._id);
+      if (takenIn) {
+        return res.status(400).json({ message: `Username already exists in ${takenIn}.` });
       }
       user.username = username.trim();
     }
