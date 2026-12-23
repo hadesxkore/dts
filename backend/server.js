@@ -103,6 +103,8 @@ io.on('connection', (socket) => {
     const office = cleanRoomName(rawOffice);
     if (office) {
       socket.join(`office:${office}`);
+      // Notifications are sent to the office name in capital letters.
+      socket.join(`office:${office.toUpperCase()}`);
       console.log(`Socket ${socket.id} joined office: ${office}`);
     }
   });

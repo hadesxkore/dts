@@ -103,7 +103,7 @@ export function buildJourney(input: {
       const cur = current()
       const byEndUser = /received\s+by\s+end[\s-]*user/i.test(text)
       // Offices are named inconsistently in the history ("GSO", the full office
-      // name, "ADMIN" when an admin acts for them), so a receipt is credited to the
+      // name, "SYSTEM ADMINISTRATOR" when an admin acts for them), so a receipt is credited to the
       // office the request was last sent to. Only the end user receiving it moves it.
       if (byEndUser && !cur.isRequester) {
         moveTo(requester, "", log.at, true)

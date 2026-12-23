@@ -788,7 +788,9 @@ export default function ApprovalsPage({
   useDocumentSocket(
     {
       userId: socketRole,
-      office: 'ADMIN',
+      // No office room: "ADMIN" is the Admin Office, a procurement office like the
+      // others. The procurement dashboard already joins the user's own office.
+      office: '',
       role: socketRole,
     },
     handleDocumentChange

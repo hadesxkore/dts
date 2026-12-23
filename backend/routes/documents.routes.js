@@ -419,6 +419,9 @@ async function loadCurrentUserOffice(reqUser) {
 }
 
 const ADMIN_ROLE_SET = new Set(['admin', 'superadmin', 'user']);
+// Signs what the System Administrator does. Not "ADMIN": that is the Admin Office,
+// a procurement office, and the entry would count as that office's own action.
+const SYSTEM_ADMIN_LABEL = 'SYSTEM ADMINISTRATOR';
 const isAdminActor = (reqUser) => ADMIN_ROLE_SET.has(String(reqUser?.role || '').trim().toLowerCase());
 
 // The account behind the request, read from the database: the name and office the
@@ -1314,7 +1317,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         doc.logs.push({
           label: returnLogLabel,
           color: 'bg-rose-600',
-          byOffice: 'ADMIN',
+          byOffice: SYSTEM_ADMIN_LABEL,
           byUser: adminUserName,
           createdAt: Date.now(),
         });
@@ -1334,7 +1337,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         doc.logs.push({
           label: returnLogLabel,
           color: 'bg-amber-600',
-          byOffice: 'ADMIN',
+          byOffice: SYSTEM_ADMIN_LABEL,
           byUser: adminUserName,
           createdAt: Date.now(),
         });
@@ -1614,7 +1617,6 @@ router.patch('/:id', authenticateToken, async (req, res) => {
           destOffice.includes('BAC') || destOffice.includes('BIDS') ? 'office:BIDS AND AWARDS COMMITTEE' : '',
           destOffice.includes('ACCOUNTING') ? 'office:ACCOUNTING' : '',
           destOffice.includes('ACCOUNTING') ? 'office:PROVINCIAL ACCOUNTING OFFICE' : '',
-          `role:${destOffice.toLowerCase()}`,
         ].filter(Boolean)));
 
         if (destRooms.length > 0) {

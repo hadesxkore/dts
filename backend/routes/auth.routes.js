@@ -57,10 +57,13 @@ router.post('/login', networkLoginLimiter, accountLoginLimiter, async (req, res)
       ProcurementUser.findOne(filter),
       EndUser.findOne(filter),
     ]);
-    const candidates = (adminUser
-      ? [{ doc: adminUser, type: 'admin' }]
-      : [{ doc: procurementUser, type: 'procurement' }, { doc: endUser, type: 'enduser' }]
-    ).filter((c) => c.doc);
+    // The System Administrator's "admin" username must not block an Admin Office
+    // account with the same username, so every list is checked.
+    const candidates = [
+      { doc: adminUser, type: 'admin' },
+      { doc: procurementUser, type: 'procurement' },
+      { doc: endUser, type: 'enduser' },
+    ].filter((c) => c.doc);
     const passwordMatches = await Promise.all(candidates.map((c) => c.doc.comparePassword(password)));
     const matched = candidates.filter((_, i) => passwordMatches[i]);
     const account = matched.find((c) => c.type === 'admin' || c.doc.status === 'active') || matched[0];

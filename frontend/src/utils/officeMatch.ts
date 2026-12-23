@@ -15,7 +15,8 @@ const KNOWN_OFFICES: Array<[key: string, pattern: RegExp]> = [
   // Whole-name matches: these words also appear in the names of other offices.
   ["pgo", /^(((office of )?(the )?(provincial )?governor('?s)?( office)?)|pgo|opg)$/],
   ["accounting", /^(((office of )?(the )?(provincial )?(accountant|accounting)('?s)?( office)?)|opacc)$/],
-  ["admin", /^(((office of )?(the )?(provincial )?administrator('?s)?( office)?)|admin|opa|opao)$/],
+  // The Admin Office, never the System Administrator account.
+  ["admin", /^(((office of )?(the )?(provincial )?admin(istrator)?('?s)?( office)?)|opa|opao)$/],
   ["end user", /end users?\b/],
 ]
 

@@ -785,7 +785,7 @@ export default function ProcurementDashboardPage({ onLogout, user }: Procurement
   useDocumentSocket(
     {
       userId: user?.username || "procurement",
-      office: user?.office || "ADMIN",
+      office: user?.office || "",
       role: user?.role || "procurement",
     },
     useCallback(() => {
