@@ -526,6 +526,29 @@ function mergeEndUserSubDocuments(storedSubs, incomingSubs, actor, editedIndex =
   return { merged };
 }
 
+// Signs the history entries an office adds to sub-documents with the server's time
+// and the account's own name and office. With the browser's time, a computer whose
+// clock was behind saved "Received" earlier than the transfer, so the document kept
+// showing as not yet received.
+function stampNewSubDocumentLogs(storedSubs, incomingSubs, actor) {
+  const stored = Array.isArray(storedSubs) ? storedSubs : [];
+  const byTracking = new Map(stored.map((s) => [String(s?.trackingNo || '').trim(), s]));
+  const now = new Date();
+  return incomingSubs.map((sub, i) => {
+    if (!sub || typeof sub !== 'object' || !Array.isArray(sub.logs)) return sub;
+    const before = byTracking.get(String(sub.trackingNo || '').trim()) || stored[i];
+    const storedKeys = new Set((Array.isArray(before?.logs) ? before.logs : []).map(logKey));
+    return {
+      ...sub,
+      logs: sub.logs.map((l) =>
+        !l || storedKeys.has(logKey(l))
+          ? l
+          : { ...l, createdAt: now, byUser: actor?.name || l.byUser, byOffice: actor?.office || l.byOffice }
+      ),
+    };
+  });
+}
+
 // History entries an end user may add, and the status change each must come with.
 function endUserLogAllowed(label, statusRaw) {
   const l = String(label || '').trim().toLowerCase();
@@ -1012,7 +1035,11 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         if (result.conflict) return res.status(409).json({ message: result.conflict });
         mergedSubDocuments = result.merged;
       } else {
-        mergedSubDocuments = subDocuments;
+        mergedSubDocuments = stampNewSubDocumentLogs(
+          currentDoc.subDocuments,
+          subDocuments,
+          isAdminRole ? null : await loadActor(req.user)
+        );
       }
     }
 

@@ -20,6 +20,7 @@ import { getSubDocAmount, getMainDocSupplierInfo } from "../../users/types/docum
 import { formatLogRemarks } from "../../utils/formatLogRemarks"
 import NewRequestModal, { type NewRequestPayload } from "../../users/components/NewRequestModal"
 import { readApiError } from "../../lib/apiErrors"
+import { officeMatches } from "../../utils/officeMatch"
 import { RETURN_REASONS, buildReturnRemarks } from "../../utils/returnReasons"
 import { toDayKey } from "../../components/reports/reportUtils"
 
@@ -274,27 +275,6 @@ function formatElapsedShort(ms: number) {
   if (hr < 24) return `${hr}h ${min % 60}m`;
   const days = Math.floor(hr / 24);
   return `${days}d ${hr % 24}h`;
-}
-
-function normalizeOfficeKey(officeRaw: string) {
-  const s = String(officeRaw || '').trim().toLowerCase()
-  if (!s) return ''
-  if (s === 'gso' || s.includes('general services') || s.includes('gso') || s.includes('pgso')) return 'gso'
-  if (s === 'bac' || s.includes('bids') || s.includes('awards') || s.includes('bac')) return 'bac'
-  if (s === 'budget' || s.includes('budget')) return 'budget'
-  if (s === 'pto' || s.includes('treasurer') || s.includes('pto')) return 'pto'
-  if (s === 'pgo' || s.includes('governor') || s.includes('pgo')) return 'pgo'
-  if (s.includes('accounting')) return 'accounting'
-  if (s.includes('administrator') || s.includes('admin') || s === 'opao' || s === 'opa') return 'admin'
-  if (s.includes('end user')) return 'end user'
-  return s
-}
-
-function officeMatches(aRaw: string, bRaw: string) {
-  const a = normalizeOfficeKey(aRaw)
-  const b = normalizeOfficeKey(bRaw)
-  if (!a || !b) return false
-  return a === b || a.includes(b) || b.includes(a)
 }
 
 function LogBar({ label, tone }: { label: string; tone: ApprovalRow["logs"][number]["tone"] }) {
@@ -1049,7 +1029,9 @@ export default function ApprovalsPage({
       if (lastTransferToUsTs == null) return true
       const transferredTs = new Date(String(l?.createdAt || '')).getTime()
       if (!Number.isFinite(transferredTs)) return false
-      return transferredTs >= lastTransferToUsTs
+      // Later than the transfer to us. The same entry must not count: when an office
+      // sends a document to itself it would look sent out and could not be received.
+      return transferredTs > lastTransferToUsTs
     })
   }
 
@@ -1441,7 +1423,10 @@ export default function ApprovalsPage({
             // for the current office (by status or by a transfer log pointing here).
             // This handles the case where the main doc has in-budget/in-pto status
             // while its sub-documents have different statuses.
-            const mainDocQualifies = isInCurrentOfficeScope(d?.status || '') || (() => {
+            // The received/transferred lists check each row's own history afterwards, so
+            // the main document always goes in: leaving it out hid documents that were
+            // waiting to be received.
+            const mainDocQualifies = filterReceivedOnly || filterRecentlyTransferredOnly || isInCurrentOfficeScope(d?.status || '') || (() => {
               if (isBudget || isPto) {
                 const mainLogs = Array.isArray(d?.logs) ? d.logs : []
                 const targetOffice = isBudget ? 'budget' : 'pto'

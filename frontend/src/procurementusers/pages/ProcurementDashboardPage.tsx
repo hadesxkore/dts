@@ -23,6 +23,7 @@ import UserProfile from "../../users/pages/UserProfile"
 import UserDocuments from "../../users/pages/UserDocuments"
 import AllDocumentsPage from "../../admin/pages/AllDocumentsPage"
 import API_URL from "../../lib/api"
+import { normalizeOfficeKey, officeMatches } from "../../utils/officeMatch"
 import { AppShell, type NavSection } from "@/components/layout/AppShell"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { StatCard } from "@/components/layout/StatCard"
@@ -33,27 +34,6 @@ type DashboardStats = {
   pending: number
   ongoing: number
   exceeded: number
-}
-
-function normalizeOfficeKey(officeRaw: string) {
-  const s = String(officeRaw || '').trim().toLowerCase()
-  if (!s) return ''
-  if (s === 'gso' || s.includes('general services') || s.includes('gso')) return 'gso'
-  if (s === 'bac' || s.includes('bids') || s.includes('awards') || s.includes('bac')) return 'bac'
-  if (s === 'budget' || s.includes('budget')) return 'budget'
-  if (s === 'pto' || s.includes('treasurer') || s.includes('pto')) return 'pto'
-  if (s === 'pgo' || s.includes('governor') || s.includes('pgo')) return 'pgo'
-  if (s.includes('accounting')) return 'accounting'
-  if (s.includes('admin')) return 'admin'
-  if (s.includes('end user')) return 'end user'
-  return s
-}
-
-function officeMatches(aRaw: string, bRaw: string) {
-  const a = normalizeOfficeKey(aRaw)
-  const b = normalizeOfficeKey(bRaw)
-  if (!a || !b) return false
-  return a === b || a.includes(b) || b.includes(a)
 }
 
 function getLastTransferTimeToOffice(rawLogs: any[], officeLower: string) {
