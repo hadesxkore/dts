@@ -1,5 +1,5 @@
-// Keeps the notifications a user received, so they can be read again from the
-// bell after the toast is gone. Saved per account in localStorage.
+// Keeps the notifications a user received, so they can be read from the
+// header bell. Saved per account in localStorage.
 //
 // It is also the single place that drops duplicates: a page and its parent can
 // each hold a socket, so the same event can arrive twice.
@@ -81,7 +81,7 @@ export function isDuplicateNotification(key: string, windowMs = DUPLICATE_WINDOW
 
 /**
  * Records a notification. Returns false when it is a duplicate, so the caller
- * can skip the toast and desktop popup as well.
+ * can skip the desktop popup as well.
  */
 export function addNotification(input: {
   title: string

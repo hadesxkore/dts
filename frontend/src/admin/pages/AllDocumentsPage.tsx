@@ -870,12 +870,7 @@ export default function AllDocumentsPage({ title = "All Documents", readOnly = f
   }, [fetchRows])
 
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const handleDocumentChange = useCallback((action?: string, data?: any) => {
-    if (action === 'return_requested') {
-      const tracking = data?.trackingNo || data?.document?.trackingNo || ''
-      const user = data?.requestedBy || ''
-      toast.info(`🔔 Return to Approvals requested for #${tracking}${user ? ` by ${user}` : ''}`)
-    }
+  const handleDocumentChange = useCallback(() => {
     if (refreshTimerRef.current) return
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null

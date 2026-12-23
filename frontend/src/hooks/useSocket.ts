@@ -6,7 +6,6 @@ import {
   isDesktopNotificationSupported,
   playNotificationSound,
 } from '../lib/desktopNotification';
-import { toast } from '../lib/toast';
 import { addNotification } from '../lib/notificationCenter';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -343,7 +342,6 @@ export function useSocket(
             tag: `doc-return-${data?.documentId || tracking}`,
           });
 
-          toast.info(`↩️ Return requested for #${tracking}${byUser}`);
           handlersRef.current?.onReturnRequested?.(data);
         });
 
@@ -363,6 +361,7 @@ export function useSocket(
             titleLower.includes('returned') ||
             String(data?.type || '').toLowerCase().includes('return') ||
             message.toLowerCase().includes('returned');
+          // Listed in the header bell; no on-page toast, so it is not shown twice.
           // Shared across every open socket, so a page and its parent page
           // no longer both show the same notification.
           const isNew = addNotification({
@@ -379,12 +378,6 @@ export function useSocket(
               body: message,
               tag: `office-notif-${data?.trackingNo || Date.now()}`,
             });
-
-            if (isReturned) {
-              toast.error(`${title}: ${message}`);
-            } else {
-              toast.info(`${title}: ${message}`);
-            }
           }
 
           handlersRef.current?.onOfficeNotification?.(data);
@@ -415,12 +408,6 @@ export function useSocket(
               body: message,
               tag: `user-notif-${data?.trackingNo || Date.now()}`,
             });
-
-            if (isReturned) {
-              toast.error(`${title}: ${message}`);
-            } else {
-              toast.info(`${title}: ${message}`);
-            }
           }
 
           handlersRef.current?.onUserNotification?.(data);
